@@ -15,7 +15,7 @@ export const SHARE_STEPS = [
   "Take a screenshot. If Audible opens its own Share sheet, close it.",
   "Tap the screenshot's preview in the corner, then tap Share.",
   "Pick Book Worms. If it's not in the row of apps, swipe to the end and tap More.",
-  "Book Worms shows the chapter and percent it saved. Then tap Done and Delete Screenshot, so it doesn't stay in Photos.",
+  "Book Worms shows the chapter and percent it saved, with an Undo. Then tap Done and Delete Screenshot, so it doesn't stay in Photos.",
 ] as const;
 
 export const TROUBLESHOOTING = [
@@ -30,6 +30,10 @@ export const TROUBLESHOOTING = [
   {
     title: "“Open Book Worms first”",
     text: "Open Book Worms and sign in, so it knows which books you're reading, and mark the audiobook as reading.",
+  },
+  {
+    title: "“Which book?”",
+    text: "Nothing on the screenshot said for sure which of your books it was. Tap the right one, or None of these to save nothing.",
   },
   {
     title: "“Couldn't place that screenshot”",

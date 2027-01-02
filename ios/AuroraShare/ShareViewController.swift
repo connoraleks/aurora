@@ -13,7 +13,8 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let host = UIHostingController(rootView: ShareView(model: model) { [weak self] in self?.close() })
+        model.close = { [weak self] in self?.close() }
+        let host = UIHostingController(rootView: ShareView(model: model))
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -21,14 +22,7 @@ final class ShareViewController: UIViewController {
         host.didMove(toParent: self)
 
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-        Task { @MainActor in
-            await model.run(image: await Self.loadImage(from: providers))
-            // A save needs no reading: close by itself shortly after.
-            if model.result?.kind == .saved || model.result?.kind == .alreadyThere {
-                try? await Task.sleep(nanoseconds: 1_800_000_000)
-                close()
-            }
-        }
+        Task { @MainActor in await model.run(image: await Self.loadImage(from: providers)) }
     }
 
     private var closed = false
@@ -56,112 +50,116 @@ final class ShareViewController: UIViewController {
 
 @MainActor
 final class ShareModel: ObservableObject {
-    @Published private(set) var result: AudibleShare.Result?
+    @Published private(set) var screen = AudibleShareView.Screen.reading
     @Published private(set) var cover: UIImage?
+    var close: () -> Void = {}
+
+    /// The log just saved, for its Undo, and the book a question is about.
+    private var saved: WidgetLog?
+    private var asking: (entryId: UUID, place: AudibleLog.Place)?
+    private var closing: Task<Void, Never>?
 
     func run(image: CGImage?) async {
         guard let image else {
-            finish(.init(kind: .problem, title: "No picture came through",
-                         message: "Share a screenshot of Audible's player to Book Worms."))
+            show(.init(kind: .problem, title: "No picture came through",
+                       message: "Share a screenshot of Audible's player to Book Worms."))
             return
         }
         let text = await ScreenText.recognize(in: image)
-        switch AudibleShare.plan(text: text, snapshot: WidgetStore.read()) {
-        case .show(let result):
-            finish(result)
-        case .log(let entryId, let place):
-            guard var snapshot = WidgetStore.read(),
-                  let log = AudibleShare.apply(place, to: entryId, in: &snapshot) else {
-                finish(.init(kind: .problem, title: "Couldn't save your place", message: "Open Book Worms and try again."))
-                return
+        await follow(AudibleShare.plan(text: text, snapshot: WidgetStore.read()))
+    }
+
+    func act(_ action: AudibleShareView.Action) {
+        closing?.cancel()
+        switch action {
+        case .done:
+            close()
+        case .pick(let choice):
+            guard let snapshot = WidgetStore.read() else { return show(AudibleShare.gone) }
+            screen = .saving
+            Task { await follow(AudibleShare.picked(choice, snapshot: snapshot)) }
+        case .moveBack:
+            guard let asking else { return }
+            screen = .saving
+            Task { await save(asking.place, to: asking.entryId) }
+        case .keep:
+            guard let asking, let book = book(asking.entryId) else { return close() }
+            show(AudibleShare.kept(title: book.title, percent: book.percent, entryId: book.id))
+        case .undo:
+            guard let saved else { return }
+            self.saved = nil
+            guard WidgetActions.takeBack(saved.id), let book = book(saved.shelfEntryId) else { return show(AudibleShare.gone) }
+            show(AudibleShare.undone(title: book.title, percent: book.percent, entryId: book.id), closes: false)
+            Task {
+                // Off the server too before the sheet goes; offline it waits for the app.
+                await WidgetActions.flush()
+                closes(after: 1.8)
             }
-            let title = snapshot.reading.first { $0.id == entryId }?.title ?? "Book Worms"
-            WidgetStore.write(snapshot, force: true)
-            WidgetStore.writePending(WidgetStore.readPending() + [log])
-            WidgetCenter.shared.reloadAllTimelines()
-            WidgetActions.freshAuth = { await ShareSession.freshAuth() }
-            await WidgetActions.flush()
-            let waiting = WidgetStore.readPending().contains { $0.id == log.id }
-            finish(AudibleShare.saved(place, title: title, entryId: entryId, waiting: waiting))
         }
     }
 
-    private func finish(_ result: AudibleShare.Result) {
-        if let id = result.entryId, let file = WidgetStore.read()?.reading.first(where: { $0.id == id })?.coverFile {
-            cover = WidgetStore.coverImage(file, maxPixels: 400)
+    private func follow(_ plan: AudibleShare.Plan) async {
+        switch plan {
+        case .show(let result):
+            show(result)
+        case .which(let choices):
+            screen = .which(choices.compactMap { choice in
+                book(choice.id).map { .init(choice: choice, title: $0.title, cover: WidgetStore.coverImage($0.coverFile, maxPixels: 200)) }
+            })
+        case .earlier(let entryId, let place):
+            guard let book = book(entryId) else { return show(AudibleShare.gone) }
+            asking = (entryId, place)
+            cover = WidgetStore.coverImage(book.coverFile, maxPixels: 400)
+            screen = .earlier(title: book.title, place: place, percent: book.percent)
+        case .log(let entryId, let place):
+            await save(place, to: entryId)
         }
-        self.result = result
     }
+
+    private func save(_ place: AudibleLog.Place, to entryId: UUID) async {
+        guard var snapshot = WidgetStore.read(), let log = AudibleShare.apply(place, to: entryId, in: &snapshot) else {
+            return show(AudibleShare.gone)
+        }
+        let title = snapshot.reading.first { $0.id == entryId }?.title ?? "Book Worms"
+        WidgetStore.write(snapshot, force: true)
+        WidgetStore.writePending(WidgetStore.readPending() + [log])
+        WidgetCenter.shared.reloadAllTimelines()
+        WidgetActions.freshAuth = { await ShareSession.freshAuth() }
+        await WidgetActions.flush()
+        let waiting = WidgetStore.readPending().contains { $0.id == log.id }
+        saved = log
+        show(AudibleShare.saved(place, title: title, entryId: entryId, waiting: waiting))
+    }
+
+    private func show(_ result: AudibleShare.Result, closes: Bool = true) {
+        cover = result.entryId.flatMap(book).flatMap { WidgetStore.coverImage($0.coverFile, maxPixels: 400) }
+        screen = .result(result, canUndo: result.kind == .saved && saved != nil)
+        guard closes else { return }
+        switch result.kind {
+        // Long enough to read it and reach Undo.
+        case .saved: self.closes(after: 5)
+        case .alreadyThere: self.closes(after: 1.8)
+        case .problem: break
+        }
+    }
+
+    /// The sheet goes by itself, unless VoiceOver is still reading it out.
+    private func closes(after seconds: Double) {
+        guard !UIAccessibility.isVoiceOverRunning else { return }
+        closing?.cancel()
+        closing = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if !Task.isCancelled { close() }
+        }
+    }
+
+    private func book(_ id: UUID) -> WidgetSnapshot.Book? { WidgetStore.read()?.reading.first { $0.id == id } }
 }
 
 struct ShareView: View {
     @ObservedObject var model: ShareModel
-    var done: () -> Void
-
-    /// Book Worms' accent (Theme.accent in the app).
-    private let accent = Color(UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0xF0 / 255, green: 0xB7 / 255, blue: 0x68 / 255, alpha: 1)
-        : UIColor(red: 0xA2 / 255, green: 0x4B / 255, blue: 0x26 / 255, alpha: 1) })
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer(minLength: 0)
-            if let result = model.result {
-                resultView(result)
-            } else {
-                ProgressView()
-                    .controlSize(.large)
-                Text("Reading your screenshot…")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            Button(action: done) {
-                Text("Done")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(accent)
-        }
-        .padding(24)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
-        .animation(.easeOut(duration: 0.2), value: model.result)
-    }
-
-    @ViewBuilder private func resultView(_ result: AudibleShare.Result) -> some View {
-        VStack(spacing: 14) {
-            if let cover = model.cover {
-                Image(uiImage: cover)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxHeight: 180)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .shadow(radius: 8, y: 4)
-                    .accessibilityHidden(true)
-            }
-            Image(systemName: icon(result.kind))
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(result.kind == .problem ? Color.orange : accent)
-                .accessibilityHidden(true)
-            Text(result.title)
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
-            Text(result.message)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func icon(_ kind: AudibleShare.Result.Kind) -> String {
-        switch kind {
-        case .saved, .alreadyThere: "checkmark.circle.fill"
-        case .problem: "exclamationmark.triangle.fill"
-        }
+        AudibleShareView(screen: model.screen, cover: model.cover, act: model.act)
     }
 }

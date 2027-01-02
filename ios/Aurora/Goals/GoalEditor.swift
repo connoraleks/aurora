@@ -13,12 +13,17 @@ struct GoalEditor: View {
     @State private var isSaving = false
     @State private var error: FormError?
 
-    init(api: AuroraAPI, years: [GoalYear], onSaved: @escaping () async -> Void) {
+    /// `startUnit`: what it opens on, for somebody who asked for another one than books.
+    init(api: AuroraAPI, years: [GoalYear], startUnit: GoalUnit? = nil, onSaved: @escaping () async -> Void) {
         self.api = api
         self.years = years
         self.onSaved = onSaved
         _year = State(initialValue: years.firstShown?.year ?? Calendar.current.component(.year, from: Date()))
-        _drafts = State(initialValue: Dictionary(uniqueKeysWithValues: years.map { ($0.year, GoalDraft($0.goal)) }))
+        _drafts = State(initialValue: Dictionary(uniqueKeysWithValues: years.map { year in
+            var draft = GoalDraft(year.goal)
+            if let startUnit { draft.count(in: startUnit) }
+            return (year.year, draft)
+        }))
     }
 
     private var shown: GoalYear? { years.first { $0.year == year } }

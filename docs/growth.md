@@ -38,13 +38,22 @@ the place of Getting started, which comes back after it's closed.
 - Closing it saves `signup_answers.invite_prompt_done_at`, so it stays closed on every device.
   `invite_prompt_state()` answers both "logged anything?" and "closed it?" in one call.
 
-## "Set your 2027 reading goal" on Home
+## "Fill your 2027 shelf" on Home
 
 - Shows in December (for the coming year) and January, on web and iPhone, to readers with a book in
-  their library and no goal for that year. The App Store event of the same name isn't linked to it.
+  their library and no goal for that year, right under Continue reading. The App Store event "Set your
+  2027 reading goal" isn't linked to it. Connor picked this look from three on 2027-01-02, because the
+  first card (a title, a line of text and a button) was "a bit lackluster".
+- Picking a number stands that many books on a wooden shelf. It starts at one that asks for no fewer
+  than the reader finished last year, offers that count ("like 2026") beside 12, 24 and 52, and says how
+  often that is. Pages or hours open the usual goal form.
+- Once set, a goal in books stays on the card until the reader leaves Home: a spot on the shelf for each
+  book, filled by what's finished and by the book being read. A goal in pages or hours is on This week.
 - One rule for both apps: `goalPromptYear` in `src/domain/stats.ts`. `/api/v1/stats` sends the year as
-  `goalPrompt`, so the iPhone app only draws the card.
+  `goalPrompt` and last year's count as `finishedLastYear`. The card's words, picks and drawing are in
+  `src/domain/goal-shelf.ts` = `ios/Aurora/Domain/GoalShelf.swift`, tested against the same answers.
 - It takes the place of the invite card and Getting started until a goal is set or it's closed, and
   This week leaves out its own "Set a goal" meanwhile.
 - Closing it saves the year in `signup_answers.goal_prompt_closed_for`: closed on every device, and
   asked again for the next year.
+- Android still has the first card (`goal-shelf` in `src/domain/app-features.ts`).

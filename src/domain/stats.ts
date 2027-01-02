@@ -424,7 +424,7 @@ export function goalYearFirst(year: number, goal: GoalChoice | null, upcoming: U
 }
 
 /**
- * The year Home asks for a goal for ("Set your 2027 reading goal"), or null when it doesn't ask:
+ * The year Home asks for a goal for ("Fill your 2027 shelf", goal-shelf.ts), or null when it doesn't ask:
  * the coming year all through December and the new one in January, until it has a goal or the
  * reader closes the card for that year. Somebody with no book yet has Getting started first.
  * Worked out here for both apps: /api/v1/stats sends it as `goalPrompt`.
@@ -440,7 +440,7 @@ export function goalPromptYear(
   return goal || (reader.closedFor ?? 0) >= year ? null : year;
 }
 
-/** What the card says under its title. The same words as GoalPromptCard in the iPhone app. */
+/** What Android's card says under its title, until it has the shelf (goal-shelf.ts) the website and the iPhone draw. */
 export function goalPromptText(startsLater: boolean): string {
   return startsLater
     ? "Pick a number of books, pages or hours for the year. It starts January 1."

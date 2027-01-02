@@ -49,11 +49,32 @@ enum ShowcaseSheets {
         }
     }
 
+    @MainActor
+    private static func sharedScreenshot(_ name: String) -> some View {
+        func place(_ percent: Double, _ chapter: String) -> AudibleLog.Place {
+            .init(percent: percent, positionSeconds: nil, totalSeconds: nil, chapter: chapter, byChapter: false)
+        }
+        func cover(_ id: UUID) -> UIImage? { ShowcaseFixtures.coverArt[ShowcaseFixtures.s(id)].flatMap(UIImage.init(data:)) }
+        let lantern = ShowcaseFixtures.lanternTitle
+        let books: [(UUID, Double)] = [(ShowcaseFixtures.lantern, 15.7), (ShowcaseFixtures.rivers, 31.2), (ShowcaseFixtures.pines, 48)]
+        let screen: AudibleShareView.Screen = switch name {
+        case "share-which":
+            .which(books.map { id, percent in
+                .init(choice: .init(id: id, place: place(percent, "Chapter 2")), title: ShowcaseFixtures.books.first { $0.0 == id }!.1, cover: cover(id))
+            })
+        case "share-earlier": .earlier(title: lantern, place: place(15.7, "Chapter 2"), percent: 33.4)
+        default: .result(AudibleShare.saved(place(15.7, "Chapter 2"), title: lantern, entryId: UUID(), waiting: false), canUndo: true)
+        }
+        return AudibleShareView(screen: screen, cover: cover(ShowcaseFixtures.lantern)) { _ in }
+    }
+
     @MainActor @ViewBuilder
     static func sheet(_ name: String, api: AuroraAPI) -> some View {
         let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)!
         let title = entry.book.title
         switch name {
+        // Book Worms in the Share sheet, after an Audible screenshot (AudibleShareView).
+        case "share-saved", "share-which", "share-earlier": sharedScreenshot(name)
         case "finish": FinishDateSheet(api: api, entry: entry) {}
         case "already": AlreadyReadSheet(api: api, bookId: entry.bookId, title: title) {}
         case "review": ReviewSheet(api: api, entry: entry) {}

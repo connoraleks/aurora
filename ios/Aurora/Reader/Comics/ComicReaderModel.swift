@@ -121,7 +121,8 @@ final class ComicReaderModel {
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let sessions: SessionLog
     @ObservationIgnored private let syncer: ProgressSyncer?
-    @ObservationIgnored private let api: AuroraAPI?
+    /// "Reading now" for friends.
+    @ObservationIgnored let presence: ReadingPresence
     @ObservationIgnored private var reading: ReadingSession?
     @ObservationIgnored private var pace: PaceTracker
     @ObservationIgnored private var landingJump = false
@@ -144,7 +145,7 @@ final class ComicReaderModel {
         bookmarks = book.comic?.bookmarks ?? []
         self.library = library
         self.sessions = sessions
-        self.api = api
+        presence = ReadingPresence(api: api) { library.book(id: book.id)?.auroraBookId }
         syncer = api.map { ProgressSyncer(api: $0, library: library, bookId: book.id) }
         browsing = .comic(pageCount: book.comic?.pageCount ?? 0)
         let saved = UserDefaults.standard.double(forKey: Self.paceKey)
@@ -501,35 +502,14 @@ final class ComicReaderModel {
         syncer?.positionChanged(force: true)
         PlaceSync.shared.closing()
         let sitting = endSession()
-        endPresence()
+        presence.end()
         UIApplication.shared.isIdleTimerDisabled = false
         return sitting
     }
 
     func resume() {
         if case .ready = loadState { UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake }
-        pingPresence()
-    }
-
-    private var presenceBookId: UUID? { library.book(id: bookId)?.auroraBookId }
-
-    /// "Reading now" for friends while the comic is open, as in the book reader.
-    func keepPresence() async {
-        guard api != nil, presenceBookId != nil else { return }
-        while !Task.isCancelled {
-            if UIApplication.shared.applicationState == .active { pingPresence() }
-            try? await Task.sleep(for: .seconds(ReadingNow.heartbeatSeconds))
-        }
-    }
-
-    private func pingPresence() {
-        guard let api, let id = presenceBookId else { return }
-        Task { try? await api.setReadingNow(bookId: id) }
-    }
-
-    private func endPresence() {
-        guard let api, presenceBookId != nil else { return }
-        Task { try? await api.setReadingNow(bookId: nil) }
+        presence.ping()
     }
 
     private func touchSession(at now: Date) {

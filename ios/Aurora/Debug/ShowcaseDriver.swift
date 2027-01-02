@@ -162,9 +162,14 @@ enum ShowcaseDriver {
             return [.wait(3), .tap("Pages and bookmarks"), .wait(2)]
         case "comic-bookmarks":
             return [.wait(3), .tap("Bookmark this page"), .wait(0.5), .tap("Pages and bookmarks"), .wait(1.5), .tap("Bookmarks"), .wait(2)]
-        // Home's invite card (`-showcaseHome invite,noclubs`) or goal card (`-showcaseHome newyear`), scrolled into view.
+        // Home's invite card (`-showcaseHome invite,noclubs`), scrolled into view.
         case "home-invite":
             return [.wait(1.5), .scroll(300, 0.5)]
+        // The goal card (`-showcaseHome newyear`): at the top of the screen, and with a goal just set on it.
+        case "home-goal":
+            return [.wait(1.5), .reveal("Fill your…"), .wait(1)]
+        case "home-goal-set":
+            return [.wait(1.5), .reveal("Fill your…"), .wait(1), .tap("Set my goal"), .wait(2)]
         // Set up your profile (`-layoutHarness welcome`) with "A friend" picked.
         case "welcome-friend":
             return [.wait(0.8), .tap("A friend")]

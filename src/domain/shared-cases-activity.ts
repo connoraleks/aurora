@@ -11,7 +11,7 @@ type Log = [user: string | null, book: string | null, percent: number, at: strin
 const event = ([user, book, percent, created_at]: Log, id: number): FeedEvent => ({ id, percent, created_at, user: user ? { id: user } : null, book: book ? { id: book } : null });
 
 /** Newest first, as they are asked for. */
-const LOGS: { logs: Log[]; limit?: number }[] = [
+const LOGS: { logs: Log[]; zone?: string; limit?: number }[] = [
   { logs: [] },
   // One evening is one line, with what came to it since the day before.
   {
@@ -25,6 +25,17 @@ const LOGS: { logs: Log[]; limit?: number }[] = [
       ["ana", "salt", 41, "2026-12-28T19:00:00+00:00"],
     ],
   },
+  // A day ends at the viewer's own midnight: 7 PM in New York is no new day, and midnight there is.
+  ...["America/New_York", "UTC", "Asia/Tokyo"].map((zone) => ({
+    zone,
+    logs: [
+      ["ana", "salt", 40, "2026-12-31T05:10:00+00:00"],
+      ["ana", "salt", 35, "2026-12-31T04:50:00.123456+00:00"],
+      ["ana", "salt", 30, "2026-12-31T00:20:00+00:00"],
+      ["ana", "salt", 25, "2026-12-30T23:40:00+00:00"],
+      ["ana", "salt", 10, "2026-12-30T04:59:00+00:00"],
+    ] satisfies Log[],
+  })),
   // Back, nowhere, and hardly on.
   { logs: [["ana", "salt", 50, "2026-12-30T10:00:00Z"], ["ana", "salt", 55, "2026-12-29T10:00:00Z"]] },
   { logs: [["ana", "salt", 50, "2026-12-30T10:00:00Z"], ["ana", "salt", 50, "2026-12-29T10:00:00Z"]] },
@@ -39,7 +50,7 @@ const LOGS: { logs: Log[]; limit?: number }[] = [
   { logs: Array.from({ length: 5 }, (_, i): Log => ["ana", `book ${i}`, 10 + i, `2026-12-30T0${9 - i}:00:00Z`]), limit: 3 },
 ];
 
-const SAVES: { saves: [user: string | null, book: string | null, at: string][]; limit?: number }[] = [
+const SAVES: { saves: [user: string | null, book: string | null, at: string][]; zone?: string; limit?: number }[] = [
   { saves: [] },
   {
     saves: [
@@ -51,6 +62,7 @@ const SAVES: { saves: [user: string | null, book: string | null, at: string][]; 
       ["ana", "salt", "2026-12-29T20:00:00Z"],
     ],
   },
+  ...["America/New_York", "UTC"].map((zone) => ({ zone, saves: [["ana", "salt", "2026-12-31T00:20:00Z"], ["ana", "salt", "2026-12-30T23:40:00Z"]] satisfies [string, string, string][] })),
   // What's past the limit still counts on the lines that are there.
   { saves: [["ana", "salt", "2026-12-30T22:00:00Z"], ["ana", "emma", "2026-12-30T21:00:00Z"], ["ana", "dune", "2026-12-30T20:00:00Z"], ["ana", "salt", "2026-12-30T19:00:00Z"]], limit: 2 },
 ];
@@ -103,13 +115,13 @@ const CHEERS: Given[][] = [
 const card = (over: Partial<Parameters<typeof reviewVerb>[0]>) => ({ status: "finished", rating: null, review: null, finished_on: "2026-12-20", at: "2026-12-20T18:00:00Z", ...over });
 
 export const ACTIVITY_CASES: Record<string, SharedCases> = {
-  "activity-days": ask("src/domain/friend-feed.ts", LOGS, ({ logs, limit }) => collapseFriendActivity(logs.map(event), limit).map(({ latest, gain }) => ({ index: latest.id, gain }))),
+  "activity-days": ask("src/domain/friend-feed.ts", LOGS.map((asked) => ({ zone: "UTC", ...asked })), ({ logs, zone, limit }) => collapseFriendActivity(logs.map(event), zone, limit).map(({ latest, gain }) => ({ index: latest.id, gain }))),
   "activity-gain": ask(
     "src/domain/friend-feed.ts",
     ([[null, 40], [0.9, 40], [1, 40], [10.99, 40], [-3, 40], [30, 100], [30, 99.9]] satisfies [number | null, number][]).map(([gain, percent]) => ({ gain, percent })),
     ({ gain, percent }) => gainLabel(gain, percent),
   ),
-  "activity-quotes": ask("src/domain/friend-feed.ts", SAVES, ({ saves, limit }) => collapseQuoteSaves(saves.map(quote), limit).map(({ latest, count }) => ({ index: Number(latest.id), count, says: quoteFeedVerb(count) }))),
+  "activity-quotes": ask("src/domain/friend-feed.ts", SAVES.map((asked) => ({ zone: "UTC", ...asked })), ({ saves, zone, limit }) => collapseQuoteSaves(saves.map(quote), zone, limit).map(({ latest, count }) => ({ index: Number(latest.id), count, says: quoteFeedVerb(count) }))),
   "activity-cards": ask(
     "src/domain/friend-feed.ts",
     [[], [["ana", "salt"]], [["ana", "salt"], ["leo", "emma"], ["ana", "emma"]]].map((cards) => ({ logs: FINISHES, cards })),

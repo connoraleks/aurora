@@ -25,7 +25,7 @@ export async function dismissInvitePromptAction(): Promise<boolean> {
   return !error;
 }
 
-/** Puts Home's "Set your 2027 reading goal" card away for that year, on the iPhone too. */
+/** Puts Home's "Fill your 2027 shelf" card away for that year, on the iPhone too. */
 export async function closeGoalPromptAction(year: number): Promise<boolean> {
   const viewer = await getViewer();
   if (!viewer || !Number.isInteger(year)) return false;

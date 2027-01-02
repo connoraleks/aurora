@@ -13,7 +13,6 @@ import {
   describeGoalPace,
   goalPace,
   goalCount,
-  goalPromptText,
   goalPromptYear,
   goalTargetText,
   goalYearFirst,
@@ -369,7 +368,7 @@ describe("next year's goal", () => {
     expect(goalTargetText({ unit: "hours", target: 1 })).toBe("1 hour");
   });
 
-  // Home's "Set your 2027 reading goal" card, for both apps.
+  // Home's "Fill your 2027 shelf" card, for both apps.
   it("is asked for on Home in December and January, until it's set or closed", () => {
     const books = { unit: "books", target: 30 } as const;
     const ask = (today: string, reader: Partial<Parameters<typeof goalPromptYear>[1]> = {}) => {
@@ -390,11 +389,6 @@ describe("next year's goal", () => {
     expect(ask("2027-12-01", { closedFor: 2027 })).toBe(2028);
     // Nothing on the shelf yet: Getting started comes first.
     expect(ask("2027-01-01", { hasBook: false })).toBeNull();
-  });
-
-  it("is asked for in the same words on iPhone", () => {
-    const swift = readFileSync("ios/Aurora/Home/HomeView.swift", "utf8");
-    for (const later of [true, false]) expect(swift).toContain(`"${goalPromptText(later)}"`);
   });
 
   // ios/Aurora/Domain/YearGoal.swift offers the same year in the same month.

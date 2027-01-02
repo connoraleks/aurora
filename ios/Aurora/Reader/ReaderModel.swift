@@ -93,6 +93,8 @@ final class ReaderModel {
     @ObservationIgnored private let sessions: SessionLog
     @ObservationIgnored private let syncer: ProgressSyncer?
     @ObservationIgnored private let api: AuroraAPI?
+    /// "Reading now" for friends.
+    @ObservationIgnored var presence: ReadingPresence
     @ObservationIgnored private var session: BookSession?
     @ObservationIgnored private var lastPosition: Position?
     @ObservationIgnored private var lastInfo: PageInfo?
@@ -130,6 +132,7 @@ final class ReaderModel {
         self.sessions = sessions
         syncer = api.map { ProgressSyncer(api: $0, library: library, bookId: book.id) }
         self.api = api
+        presence = ReadingPresence(api: api) { library.book(id: book.id)?.auroraBookId }
         clubMarks = ClubMarks(api: api)
         let saved = UserDefaults.standard.double(forKey: Self.paceKey)
         pace = PaceTracker(secondsPerPosition: saved > 0 ? saved : nil)
@@ -421,7 +424,10 @@ final class ReaderModel {
             }
             if !isActive { listeningEnded() }
         }
-        readAlong.onNarrated = { [weak self] in self?.heard($0) }
+        readAlong.onNarrated = { [weak self] in
+            self?.heard($0)
+            self?.listensOn()
+        }
         readAlong.onNarratedWithoutPage = { [weak self] in self?.narrated($0) }
         readAlong.book = ReadAlong.Book(
             key: library.book(id: bookId)?.bookKey ?? bookId.uuidString,
@@ -480,7 +486,7 @@ final class ReaderModel {
         narratedMark = nil
         save()
         recaps.pause()
-        endPresence()
+        leavePresence()
         UIApplication.shared.isIdleTimerDisabled = false
         // Closed on its cover, the book kept no sitting: the narrator is being heard, so it does now.
         isBookClosed = false
@@ -581,7 +587,7 @@ final class ReaderModel {
         sendPlace()
         pageTimer.stop()
         let sitting = endSession()
-        endPresence()
+        leavePresence()
         recaps.pause()
         UIApplication.shared.isIdleTimerDisabled = false
         return sitting
@@ -607,7 +613,7 @@ final class ReaderModel {
             Task { await checkListening() }
         }
         clubMarks.resume()
-        pingPresence()
+        presence.ping()
         prepareRecaps()
     }
 
@@ -688,27 +694,17 @@ final class ReaderModel {
 
     // MARK: - Reading now
 
-    /// The Aurora book this file is linked to; presence is only shared for linked books.
-    private var presenceBookId: UUID? { library.book(id: bookId)?.auroraBookId }
-
-    /// While the reader is on screen, tells friends "reading now" every couple of minutes
-    /// (they see a green ring on your picture). Ends when the view goes away.
-    func keepPresence() async {
-        guard api != nil, presenceBookId != nil else { return }
-        while !Task.isCancelled {
-            if UIApplication.shared.applicationState == .active { pingPresence() }
-            try? await Task.sleep(for: .seconds(ReadingNow.heartbeatSeconds))
-        }
+    /// The page is gone or going. Friends still see "reading now" while Listening hears the
+    /// book (`listensOn`), as they do with the audiobook player (Connor, 2027-01-02).
+    private func leavePresence() {
+        if !readAlong.hearsBook { presence.end() }
     }
 
-    private func pingPresence() {
-        guard let api, let id = presenceBookId else { return }
-        Task { try? await api.setReadingNow(bookId: id) }
-    }
-
-    private func endPresence() {
-        guard let api, presenceBookId != nil else { return }
-        Task { try? await api.setReadingNow(bookId: nil) }
+    /// The narrator read on. With the page open and the app showing, the page tells friends
+    /// itself (`ReadingPresence.keep`). Once the narrator goes quiet nobody is told any more,
+    /// and the ring goes out.
+    private func listensOn() {
+        if readAlong.isAway, readAlong.hearsBook { presence.pingIfDue() }
     }
 
     // MARK: - Jumps, scrubbing and bookmarks

@@ -20,12 +20,21 @@ final class AudibleLogTests: XCTestCase {
     ])
 
     // Audible's player as Vision reads it (see PlayerScreenshotTests): chapter, times, time left.
-    private let player = "9:41\n≡: Chapter 2\n10:00 5h 0m left -30:00\n1.0×"
+    // 4,000 s into Chapter 2 with 12,000 s to go: its 16,000 s, and 5 h left in the book.
+    private let player = "9:41\n≡: Chapter 2\n1:06:40 5h 0m left -3:20:00\n1.0×"
 
-    private func book(_ n: Int, percent: Double, total: Int? = nil, audiobook: Bool = true, lists: Chapters.Lists) -> AudibleLog.Book {
-        AudibleLog.Book(id: UUID(uuidString: "00000000-0000-4000-8000-00000000000\(n)")!, percent: percent,
+    private func book(_ n: Int, _ title: String = "", by author: String = "", percent: Double, total: Int? = nil,
+                      audiobook: Bool = true, lists: Chapters.Lists) -> AudibleLog.Book {
+        AudibleLog.Book(id: UUID(uuidString: "00000000-0000-4000-8000-00000000000\(n)")!, title: title, authors: [author], percent: percent,
                         totalSeconds: total, isAudiobook: audiobook,
                         chapters: Chapters.merge(lists), audioSeconds: lists.audioSeconds)
+    }
+
+    /// The same chapters' names with every length changed: another book with a "Chapter 2".
+    private func otherAudio(_ shift: Int) -> Chapters.Lists {
+        var lists = audio
+        for i in lists.audio.indices { lists.audio[i].startSeconds += i * shift }
+        return lists
     }
 
     func testTimeLeftPlacesTheBookWhenItsLengthIsKnown() {
@@ -39,7 +48,7 @@ final class AudibleLogTests: XCTestCase {
     }
 
     func testListeningSpeedScalesTheTimeLeft() {
-        let fast = "Chapter 2\n10:00 2h 30m left -30:00\n2.0×"
+        let fast = "Chapter 2\n1:06:40 2h 30m left -3:20:00\n2.0×"
         let place = AudibleLog.place(text: fast, in: book(1, percent: 40, lists: audio)).place
         XCTAssertEqual(place?.positionSeconds, 18000)
         XCTAssertEqual(place?.speed, 2, "saved with the log, for pages an hour")
@@ -47,7 +56,7 @@ final class AudibleLogTests: XCTestCase {
 
     func testWithoutALengthTheChapterAndTimeInItPlaceIt() {
         let place = AudibleLog.place(text: player, in: book(1, percent: 40, lists: textOnly)).place
-        // 10:00 into a 40-minute chapter that runs from 50% to 100%.
+        // A quarter into a chapter that runs from 50% to 100%.
         XCTAssertEqual(place?.percent ?? 0, 62.5, accuracy: 0.01)
         XCTAssertEqual(place?.byChapter, true)
         XCTAssertNil(place?.positionSeconds)
@@ -63,15 +72,95 @@ final class AudibleLogTests: XCTestCase {
         XCTAssertEqual(AudibleLog.decide(text: player, books: [unknown]), .cantPlace(chapter: "Chapter 2"))
     }
 
-    func testTheAudiobookWhoseChaptersMatchIsPicked() {
-        let listening = book(1, percent: 45, lists: audio)
-        let paper = book(2, percent: 48, total: 36000, audiobook: false, lists: Chapters.Lists())
-        guard case .log(let id, let place) = AudibleLog.decide(text: player, books: [paper, listening]) else {
-            return XCTFail("expected a log")
-        }
-        XCTAssertEqual(id, listening.id)
-        XCTAssertEqual(place.percent, 50, accuracy: 0.01)
+    // MARK: - Which book
+
+    private func logged(_ text: String, _ books: [AudibleLog.Book], file: StaticString = #filePath, line: UInt = #line) -> UUID? {
+        guard case .log(let id, _) = AudibleLog.decide(text: text, books: books) else { return nil }
+        return id
     }
+
+    private func asked(_ text: String, _ books: [AudibleLog.Book]) -> [UUID]? {
+        guard case .which(let choices) = AudibleLog.decide(text: text, books: books) else { return nil }
+        return choices.map(\.id)
+    }
+
+    func testTheChaptersLengthAndTheTimeLeftPickTheBook() {
+        let right = book(1, percent: 45, lists: audio)
+        // Closer to where that book is, and it has a Chapter 2 as well.
+        let wrong = book(2, percent: 49.9, lists: otherAudio(200))
+        XCTAssertEqual(logged(player, [wrong, right]), right.id)
+    }
+
+    func testAChapterASecondOrTwoOffStillFits() {
+        let right = book(1, percent: 45, lists: audio)
+        let other = book(2, percent: 49, lists: otherAudio(200))
+        XCTAssertEqual(logged("Chapter 2\n1:06:42 4h 59m left -3:20:00\n1.0×", [other, right]), right.id)
+    }
+
+    /// Audible divides the book's time left by the speed, and not the chapter's times.
+    func testTheNumbersFitAtAnySpeed() {
+        let right = book(1, percent: 45, lists: audio)
+        let other = book(2, percent: 49, lists: otherAudio(200))
+        XCTAssertEqual(logged("Chapter 2\n1:06:40 2h 30m left -3:20:00\n2.0×", [other, right]), right.id)
+    }
+
+    /// The same length on a chapter with another name, or elsewhere in the book, is chance.
+    func testTheNumbersMustFitThatChapterAtThatPlace() {
+        let a = book(1, percent: 45, lists: audio), b = book(2, percent: 45, lists: otherAudio(200))
+        XCTAssertNotNil(asked("Chapter 3\n1:06:40 5h 0m left -3:20:00\n1.0×", [a, b]))
+        XCTAssertNotNil(asked("Chapter 2\n1:06:40 7h 0m left -3:20:00\n1.0×", [a, b]))
+    }
+
+    /// The title comes second, as when your narrator isn't the one the chapter times come from.
+    func testWithoutFittingNumbersTheTitlePicksTheBook() {
+        let stoner = book(1, "Stoner", by: "John Williams", percent: 30, lists: otherAudio(300))
+        let other = book(2, "Golden Son", by: "Pierce Brown", percent: 49, lists: otherAudio(200))
+        XCTAssertEqual(logged("STONER\nJOHN WILLIAMS\n" + player, [other, stoner]), stoner.id)
+    }
+
+    func testTwoTitlesOnTheScreenAreNotGuessed() {
+        let a = book(1, "Stoner", by: "John Williams", percent: 30, lists: otherAudio(300))
+        let b = book(2, "Golden Son", by: "Pierce Brown", percent: 49, lists: otherAudio(200))
+        XCTAssertEqual(asked("STONER\nJOHN WILLIAMS\nGOLDEN SON\nPIERCE BROWN\n" + player, [a, b]).map(Set.init), [a.id, b.id])
+    }
+
+    /// "Chapter 2" used to be enough, which saved Stoner's place to Wizard and Glass.
+    func testAChaptersNameAloneNeverSaves() {
+        let named = book(1, percent: 45, lists: otherAudio(200))
+        let unnamed = book(2, percent: 48, total: 36000, audiobook: false, lists: Chapters.Lists())
+        XCTAssertEqual(asked(player, [unnamed, named]), [named.id, unnamed.id], "the likelier book first")
+    }
+
+    func testAskingLeavesOutBooksItCantPlace() {
+        let a = book(1, percent: 45, lists: otherAudio(200)), b = book(2, percent: 45, lists: otherAudio(300))
+        let nothing = book(3, percent: 10, lists: Chapters.Lists())
+        XCTAssertEqual(asked(player, [nothing, a, b]).map(Set.init), [a.id, b.id])
+    }
+
+    func testEachChoiceSaysWhereItWouldPutYou() {
+        let a = book(1, percent: 45, lists: otherAudio(200)), b = book(2, percent: 45, lists: otherAudio(300))
+        guard case .which(let choices) = AudibleLog.decide(text: player, books: [a, b]) else { return XCTFail("expected a question") }
+        XCTAssertEqual(choices.map { Percent.text($0.place.percent) }, ["50%", "50%"])
+    }
+
+    // MARK: The only book being read
+
+    func testTheOnlyAudiobookIsSavedWhenNothingSpeaksAgainstIt() {
+        let only = book(1, percent: 40, total: 36000, lists: Chapters.Lists())
+        XCTAssertEqual(logged(player, [only]), only.id)
+    }
+
+    func testTheOnlyAudiobookIsAskedAboutWhenItsChaptersDontFit() {
+        let only = book(1, percent: 40, lists: otherAudio(200))
+        XCTAssertEqual(asked(player, [only]), [only.id])
+    }
+
+    func testTheOnlyBookIsAskedAboutWhenItIsOnPaper() {
+        let only = book(1, percent: 40, total: 36000, audiobook: false, lists: Chapters.Lists())
+        XCTAssertEqual(asked(player, [only]), [only.id])
+    }
+
+    // MARK: Where you already are
 
     func testOpeningAudibleAgainWithoutListeningLogsNothing() {
         let listening = book(1, percent: 50, lists: audio)
@@ -80,21 +169,28 @@ final class AudibleLogTests: XCTestCase {
         }
     }
 
-    func testAStepBackIsSavedForTheOnlyBookButNotWhenOthersFit() {
+    func testAnEarlierPlaceAsksFirstWithOneBookOrMore() {
         let listening = book(1, percent: 80, lists: audio)
-        guard case .log = AudibleLog.decide(text: player, books: [listening]) else { return XCTFail("one book: log it") }
         let other = book(2, percent: 10, total: 36000, lists: Chapters.Lists())
-        guard case .wentBack(let id, _) = AudibleLog.decide(text: player, books: [listening, other]) else {
-            return XCTFail("expected went back")
+        for books in [[listening], [listening, other]] {
+            guard case .wentBack(let id, let place) = AudibleLog.decide(text: player, books: books) else {
+                return XCTFail("expected went back")
+            }
+            XCTAssertEqual(id, listening.id)
+            XCTAssertEqual(place.percent, 50, accuracy: 0.01)
         }
-        XCTAssertEqual(id, listening.id)
     }
 
-    func testTwoBooksThatFitEquallyAreNotGuessed() {
-        let a = book(1, percent: 49, total: 36000, lists: Chapters.Lists())
-        let b = book(2, percent: 49.5, total: 36000, lists: Chapters.Lists())
-        guard case .unsure(let ids) = AudibleLog.decide(text: player, books: [a, b]) else { return XCTFail("expected unsure") }
-        XCTAssertEqual(Set(ids), [a.id, b.id])
+    func testAMinuteOrTwoBackIsNotAskedAbout() {
+        let listening = book(1, percent: 50.5, lists: audio)
+        XCTAssertEqual(logged(player, [listening]), listening.id)
+    }
+
+    /// After "Which book?", the one you tapped follows the same rules.
+    func testTheBookYouPickIsTreatedLikeOneItFound() {
+        let place = AudibleLog.Place(percent: 15, positionSeconds: nil, totalSeconds: nil, chapter: "Chapter 2", byChapter: true)
+        XCTAssertEqual(AudibleLog.settle(place, in: book(1, percent: 10, lists: audio)), .log(book(1, percent: 10, lists: audio).id, place))
+        XCTAssertEqual(AudibleLog.settle(place, in: book(1, percent: 33, lists: audio)), .wentBack(book(1, percent: 33, lists: audio).id, place))
     }
 
     func testSummaryRoundsThePercentDown() {

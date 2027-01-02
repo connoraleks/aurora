@@ -319,7 +319,7 @@ struct SettingsView: View {
                 Text(privacyHint)
                 Text(Self.messagesFromHint)
                 if messagesFromFailed { Text("Couldn't save who can message you. Try again.").foregroundStyle(Theme.danger) }
-                Text("People who can see your reading get a green ring on your picture while you read in the app or just after you log, and see when you were last active.")
+                Text("People who can see your reading get a green ring on your picture while you read or listen with the app, or just after you log, and see when you were last active.")
                 Text("In the league, friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you.")
                 Text(Self.weeklyPicksHint)
                 if weeklyPicksFailed { Text("Couldn't save Picked for you. Try again.").foregroundStyle(Theme.danger) }

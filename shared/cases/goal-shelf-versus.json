@@ -1,0 +1,6 @@
+{"from": "src/domain/goal-shelf.ts", "cases": [
+  {"in":{"books":24,"lastYear":18,"soFar":false},"out":"6 more than 2026"},
+  {"in":{"books":18,"lastYear":18,"soFar":false},"out":"Same as 2026"},
+  {"in":{"books":12,"lastYear":18,"soFar":true},"out":"6 fewer than 2026 so far"},
+  {"in":{"books":1000,"lastYear":null,"soFar":false},"out":null}
+]}
