@@ -64,9 +64,10 @@ final class AnswersTest: XCTestCase {
         for i in 0 ..< max(stored.count, answers.lines.count) {
             let expected = i < stored.count ? stored[i] : "(nothing)"
             let found = i < answers.lines.count ? answers.lines[i] : "(nothing)"
-            if expected != found { wrong.append("line \(i + 1)\n  stored: \(expected)\n  now:    \(found)") }
+            if expected != found { wrong.append("\(i + 1) stored:\(expected) now:\(found)") }
         }
-        XCTAssert(wrong.isEmpty, "\(name).txt: \(wrong.count) lines differ\n" + wrong.prefix(40).joined(separator: "\n"))
+        // On one line: GitHub's log shows only an error's first.
+        XCTAssert(wrong.isEmpty, "\(name).txt: \(wrong.count) lines differ: " + wrong.prefix(150).joined(separator: " ¶ "))
     }
 }
 
