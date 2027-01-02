@@ -340,7 +340,8 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "shortcuts", name: "Log an Audible screenshot from the Shortcuts app", instead: "Android's share menu, since it has no Shortcuts app." },
     { id: "icon-actions", name: "Hold the app's icon to log, keep reading, search or start the timer" },
     { id: "app-icon", name: "Pick the app's icon" },
-    { id: "links-open-app", name: "Open Book Worms links in the app", android: true },
+    // Built on Android already. It gets its tick with the rest of this stage.
+    { id: "links-open-app", name: "Open Book Worms links in the app" },
     { id: "open-with", name: "Open a downloaded book in Book Worms from the phone's files", stage: "reader" },
     // A club's, a friend's, a vote's, your portrait and your library card come with the people stage.
     { id: "save-share-picture", name: "Save or share any share picture", stage: "books", android: true },
