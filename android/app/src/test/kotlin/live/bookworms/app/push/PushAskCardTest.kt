@@ -23,6 +23,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
@@ -31,6 +33,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import live.bookworms.app.clubs.withVote
@@ -144,6 +147,17 @@ class PushAskCardTest {
         assertNull(alerts.ask.value.place)
     }
 
+    @Test fun `not on Home before it knows whether they're in a club`() {
+        val known = CompletableDeferred<Unit>()
+        service.before = { if (it == "myClubs") known.await() }
+        show()
+        until { "myClubs" in service.asked && "friendships" in service.asked }
+        appears("Emma")
+        assertFalse(there("Know when"))
+        known.complete(Unit)
+        appears(CLUB)
+    }
+
     @Test fun `a copy without push asks nowhere`() {
         show(with = null)
         appears("Emma")
@@ -173,6 +187,8 @@ class PushAskCardTest {
         show()
         appears("February pick")
         appears(CLUB)
+        page.onNodeWithText(CLUB).performScrollTo()
+        until { alerts.ask.value.place == Place.Vote }
     }
 
     @Test fun `a page without a vote has nothing to know about`() {
