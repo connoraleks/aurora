@@ -16,18 +16,28 @@ import live.bookworms.reader.css.ComputedStyle
 import live.bookworms.reader.css.Length
 import live.bookworms.reader.css.Rgba
 import live.bookworms.reader.css.Stylesheet
+import live.bookworms.reader.page.Fonts
+import live.bookworms.reader.page.TextStyle
+import live.bookworms.reader.page.Typesetter
 import live.bookworms.reader.text.Block
 import live.bookworms.reader.text.BlockKind
+import live.bookworms.reader.text.ChapterContent
 import live.bookworms.reader.text.ChapterParser
 import live.bookworms.reader.text.Stretch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * This engine against the iPhone's: what it makes of small chapters and two free books must be, line by
  * line, what ReaderKit's AnswersTest wrote down. So a place in a book means the same words on both phones.
+ *
+ * The `para` lines, how each paragraph stands on its page, are written from here with READER_ANSWERS=write,
+ * because only Apple's systems can make ReaderKit's. A Mac then checks them.
  */
+@RunWith(RobolectricTestRunner::class)
 class AnswersTest {
     private val folder = File(System.getProperty("reader.answers"))
 
@@ -45,24 +55,30 @@ class AnswersTest {
                 continue
             }
             val page = Resource(0, "OEBPS/c.xhtml", "application/xhtml+xml", true)
-            answers.chapter(ChapterDom(page, root, listOf(Stylesheet.parse(chapter.css, page.href))), showsText = true)
+            answers.chapter(ChapterDom(page, root, listOf(Stylesheet.parse(chapter.css, page.href))), showsText = true, showsSpacing = true)
         }
         check(answers, "chapters")
     }
 
-    @Test fun alice() = book("alice")
-    @Test fun mobyDick() = book("moby-dick")
+    @Test fun alice() = book("alice", showsSpacing = true)
+    @Test fun mobyDick() = book("moby-dick", showsSpacing = false)
 
-    private fun book(name: String) = FileBytes(File(System.getProperty("reader.books"), "$name.epub")).use { file ->
+    private fun book(name: String, showsSpacing: Boolean) = FileBytes(File(System.getProperty("reader.books"), "$name.epub")).use { file ->
         val book = Book.open(file)
         val answers = Answers()
         answers.book(book)
-        for (resource in book.readingOrder) answers.chapter(book.chapter(resource.index), showsText = false)
+        for (resource in book.readingOrder) answers.chapter(book.chapter(resource.index), showsText = false, showsSpacing)
         check(answers, name)
     }
 
     private fun check(answers: Answers, name: String) {
-        val stored = folder.resolve("$name.txt").readLines().filter { !it.startsWith(" para ") }
+        val file = folder.resolve("$name.txt")
+        if (System.getenv("READER_ANSWERS") == "write") {
+            fun parsed(lines: List<String>) = lines.filter { !it.startsWith(" para ") }
+            assertEquals(parsed(file.readLines()), parsed(answers.lines))
+            file.writeText(answers.lines.joinToString("\n", postfix = "\n"))
+        }
+        val stored = file.readLines()
         val wrong = ArrayList<String>()
         var chapter = ""
         for (i in 0 until maxOf(stored.size, answers.lines.size)) {
@@ -93,7 +109,7 @@ private class Answers {
         contents(book.contents, 0)
     }
 
-    fun chapter(dom: ChapterDom, showsText: Boolean) {
+    fun chapter(dom: ChapterDom, showsText: Boolean, showsSpacing: Boolean) {
         val c = ChapterParser.parse(dom)
         assertEquals(dom.resource.href, ChapterParser.canonicalLength(dom), c.canonicalText.length)
         val sum = MessageDigest.getInstance("SHA-256").digest(c.canonicalText.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
@@ -105,6 +121,7 @@ private class Answers {
             lines += " foot ${shown(id)}"
             write(c.footnotes.getValue(id), showsText)
         }
+        if (showsSpacing) spacing(c)
     }
 
     private fun write(blocks: List<Block>, showsText: Boolean) {
@@ -119,6 +136,20 @@ private class Answers {
                 lines += "  run ${range(run.at)} s$runStyle" + (if (showsText || run.isGenerated) " \"${shown(run.text)}\"" else "") +
                     (run.link?.let { " link=${shown(it)}" } ?: "") + (if (run.isNoteRef) " note" else "") +
                     (run.image?.let { " image=${shown(it.href)},${length(it.width)},${length(it.height)},${shown(it.alt ?: "-")}" } ?: "")
+            }
+        }
+    }
+
+    /** Without the pictures, in a column of 320 by 600: the book's way, and a reader's own. */
+    private fun spacing(content: ChapterContent) {
+        for ((name, style) in listOf("book" to TextStyle(), "own" to TextStyle(TextStyle.Mode.OWN, sizeScale = 1.2, justified = true))) {
+            val setting = Typesetter(style, 1f, Fonts(null), null).set(content.blocks, 320.0, 600.0)
+            for (block in setting.blocks) {
+                val length = minOf(block.words.length + 1, setting.length - block.start)
+                if (length == 0) continue
+                val p = block.paragraph
+                lines += " para $name ${block.start}+$length ${swift(p.align)} size=${block.firstSize?.let(::text) ?: "-"} first=${text(p.first)} head=${text(p.head)} " +
+                    "tail=${text(p.tail)} before=${text(p.before)} after=${text(p.after)} line=${text(p.line)} top=${text(p.top)} shift=${text(block.firstRise)}"
             }
         }
     }

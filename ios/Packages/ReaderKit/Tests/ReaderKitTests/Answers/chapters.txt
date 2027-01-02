@@ -17,6 +17,12 @@ chapter 0 OEBPS/c.xhtml linear=1 length=29 sha=312144abb90cfddd title=Title
   run 26+1 s3 "\u2028"
   run 27+1 s1 "B"
   run 28+1 s3 "\ufffc" image=OEBPS/i.png,-,-,pic
+ para book 0+6 start size=32 first=0 head=0 tail=0 before=0 after=21.44 line=1.15 top=21.44 shift=0
+ para book 6+14 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 20+3 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+6 start size=32.64 first=0 head=0 tail=0 before=0 after=15.3 line=1.15 top=30.6 shift=0
+ para own 6+14 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 20+3 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # notes leave, lists stay
 chapter 0 OEBPS/c.xhtml linear=1 length=36 sha=1fd5c4006b87baca title=Head
  text "HeadSee1 hereNote textOneTwoNew page"
@@ -41,6 +47,16 @@ chapter 0 OEBPS/c.xhtml linear=1 length=36 sha=1fd5c4006b87baca title=Head
  foot n1
  paragraph 13+9 s1
   run 13+9 s1 "Note text"
+ para book 0+5 start size=24 first=0 head=0 tail=0 before=0 after=19.92 line=1.15 top=19.92 shift=0
+ para book 5+10 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 15+6 start size=16 first=16 head=40 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 21+6 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 27+8 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+5 start size=27.54 first=0 head=0 tail=0 before=0 after=15.3 line=1.15 top=30.6 shift=0
+ para own 5+10 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 15+6 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 21+6 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 27+8 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # endnotes stay
 chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=98273f2eef51be42 title=T
  text "Text1SideEnd text"
@@ -56,6 +72,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=98273f2eef51be42 title=T
  foot n1
  paragraph 5+4 s1
   run 5+4 s1 "Side"
+ para book 0+6 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 6+8 start size=16 first=40 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+6 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 6+8 justify size=20.4 first=70.6 head=40 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # spaces
 chapter 0 OEBPS/c.xhtml linear=1 length=42 sha=a60918bc67ebb1aa title=T
  text " One  two  three  four\u00a0 five\u2003 six   a b  c"
@@ -71,6 +91,12 @@ chapter 0 OEBPS/c.xhtml linear=1 length=42 sha=a60918bc67ebb1aa title=T
   run 37+2 s2 " b"
   run 39+1 s1 " "
   run 41+1 s10 "c"
+ para book 0+14 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 14+16 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 30+5 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+14 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 14+16 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 30+5 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # pre
 chapter 0 OEBPS/c.xhtml linear=1 length=21 sha=8a9f0cb357ddbb16 title=T
  text "  x\n  y\u0009\u0009z\na b cafter"
@@ -82,6 +108,12 @@ chapter 0 OEBPS/c.xhtml linear=1 length=21 sha=8a9f0cb357ddbb16 title=T
   run 11+5 s12 "a b c"
  paragraph 16+5 s1
   run 16+5 s1 "after"
+ para book 0+12 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 12+6 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 18+5 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+12 justify size=18.36 first=0 head=0 tail=0 before=0 after=10.2 line=1.15 top=10.2 shift=0
+ para own 12+6 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 18+5 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # breaks
 chapter 0 OEBPS/c.xhtml linear=1 length=21 sha=a5d72a84a2ccc0ab title=T
  text "One\ntwo \n three\n\nx\n\ny"
@@ -96,6 +128,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=21 sha=a5d72a84a2ccc0ab title=T
   run 18+1 s3 "\u2028"
   run 19+1 s3 "\u2028"
   run 20+1 s1 "y"
+ para book 0+15 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 15+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+15 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 15+4 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # words from CSS
 chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=dd31c8beda6fe19d title=48
  text "48Textxy"
@@ -113,6 +149,14 @@ chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=dd31c8beda6fe19d title=48
   run 6+1 s1 "x"
  paragraph 7+1 s1
   run 7+1 s1 "y"
+ para book 0+7 start size=32 first=0 head=0 tail=0 before=0 after=21.44 line=1.15 top=21.44 shift=0
+ para book 7+7 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 14+5 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 19+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+7 start size=32.64 first=0 head=0 tail=0 before=0 after=15.3 line=1.15 top=30.6 shift=0
+ para own 7+7 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 14+5 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 19+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # opener
 chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=c0658b515d1038cd title=48
  text "48Body"
@@ -123,6 +167,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=c0658b515d1038cd title=48
  style 16 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 2+4 s16
   run 2+4 s16 "Body"
+ para book 0+3 center size=16 first=0 head=0 tail=0 before=0 after=130.4 line=1 top=74.4 shift=0
+ para book 3+4 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 0+3 center size=32.64 first=0 head=0 tail=0 before=0 after=15.3 line=1.15 top=30.6 shift=0
+ para own 3+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # margins collapse
 chapter 0 OEBPS/c.xhtml linear=1 length=15 sha=2ec50588bf1427ea title=T
  text "OneTwoThreeFour"
@@ -141,6 +189,14 @@ chapter 0 OEBPS/c.xhtml linear=1 length=15 sha=2ec50588bf1427ea title=T
  paragraph 11+4 s22
  style 23 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=-4,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
   run 11+4 s23 "Four"
+ para book 0+4 start size=16 first=0 head=0 tail=0 before=0 after=30 line=1.15 top=20 shift=0
+ para book 4+4 start size=16 first=0 head=0 tail=0 before=0 after=5 line=1.15 top=0 shift=0
+ para book 8+6 start size=16 first=0 head=0 tail=0 before=5 after=12 line=1.15 top=0 shift=0
+ para book 14+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+4 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+6 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 14+4 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # picture widths
 chapter 0 OEBPS/c.xhtml linear=1 length=13 sha=57319e4d1635f86f title=T
  text "\ufffc\ufffc\ufffcIn \ufffc line\ufffc"
@@ -159,6 +215,14 @@ chapter 0 OEBPS/c.xhtml linear=1 length=13 sha=57319e4d1635f86f title=T
   run 7+5 s1 " line"
  image 12+1 s16
   run 12+1 s3 "\ufffc" image=OEBPS/c.jpg,-,-,-
+ para book 0+1 center size=- first=0 head=0 tail=0 before=0 after=0 line=1 top=0 shift=0
+ para book 1+1 center size=- first=0 head=0 tail=0 before=16 after=16 line=1 top=0 shift=0
+ para book 2+1 center size=- first=0 head=0 tail=0 before=0 after=0 line=1 top=0 shift=0
+ para book 3+9 start size=16 first=0 head=0 tail=0 before=16 after=16 line=1.15 top=0 shift=0
+ para own 0+1 center size=- first=0 head=0 tail=0 before=0 after=6 line=1 top=6 shift=0
+ para own 1+1 center size=- first=0 head=0 tail=0 before=6 after=6 line=1 top=0 shift=0
+ para own 2+1 center size=- first=0 head=0 tail=0 before=6 after=6 line=1 top=0 shift=0
+ para own 3+9 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # lists
 chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=12c9d921947c8d74 title=T
  text "xyinp1p2abcdefgtd"
@@ -211,6 +275,34 @@ chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=12c9d921947c8d74 title=T
  style 47 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 16+1 s47
   run 16+1 s47 "d"
+ para book 0+5 start size=16 first=16 head=40 tail=0 before=0 after=0 line=1.15 top=16 shift=0
+ para book 5+5 start size=16 first=16 head=40 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 10+5 start size=16 first=56 head=80 tail=0 before=16 after=0 line=1.15 top=0 shift=0
+ para book 15+3 start size=16 first=80 head=80 tail=0 before=16 after=16 line=1.15 top=0 shift=0
+ para book 18+3 start size=16 first=80 head=80 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 21+5 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 26+6 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 32+11 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 43+5 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 48+4 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 52+4 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 56+2 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 58+2 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 60+1 start size=16 first=40 head=40 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 0+5 justify size=20.4 first=9.4 head=40 tail=0 before=0 after=0 line=1.15 top=5.1 shift=0
+ para own 5+5 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 10+5 justify size=20.4 first=49.4 head=80 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 15+3 justify size=20.4 first=80 head=80 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 18+3 justify size=20.4 first=110.6 head=80 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 21+5 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 26+6 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 32+11 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 43+5 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 48+4 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 52+4 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 56+2 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 58+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 60+1 justify size=20.4 first=70.6 head=40 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # tables
 chapter 0 OEBPS/c.xhtml linear=1 length=13 sha=fed4978231fd1148 title=T
  text "CapAB1 2 3inx"
@@ -236,6 +328,16 @@ chapter 0 OEBPS/c.xhtml linear=1 length=13 sha=fed4978231fd1148 title=T
  style 52 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=tableRow list=none break=00 vertical=baseline width=- height=- pre=0
  row 12+1 s52
   run 12+1 s51 "x"
+ para book 0+4 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=16 shift=0
+ para book 4+4 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 8+8 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 16+3 start size=16 first=0 head=0 tail=0 before=16 after=16 line=1.15 top=0 shift=0
+ para book 19+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+8 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 16+3 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 19+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # rules
 chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=51122a65e52117c0 title=T
  text "OneTwoThree"
@@ -253,6 +355,18 @@ chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=51122a65e52117c0 title=T
  style 56 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,40,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 6+5 s56
   run 6+5 s1 "Three"
+ para book 0+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 4+6 center size=16 first=0 head=0 tail=0 before=0 after=8 line=1 top=0 shift=0
+ para book 10+6 center size=16 first=0 head=0 tail=0 before=24 after=32 line=1 top=0 shift=0
+ para book 16+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 20+6 center size=16 first=40 head=40 tail=-40 before=0 after=8 line=1 top=0 shift=0
+ para book 26+5 start size=16 first=40 head=40 tail=-40 before=8 after=16 line=1.15 top=0 shift=0
+ para own 0+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+6 center size=20.4 first=0 head=0 tail=0 before=6 after=6 line=1 top=0 shift=0
+ para own 10+6 center size=20.4 first=0 head=0 tail=0 before=6 after=6 line=1 top=0 shift=0
+ para own 16+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 20+6 center size=20.4 first=40 head=40 tail=-40 before=6 after=6 line=1 top=0 shift=0
+ para own 26+5 justify size=20.4 first=40 head=40 tail=-40 before=0 after=0 line=1.15 top=0 shift=0
 # page breaks
 chapter 0 OEBPS/c.xhtml linear=1 length=27 sha=b6556c712c6be9be title=Four
  text "OneTwoThreeFourFiveSixSeven"
@@ -272,6 +386,20 @@ chapter 0 OEBPS/c.xhtml linear=1 length=27 sha=b6556c712c6be9be title=Four
   run 19+3 s1 "Six"
  paragraph 22+5 s1 break
   run 22+5 s1 "Seven"
+ para book 0+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 4+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 8+6 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 14+5 start size=32 first=0 head=0 tail=0 before=0 after=21.44 line=1.15 top=5.44 shift=0
+ para book 19+5 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 24+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 28+5 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+6 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 14+5 start size=32.64 first=0 head=0 tail=0 before=0 after=15.3 line=1.15 top=30.6 shift=0
+ para own 19+5 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 24+4 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 28+5 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # indents
 chapter 0 OEBPS/c.xhtml linear=1 length=24 sha=9b6fddd100166ec4 title=T
  text "Quote whoDeepHangInPadPc"
@@ -293,6 +421,18 @@ chapter 0 OEBPS/c.xhtml linear=1 length=24 sha=9b6fddd100166ec4 title=T
  style 63 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=3.2,6.4,9.6,12.8 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 22+2 s63
   run 22+2 s63 "Pc"
+ para book 0+10 start size=16 first=40 head=40 tail=-40 before=0 after=16 line=1.15 top=16 shift=0
+ para book 10+5 start size=16 first=80 head=80 tail=-80 before=0 after=16 line=1.15 top=0 shift=0
+ para book 15+5 start size=16 first=0 head=32 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 20+3 start size=16 first=24 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 23+4 start size=16 first=10 head=10 tail=-16 before=16 after=16 line=1.15 top=0 shift=0
+ para book 27+2 start size=16 first=12.8 head=12.8 tail=-6.4 before=0 after=9.6 line=1.15 top=0 shift=0
+ para own 0+10 justify size=20.4 first=40 head=40 tail=-40 before=0 after=0 line=1.15 top=0 shift=0
+ para own 10+5 justify size=20.4 first=110.6 head=80 tail=-80 before=0 after=0 line=1.15 top=0 shift=0
+ para own 15+5 justify size=20.4 first=62.6 head=32 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 20+3 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 23+4 justify size=20.4 first=40.6 head=10 tail=-16 before=0 after=0 line=1.15 top=0 shift=0
+ para own 27+2 justify size=20.4 first=43.4 head=12.8 tail=-6.4 before=0 after=0 line=1.15 top=0 shift=0
 # marks inside words
 chapter 0 OEBPS/c.xhtml linear=1 length=12 sha=d682ed4ca4d989c1 title=T
  text "abcdefghijkl"
@@ -318,6 +458,8 @@ chapter 0 OEBPS/c.xhtml linear=1 length=12 sha=d682ed4ca4d989c1 title=T
   run 10+1 s71 "k"
  style 72 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=1.6 case=none under=1 strike=1 color=0.667,0.2,0.2,1 back=1,1,0,1 display=inline list=none break=00 vertical=baseline width=- height=- pre=0
   run 11+1 s72 "l"
+ para book 0+12 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+12 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # small capitals and cases
 chapter 0 OEBPS/c.xhtml linear=1 length=54 sha=d52dab4ee3f348ec title=Head
  text "Small Caps \u00df \u00e9 upper \u00df LOWER the cat's 2nd o\u2019clockHead"
@@ -336,6 +478,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=54 sha=d52dab4ee3f348ec title=Head
  style 77 serif size=18.72 weight=700 italic=0 caps=1 line=- align=start indent=0 margin=18.72,0,18.72,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  heading3 50+4 s77
   run 50+4 s77 "Head"
+ para book 0+51 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 51+4 start size=18.72 first=0 head=0 tail=0 before=2.72 after=18.72 line=1.15 top=0 shift=0
+ para own 0+51 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 51+4 start size=24.48 first=0 head=0 tail=0 before=30.6 after=15.3 line=1.15 top=0 shift=0
 # sizes
 chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=e29a8aeb518719d8 title=T
  text "abcdefgh456"
@@ -371,6 +517,28 @@ chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=e29a8aeb518719d8 title=T
  style 87 serif size=10.72 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=24.978,0,24.978,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  heading6 10+1 s87
   run 10+1 s87 "6"
+ para book 0+2 start size=24 first=0 head=0 tail=0 before=0 after=24 line=1.15 top=24 shift=0
+ para book 2+2 start size=19.2 first=0 head=0 tail=0 before=0 after=19.2 line=1.15 top=0 shift=0
+ para book 4+2 start size=13.28 first=0 head=0 tail=0 before=0 after=13.28 line=1.15 top=0 shift=0
+ para book 6+2 start size=24 first=0 head=0 tail=0 before=10.72 after=24 line=1.15 top=0 shift=0
+ para book 8+2 start size=9 first=0 head=0 tail=0 before=0 after=9 line=1.15 top=0 shift=0
+ para book 10+2 start size=1 first=0 head=0 tail=0 before=0 after=1 line=1.15 top=0 shift=0
+ para book 12+2 start size=23.04 first=0 head=0 tail=0 before=22.04 after=23.04 line=1.15 top=0 shift=0
+ para book 14+2 start size=14 first=0 head=0 tail=0 before=0 after=14 line=1.25 top=0 shift=0
+ para book 16+2 start size=16 first=0 head=0 tail=0 before=7.28 after=21.28 line=1.15 top=0 shift=0
+ para book 18+2 start size=13.28 first=0 head=0 tail=0 before=0.898 after=22.178 line=1.15 top=0 shift=0
+ para book 20+1 start size=10.72 first=0 head=0 tail=0 before=2.8 after=24.978 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 6+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 10+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 12+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 14+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 16+2 start size=22.44 first=0 head=0 tail=0 before=30.6 after=15.3 line=1.15 top=0 shift=0
+ para own 18+2 start size=20.4 first=0 head=0 tail=0 before=30.6 after=15.3 line=1.15 top=0 shift=0
+ para own 20+1 start size=20.4 first=0 head=0 tail=0 before=30.6 after=15.3 line=1.15 top=0 shift=0
 # line heights
 chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=bef57ec7f53a6d40 title=T
  text "abcdef"
@@ -390,6 +558,18 @@ chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=bef57ec7f53a6d40 title=T
  style 91 serif size=32 weight=400 italic=0 caps=0 line=1.25 align=start indent=0 margin=32,0,32,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 5+1 s91
   run 5+1 s91 "f"
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.25 top=16 shift=0
+ para book 2+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.25 top=0 shift=0
+ para book 4+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.042 top=0 shift=0
+ para book 6+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 8+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=0.8 top=0 shift=0
+ para book 10+1 start size=32 first=0 head=0 tail=0 before=16 after=32 line=1.042 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 6+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 10+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # who wins
 chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=c59a5e7fc812a603 title=T
  text "12345s67"
@@ -413,6 +593,20 @@ chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=c59a5e7fc812a603 title=T
  style 96 serif size=16 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=16,0,8,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=1,0,0,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 7+1 s96
   run 7+1 s96 "7"
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 2+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 4+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 6+2 end size=16 first=48 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 8+2 center size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 10+2 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 12+1 start size=16 first=0 head=0 tail=0 before=16 after=8 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 6+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+2 center size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 10+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 12+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # selectors
 chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=8d969eef6ecad3c2 title=3
  text "123456"
@@ -433,6 +627,18 @@ chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=8d969eef6ecad3c2 title=3
  style 101 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=1 case=none under=0 strike=0 color=0,0,0.502,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 5+1 s101
   run 5+1 s101 "6"
+ para book 0+2 start size=16 first=1 head=1 tail=-2 before=0 after=16 line=1.15 top=16 shift=0
+ para book 2+2 start size=16 first=4 head=0 tail=0 before=0 after=6 line=1.15 top=0 shift=0
+ para book 4+2 start size=24 first=0 head=0 tail=0 before=13.92 after=19.92 line=1.15 top=0 shift=0
+ para book 6+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 8+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 10+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=1 head=1 tail=-2 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+2 start size=27.54 first=0 head=0 tail=0 before=30.6 after=15.3 line=1.15 top=0 shift=0
+ para own 6+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 10+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # at rules
 chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=ba7816bf8f01cfea title=T
  text "abc"
@@ -444,6 +650,12 @@ chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=ba7816bf8f01cfea title=T
  style 103 F,G H,sans-serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 2+1 s103
   run 2+1 s103 "c"
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 2+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 4+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # colors
 chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=bef57ec7f53a6d40 title=T
  text "abcdef"
@@ -463,6 +675,18 @@ chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=bef57ec7f53a6d40 title=T
   run 4+1 s107 "e"
  paragraph 5+1 s1
   run 5+1 s1 "f"
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 2+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 4+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 6+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 8+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 10+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 6+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 10+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # links
 chapter 0 OEBPS/c.xhtml linear=1 length=31 sha=3347776335de069e title=T
  text "web near up here mail none bold"
@@ -481,6 +705,8 @@ chapter 0 OEBPS/c.xhtml linear=1 length=31 sha=3347776335de069e title=T
   run 22+4 s3 "none"
   run 26+1 s1 " "
   run 27+4 s2 "bold" link=OEBPS/f.xhtml
+ para book 0+31 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+31 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # anchors
 chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=a9f190702fd1c28c title=T
  text "OneTwoAgainhidEnd"
@@ -500,11 +726,21 @@ chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=a9f190702fd1c28c title=T
   run 6+5 s1 "Again"
  paragraph 14+3 s1 id=h
   run 14+3 s1 "End"
+ para book 0+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 4+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 8+6 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 14+3 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+4 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 8+6 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 14+3 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # entities
 chapter 0 OEBPS/c.xhtml linear=1 length=34 sha=75ff98228323ff0e title=T
  text "caf\u00e9 & \u2014 \u00a0x &bogus; \u2014 \ud83d\ude00 <b> "q" '"
  paragraph 0+34 s1
   run 0+34 s1 "caf\u00e9 & \u2014 \u00a0x &bogus; \u2014 \ud83d\ude00 <b> "q" '"
+ para book 0+34 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+34 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # outside the plane
 chapter 0 OEBPS/c.xhtml linear=1 length=27 sha=d103c06403192845 title=T
  text "\ud83d\ude00 a\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 e\u0301 \ud55c\uae00 \u05e9\u05dc\u05d5\u05dd\ud83d\ude00\u00df\ufb01"
@@ -513,6 +749,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=27 sha=d103c06403192845 title=T
  style 108 serif size=16 weight=400 italic=0 caps=1 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=uppercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
  paragraph 23+4 s108
   run 23+4 s108 "\ud83d\ude00\u00df\ufb01"
+ para book 0+24 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 24+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+24 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 24+4 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # nested inline and block
 chapter 0 OEBPS/c.xhtml linear=1 length=50 sha=5be4ed33f31ac50e title=T
  text "Before Block in span afterLoose para tailOnly text"
@@ -531,6 +771,20 @@ chapter 0 OEBPS/c.xhtml linear=1 length=50 sha=5be4ed33f31ac50e title=T
   run 37+4 s16 "tail"
  paragraph 41+9 s16
   run 41+9 s16 "Only text"
+ para book 0+7 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=16 shift=0
+ para book 7+6 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 13+14 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 27+6 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 33+5 start size=16 first=0 head=0 tail=0 before=16 after=16 line=1.15 top=0 shift=0
+ para book 38+5 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 43+9 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 0+7 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 7+6 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 13+14 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 27+6 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 33+5 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 38+5 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 43+9 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # empty things
 chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=cb7bf7beeeb95847 title=Real
  text " Left Real "
@@ -539,6 +793,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=cb7bf7beeeb95847 title=Real
   run 1+4 s1 "Left"
  heading2 6+4 s4
   run 6+4 s4 "Real"
+ para book 0+5 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=21.44 shift=0
+ para book 5+4 start size=24 first=0 head=0 tail=0 before=3.92 after=19.92 line=1.15 top=0 shift=0
+ para own 0+5 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 5+4 start size=27.54 first=0 head=0 tail=0 before=30.6 after=15.3 line=1.15 top=0 shift=0
 # no body text
 chapter 0 OEBPS/c.xhtml linear=1 length=0 sha=e3b0c44298fc1c14 title=T
  text ""
@@ -553,6 +811,12 @@ chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=ba7816bf8f01cfea title=T
   run 1+1 s1 "b"
  paragraph 2+1 s1
   run 2+1 s1 "c"
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=56 shift=0
+ para book 2+2 start size=16 first=5 head=5 tail=-5 before=5 after=70.8 line=1.15 top=0 shift=0
+ para book 4+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+2 justify size=20.4 first=35.6 head=5 tail=-5 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # table in a list in a quote
 chapter 0 OEBPS/c.xhtml linear=1 length=2 sha=6b51d431df5d7f14 title=T
  text "12"
@@ -562,6 +826,8 @@ chapter 0 OEBPS/c.xhtml linear=1 length=2 sha=6b51d431df5d7f14 title=T
   run 0+1 s113 "1"
   run 1+0 s113 "\u0009"
   run 1+1 s113 "2"
+ para book 0+3 start size=16 first=80 head=80 tail=-40 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+3 justify size=20.4 first=80 head=80 tail=-40 before=0 after=0 line=1.15 top=0 shift=0
 # generated at block edges
 chapter 0 OEBPS/c.xhtml linear=1 length=7 sha=ee2b20e356ad8202 title=T
  text "OneTwox"
@@ -585,6 +851,20 @@ chapter 0 OEBPS/c.xhtml linear=1 length=7 sha=ee2b20e356ad8202 title=T
  style 117 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,16,40 padding=0,0,0,40 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=disc break=00 vertical=baseline width=- height=- pre=0
  paragraph 7+0 s117
   run 7+0 s115 "<"
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 2+4 start size=16 first=0 head=0 tail=0 before=16 after=16 line=1.15 top=0 shift=0
+ para book 6+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 10+2 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 12+2 start size=16 first=40 head=40 tail=0 before=16 after=0 line=1.15 top=0 shift=0
+ para book 14+6 start size=16 first=16 head=40 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para book 20+1 start size=16 first=40 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+4 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 6+4 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 10+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 12+2 justify size=20.4 first=70.6 head=40 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 14+6 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 20+1 justify size=20.4 first=40 head=40 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # inherit
 chapter 0 OEBPS/c.xhtml linear=1 length=2 sha=fb8e20fc2e4c3f24 title=T
  text "ab"
@@ -595,6 +875,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=2 sha=fb8e20fc2e4c3f24 title=T
  paragraph 1+1 s119
  style 120 X size=16 weight=400 italic=0 caps=0 line=2 align=center indent=6 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.071,0.204,0.337,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
   run 1+1 s120 "b"
+ para book 0+2 center size=16 first=28 head=22 tail=0 before=0 after=16 line=1.667 top=16 shift=0
+ para book 2+1 center size=16 first=17 head=11 tail=0 before=0 after=16 line=1.667 top=0 shift=0
+ para own 0+2 center size=20.4 first=22 head=22 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+1 center size=20.4 first=11 head=11 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # aurora headings
 chapter 0 OEBPS/c.xhtml linear=1 length=42 sha=8d4f4fac78f9f7aa title=One
  text "OneFirstSecondTwoCenterThirditemcodeFourth"
@@ -619,6 +903,24 @@ chapter 0 OEBPS/c.xhtml linear=1 length=42 sha=8d4f4fac78f9f7aa title=One
   run 32+4 s11 "code"
  paragraph 36+6 s1
   run 36+6 s1 "Fourth"
+ para book 0+4 start size=32 first=0 head=0 tail=0 before=0 after=21.44 line=1.15 top=21.44 shift=0
+ para book 4+6 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 10+7 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 17+4 center size=24 first=0 head=0 tail=0 before=3.92 after=19.92 line=1.15 top=0 shift=0
+ para book 21+7 center size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 28+6 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 34+7 start size=16 first=16 head=40 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 41+5 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para book 46+6 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+4 start size=32.64 first=0 head=0 tail=0 before=0 after=15.3 line=1.15 top=30.6 shift=0
+ para own 4+6 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 10+7 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 17+4 center size=27.54 first=0 head=0 tail=0 before=30.6 after=15.3 line=1.15 top=0 shift=0
+ para own 21+7 center size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 28+6 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 34+7 justify size=20.4 first=9.4 head=40 tail=0 before=5.1 after=0 line=1.15 top=0 shift=0
+ para own 41+5 justify size=18.36 first=0 head=0 tail=0 before=10.2 after=10.2 line=1.15 top=0 shift=0
+ para own 46+6 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # big spaces
 chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=ba7816bf8f01cfea title=T
  text "abc"
@@ -630,6 +932,12 @@ chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=ba7816bf8f01cfea title=T
   run 1+1 s125 "b"
  paragraph 2+1 s1
   run 2+1 s1 "c"
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=150 line=1.15 top=150 shift=0
+ para book 2+2 start size=16 first=0 head=0 tail=0 before=0 after=48 line=1.15 top=0 shift=0
+ para book 4+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+2 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # html habits
 unreadable
 # repaired
@@ -646,6 +954,16 @@ chapter 0 OEBPS/c.xhtml linear=1 length=18 sha=bfd244febed0b823 title=T
   run 15+1 s3 "\ufffc" image=OEBPS/x.png,-,-,-
  paragraph 16+2 s1
   run 16+2 s1 "gh"
+ para book 0+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 4+6 center size=16 first=0 head=0 tail=0 before=0 after=8 line=1 top=0 shift=0
+ para book 10+13 start size=16 first=0 head=0 tail=0 before=8 after=16 line=1.15 top=0 shift=0
+ para book 23+1 center size=- first=0 head=0 tail=0 before=0 after=0 line=1 top=0 shift=0
+ para book 24+2 start size=16 first=0 head=0 tail=0 before=16 after=16 line=1.15 top=0 shift=0
+ para own 0+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 4+6 center size=20.4 first=0 head=0 tail=0 before=6 after=6 line=1 top=0 shift=0
+ para own 10+13 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 23+1 center size=- first=0 head=0 tail=0 before=6 after=6 line=1 top=0 shift=0
+ para own 24+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # comments and data
 chapter 0 OEBPS/c.xhtml linear=1 length=40 sha=d719f267c305685e title=T
  text "ab <c> & d efvar a = 1;p { color: red }g"
@@ -653,6 +971,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=40 sha=d719f267c305685e title=T
   run 0+13 s1 "ab <c> & d ef"
  paragraph 39+1 s1
   run 39+1 s1 "g"
+ para book 0+14 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 14+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+14 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 14+1 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # lines in attributes
 chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=5d2b5bba97054a3c title=T
  text "x r n "
@@ -661,33 +983,47 @@ chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=5d2b5bba97054a3c title=T
   run 0+1 s126 "x"
  paragraph 2+3 s1
   run 2+3 s1 "r n"
+ para book 0+2 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para book 2+3 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=0 shift=0
+ para own 0+2 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 2+3 justify size=20.4 first=30.6 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # capital tags
 chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=Big title
  text "x"
  at A 0
  paragraph 0+1 s1 id=A
   run 0+1 s1 "x"
+ para book 0+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # prefixed tags
 chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=887fcea6a80333c6 title=Pre
  text "x y"
  paragraph 0+3 s1
   run 0+2 s1 "x "
   run 2+1 s2 "y"
+ para book 0+3 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+3 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # doctype and entities
 chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=a3067e95dc566e05 title=-
  text " \u201cHi\u201d "
  paragraph 1+4 s1
   run 1+4 s1 "\u201cHi\u201d"
+ para book 0+4 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+4 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # own entities
 chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=6620ef5efd753204 title=-
  text "&me; \u00e9 &"
  paragraph 0+8 s1
   run 0+8 s1 "&me; \u00e9 &"
+ para book 0+8 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+8 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # no html
 chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
  text "x"
  paragraph 0+1 s1
   run 0+1 s1 "x"
+ para book 0+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # body styles
 chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=b564e814f221716a title=-
  text "loosex"
@@ -700,6 +1036,10 @@ chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=b564e814f221716a title=-
  paragraph 5+1 s129
  style 130 serif size=20 weight=400 italic=0 caps=0 line=- align=justify indent=0 margin=20,0,20,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.2,0.2,0.2,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
   run 5+1 s130 "x"
+ para book 0+6 justify size=20 first=26 head=26 tail=-26 before=0 after=0 line=1.15 top=0 shift=0
+ para book 6+1 justify size=20 first=26 head=26 tail=-26 before=20 after=20 line=1.15 top=0 shift=0
+ para own 0+6 justify size=20.4 first=26 head=26 tail=-26 before=0 after=0 line=1.15 top=0 shift=0
+ para own 6+1 justify size=20.4 first=56.6 head=26 tail=-26 before=0 after=0 line=1.15 top=0 shift=0
 # not XML
 unreadable
 # nothing
@@ -737,6 +1077,8 @@ chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=T
  text "x"
  paragraph 0+1 s1
   run 0+1 s1 "x"
+ para book 0+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # strict 14
 unreadable
 # strict 15
@@ -748,16 +1090,22 @@ chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=T
  text "x"
  paragraph 0+1 s1
   run 0+1 s1 "x"
+ para book 0+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # strict 18
 chapter 0 OEBPS/c.xhtml linear=1 length=5 sha=cbc644a20893a549 title=T
  text "a & b"
  paragraph 0+5 s1
   run 0+5 s1 "a & b"
+ para book 0+5 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+5 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # strict 19
 chapter 0 OEBPS/c.xhtml linear=1 length=7 sha=0546e252ff69ddea title=T
  text "x &lt b"
  paragraph 0+7 s1
   run 0+7 s1 "x &lt b"
+ para book 0+7 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+7 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # strict 20
 unreadable
 # strict 21
@@ -767,6 +1115,8 @@ chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=9ab9de25768ac172 title=T
   run 0+1 s1 "x"
   run 1+1 s3 "\u2028"
   run 2+1 s1 "y"
+ para book 0+3 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+3 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # a line before the declaration
 unreadable
 # a lowercase doctype
@@ -774,13 +1124,19 @@ chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
  text "x"
  paragraph 0+1 s1
   run 0+1 s1 "x"
+ para book 0+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # a doctype without an address
 chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
  text "x"
  paragraph 0+1 s1
   run 0+1 s1 "x"
+ para book 0+1 start size=16 first=0 head=0 tail=0 before=0 after=16 line=1.15 top=16 shift=0
+ para own 0+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
 # deep
 chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
  text "x"
  paragraph 0+1 s16
   run 0+1 s10 "x"
+ para book 0+1 start size=16 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
+ para own 0+1 justify size=20.4 first=0 head=0 tail=0 before=0 after=0 line=1.15 top=0 shift=0
