@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canGive, giftChoices } from "./give-a-book";
+import { canGive, giftChoices, printGift } from "./give-a-book";
 import { AMAZON_DISCLOSURE, NO_REFERRALS, REFERRAL_DISCLOSURE } from "./referrals";
 
 const BOOK = { title: "The Way of Kings", authors: ["Brandon Sanderson"], isbn13: "9780765326355" };
@@ -41,5 +41,27 @@ describe("giftChoices", () => {
     expect(app.choices[2].url).not.toContain("tag=");
     expect(app.footnote).toContain(REFERRAL_DISCLOSURE);
     expect(app.footnote).not.toContain(AMAZON_DISCLOSURE);
+  });
+});
+
+describe("printGift", () => {
+  const SOFT = "9780593135228";
+
+  it("is the print book's own page, and says the same of it as the whole sheet", () => {
+    const all = giftChoices(BOOK, "Priya", { ids: NO_REFERRALS, surface: "app_us" });
+    const gift = printGift(SOFT, "Priya", { ids: NO_REFERRALS, surface: "app_us" });
+    expect(gift).toEqual({ choices: [{ ...all.choices[0], url: `https://bookshop.org/book/${SOFT}` }], footnote: "Priya isn't told you looked. You buy from the store." });
+  });
+
+  it("carries our code in the US, and says so", () => {
+    const ids = { ...NO_REFERRALS, bookshop: "1234" };
+    const gift = printGift(SOFT, "Priya", { ids, surface: "app_us" });
+    expect(gift.choices[0]).toMatchObject({ url: `https://bookshop.org/a/1234/${SOFT}`, referral: true });
+    expect(gift.footnote).toBe(`Priya isn't told you looked. You buy from the store. ${REFERRAL_DISCLOSURE}`);
+    expect(printGift(SOFT, "Priya", { ids, surface: "app" }).choices[0].referral).toBe(false);
+  });
+
+  it("is nothing without an edition", () => {
+    expect(printGift(null, "Priya", { ids: NO_REFERRALS, surface: "app_us" }).choices).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@
  * US App Store, where Apple doesn't allow links to other places to buy digital books.
  */
 
-import { referralDisclosure, referralOffer, referralUrl, type ReferralContext, type StoreOffer } from "./referrals";
+import { bookshopPage, referralDisclosure, referralOffer, referralUrl, type ReferralContext, type StoreOffer } from "./referrals";
 
 /** What the catalog knows about where a book comes from (books.publishers and the id columns). */
 export interface BookSources {
@@ -28,7 +28,7 @@ export interface BookSources {
 
 export const NO_SOURCES: BookSources = { publishers: [], gutenbergId: null, standardEbooksId: null, librivoxId: null, appleBooksId: null };
 
-export type CopyTag = "free" | "library" | "drm_free" | "usually_drm_free" | "check" | "locked";
+export type CopyTag = "free" | "library" | "drm_free" | "usually_drm_free" | "check" | "locked" | "print";
 
 /** Green for a copy that will open here, amber for "check first", grey for a plain fact. */
 export type CopyTone = "good" | "warn" | "plain";
@@ -64,12 +64,14 @@ export interface CopyLink {
 }
 
 export interface CopyGroup {
-  key: "free" | "library" | "ebook" | "audiobook" | "apps";
+  key: "free" | "library" | "print" | "ebook" | "audiobook" | "apps";
   title: string;
   /** True when the links lead to a shop. The iPhone app hides these outside the US App Store. */
   purchase: boolean;
   note: CopyNote | null;
   links: CopyLink[];
+  /** Said under this group alone. Only the print book has one. */
+  footnote?: string;
 }
 
 /**
@@ -262,6 +264,7 @@ const TAG_LABEL: Record<CopyTag, string> = {
   usually_drm_free: "Usually DRM-free",
   check: "Check store",
   locked: "Has DRM",
+  print: "Buy",
 };
 
 const TAG_TONE: Record<CopyTag, CopyTone> = {
@@ -272,6 +275,7 @@ const TAG_TONE: Record<CopyTag, CopyTone> = {
   usually_drm_free: "good",
   check: "warn",
   locked: "plain",
+  print: "plain",
 };
 
 const link = (id: string, name: string, monogram: string, detail: string, url: string, tag: CopyTag, allowedEverywhere = false): CopyLink => ({
@@ -408,8 +412,27 @@ const LIBRARY_NOTE: CopyNote = {
   text: "Read or listen in the library's app and log your progress here.",
 };
 
+const YOU_BUY_FROM_THE_STORE = "Book Worms doesn't sell books; you buy from the store.";
+
 export const PURCHASE_FOOTNOTE =
-  `Bought a ${DRM_FREE} ebook? Download the file on your iPhone, then import it with the + in your Library. Book Worms doesn't sell books; you buy from the store.`;
+  `Bought a ${DRM_FREE} ebook? Download the file on your iPhone, then import it with the + in your Library. ${YOU_BUY_FROM_THE_STORE}`;
+
+/**
+ * The printed book, at one shop and by its ISBN (`findPrintIsbn`). The Android app shows this and no
+ * other shop: Google Play leaves things that are posted to you alone.
+ */
+export function printGroup(isbn13: string, referrals: ReferralContext): CopyGroup {
+  const plainLink = link("bookshop", "Bookshop.org", "B", "Supports local bookshops", bookshopPage(isbn13), "print");
+  const tagged = referralUrl(plainLink.id, plainLink.url, referrals, { query: "", isbn13 });
+  return {
+    key: "print",
+    title: "Print book",
+    purchase: true,
+    note: null,
+    links: [tagged ? { ...plainLink, url: tagged, referral: true } : plainLink],
+    footnote: [YOU_BUY_FROM_THE_STORE, referralDisclosure(tagged ? [plainLink.id] : [])].filter(Boolean).join(" "),
+  };
+}
 
 /**
  * Everything the card shows for one book. Comics get no card: none of these stores sell
@@ -420,7 +443,7 @@ export function getACopy(
   sources: BookSources,
   referrals?: ReferralContext,
   /** The reader's app can download through Gutenberg's catalog (iPhone builds after 1.3). */
-  { catalogDownloads = false }: { catalogDownloads?: boolean } = {},
+  { catalogDownloads = false, printIsbn = null }: { catalogDownloads?: boolean; /** A printed edition, for an app that shows it. */ printIsbn?: string | null } = {},
 ): GetACopy | null {
   if (book.isComic || !book.title.trim()) return null;
   const q = encodeURIComponent(storeQuery(book.title, book.authors));
@@ -532,6 +555,8 @@ export function getACopy(
         : group,
     );
   }
+
+  if (printIsbn && referrals) groups = groups.flatMap((group) => (group === library ? [group, printGroup(printIsbn, referrals)] : [group]));
 
   const disclosure = referralDisclosure(earning);
   return {

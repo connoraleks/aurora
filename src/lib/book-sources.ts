@@ -17,6 +17,7 @@ import {
 import { referralIdsFrom, type ReferralContext } from "@/domain/referrals";
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
+import { findPrintIsbn } from "@/lib/print-edition";
 import { createClient } from "@/lib/supabase/server";
 
 const TIMEOUT_MS = 5000;
@@ -185,7 +186,8 @@ export async function loadGetACopy(
   supabase: SupabaseClient,
   bookId: string,
   surface: ReferralContext["surface"] = "web",
-  options: { catalogDownloads?: boolean } = {},
+  /** `print`: also one printed edition, for an app that shows no other shop. Only on the US store. */
+  { catalogDownloads, print = false }: { catalogDownloads?: boolean; print?: boolean } = {},
 ): Promise<GetACopyResult | null> {
   const { book, level } = await readBook(supabase, bookId);
   if (!book) return null;
@@ -201,20 +203,21 @@ export async function loadGetACopy(
   const askOpenLibrary = level >= 1 && !book.sources_checked_at;
   const askApple = level >= 2 && !book.apple_books_checked_at;
 
-  // Both at once: a reader is waiting, and neither needs the other's answer.
-  const [found, appleBooksId] = await Promise.all([
+  // All at once: a reader is waiting, and none needs another's answer.
+  const [found, appleBooksId, printIsbn] = await Promise.all([
     askOpenLibrary ? findSources(book) : null,
     askApple ? findAppleBooks(book) : undefined,
+    print && surface === "app_us" ? findPrintIsbn(book) : null,
   ]);
   const sources: BookSources = {
     ...(found ?? saved),
     appleBooksId: appleBooksId === undefined ? saved.appleBooksId : appleBooksId,
   };
-  const settled = (!askOpenLibrary || found !== null) && (!askApple || appleBooksId !== undefined);
+  const settled = (!askOpenLibrary || found !== null) && (!askApple || appleBooksId !== undefined) && printIsbn !== undefined;
 
   const referrals: ReferralContext = { ids: referralIdsFrom(process.env), surface };
   try {
-    return { card: getACopy({ title: book.title, authors: book.authors, isbn13: book.isbn13 }, sources, referrals, options), settled };
+    return { card: getACopy({ title: book.title, authors: book.authors, isbn13: book.isbn13 }, sources, referrals, { catalogDownloads, printIsbn }), settled };
   } catch (error) {
     // One odd title mustn't break the whole book page.
     console.error("Get a copy: couldn't build the card", error);

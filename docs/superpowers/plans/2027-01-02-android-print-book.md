@@ -24,8 +24,10 @@
 ## Decisions
 
 - Bookshop.org has no documented link format. `/book/<isbn13>` opens exactly that edition with its format picked (tried 2027-01-02 with four books); `/p/books/-/<isbn>` opens a wrong book, so never that.
-- Open Library says an edition's format in `physical_format`. Print is hardcover, hardback, paperback, softcover, mass market and "board book"; anything naming ebook, kindle, electronic, digital, audio, cd, mp3 or cassette isn't. No format is not print.
-- Order: the book's own ISBN when that edition is print; else, among the work's editions that are print, have the book's title, are in English or say no language, and have an ISBN from 978-0, 978-1 or 979-8: the same publisher first, then the newest, ordinary bindings before large print and library binding.
+- Bookshop.org has pages for American editions only, and its robots.txt refuses automated visits, so the website never checks a page there. The edition is picked by rule from all that Open Library lists for the work: on paper, in English, sold in the US, at most 25 years old, with the book's title. (Of sixteen well-known books, fourteen get an American edition and two get none.)
+- On paper: `physical_format` says hardcover, paperback and so on, and nothing of ebook or audio. Without a format: somebody held it (`promise:bwb_…` or `ia:…` in its sources) and nothing names audio or ebook.
+- Not sold in the US: places, company names ("Limited", "Canada") and the ISBN blocks of British, Canadian and Australian houses say so. Never one that Amazon prints and sells alone.
+- Order: ordinary before large print, library binding, signed or boxed; then the catalog's own ISBN; then one that says how it's bound; then one known to be American; then the newest.
 - No migration: Open Library's answers are kept 30 days by the website's fetch cache.
 - While nobody could say (Open Library down), the card has no print row and says nothing of it, and asks again next time. In the menu the choice stays open and its sheet offers "Try again".
 - "Give to Priya" is in the menu from the start, so nothing moves under the finger: faded with "Looking for a print edition" while it's asked, faded with "No print edition found" when there is none.
@@ -51,11 +53,11 @@
 **Interfaces — Produces:**
 ```ts
 // src/domain/print-edition.ts
-export interface Edition { isbns: string[]; format: string | null; title: string | null; languages: string[]; publishers: string[]; year: number | null }
-export function isPrintFormat(format: string | null): boolean
-export function editionsFromOpenLibrary(json: unknown): Edition[]            // works/<id>/editions.json
-export function bookFromOpenLibrary(json: unknown, isbn: string): { edition: Edition; work: string | null } | null  // api/books?jscmd=details
-export function printIsbn(book: { title: string; isbn13: string | null }, own: Edition | null, editions: readonly Edition[]): string | null
+export interface PrintEdition { isbn: string; title: string; american: boolean; special: boolean; described: boolean; year: number }
+export const isPrintFormat: (format: string | null) => boolean
+export function printEditions(json: unknown): PrintEdition[]                 // works/<id>/editions.json
+export function printIsbn(book: { title: string; isbn13: string | null }, editions: readonly PrintEdition[], thisYear: number): string | null
+export function workOfIsbn(json: unknown, isbn: string): string | null       // api/books?jscmd=details
 // src/lib/print-edition.ts
 export async function findPrintIsbn(book: { title: string; isbn13: string | null; open_library_id: string | null }): Promise<string | null | undefined>  // undefined: couldn't be asked
 // src/domain/referrals.ts
@@ -68,12 +70,12 @@ loadGetACopy(…, { catalogDownloads?, print?: boolean })
 export function printGift(isbn13: string | null, firstName: string, referrals: ReferralContext): BookGift
 ```
 
-- [ ] **Step 1: failing domain tests.** `isPrintFormat`: true for "Hardcover", "paperback", "Mass Market Paperback", "Trade Paperback", "Softcover", "Library Binding", "Hardcover (Large Print)"; false for null, "", "eBook", "Kindle Edition", "Electronic resource", "Audio CD", "MP3 CD", "Audible Audiobook", "paperback + ebook". `printIsbn`: own print edition wins over a newer one; an own ebook edition gives way to the same publisher's paperback, then to the newest; a Spanish edition, another title, one without an ISBN, one from 978-3 and an unknown format are never picked; large print only when nothing else is; none gives null; a bad check digit is never picked.
+- [ ] **Step 1: failing domain tests.** `isPrintFormat`: true for "Hardcover", "paperback", "Mass Market Paperback", "Trade Paperback", "Softcover", "Library Binding", "Hardcover (Large Print)"; false for null, "", "eBook", "Kindle Edition", "Electronic resource", "Audio CD", "MP3 CD", "Audible Audiobook", "paperback + ebook". `printIsbn`: the catalog's own wins when it's one of them, else one that says how it's bound, an American one, the newest; an ebook, a British or Canadian edition, one in Spanish, another title, one from 978-3, an old one, one Amazon prints and one with a bad check digit are never picked; large print only when nothing else is; none gives null.
 - [ ] **Step 2:** `npx vitest run --project unit src/domain/print-edition.test.ts` → FAIL, no such module.
 - [ ] **Step 3:** write `src/domain/print-edition.ts`; run → PASS.
 - [ ] **Step 4: failing tests of the card and the gift.** `printGroup("9780593135204", none)` has one link `{ id: "bookshop", name: "Bookshop.org", monogram: "B", detail: "Supports local bookshops", url: "https://bookshop.org/book/9780593135204", tagLabel: "Buy", tagTone: "plain" }` and footnote "Book Worms doesn't sell books; you buy from the store."; with a code the address is `/a/<id>/9780593135204`, `referral: true`, and the footnote ends with `REFERRAL_DISCLOSURE`. `printGift` has only the print choice with the footnote "Priya isn't told you looked. You buy from the store." (and the disclosure with a code), and no choices for null. `getACopy` without print gives what it gave.
 - [ ] **Step 5:** run → FAIL; implement; run → PASS.
-- [ ] **Step 6: failing tests of `findPrintIsbn`** with a made-up `openLibraryJson`: own ISBN print → one question; no ISBN → the work's editions; ISBN unknown and no work → null; the first answer names the work when the book doesn't; a failure → undefined; `PRINT_BOOK_LINKS=off` → null without a question. And of `loadGetACopy`/the routes as their existing tests go: `print=1&storefront=USA` adds the group after the library's; `print=1` alone doesn't; couldn't be asked → no group and `no-store`; `gift` with `print=1` answers 503 when it couldn't be asked.
+- [ ] **Step 6: failing tests of `findPrintIsbn`** with a made-up `openLibraryJson`: a known work → one question; no work → the work of its ISBN, then that work's editions; neither → null without a question; a failure → undefined; `PRINT_BOOK_LINKS=off` → null without a question. And of `loadGetACopy`/the routes as their existing tests go: `print=1&storefront=USA` adds the group after the library's; `print=1` alone doesn't; couldn't be asked → no group and `no-store`; `gift` with `print=1` answers 503 when it couldn't be asked.
 - [ ] **Step 7:** run → FAIL; implement; run the whole unit project, `npx tsc --noEmit`, eslint → PASS.
 - [ ] **Step 8:** commit "Find the print edition of a book, for Android's one shop row".
 

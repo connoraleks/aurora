@@ -12,7 +12,7 @@
  */
 
 import { storeQuery, storeSearch } from "./get-a-copy";
-import { referralDisclosure, referralUrl, type ReferralContext } from "./referrals";
+import { bookshopPage, referralDisclosure, referralUrl, type ReferralContext } from "./referrals";
 
 export interface GiftChoice {
   /** The store's id, as on the "Get a copy" card. */
@@ -46,6 +46,8 @@ export function canGive(entry: { status: string; book: { comic_kind?: string | n
   return entry.status === "want_to_read" && !entry.book.comic_kind;
 }
 
+const PRINT_BOOK = { id: "bookshop", kind: "Print book", store: "Bookshop.org", monogram: "B", detail: "Your message is printed on the packing slip" } as const;
+
 export function giftChoices(book: GiftBook, firstName: string, referrals: ReferralContext): BookGift {
   const query = encodeURIComponent(storeQuery(book.title, book.authors));
   const choice = (id: GiftChoice["id"], kind: string, store: string, monogram: string, detail: string): GiftChoice => {
@@ -54,13 +56,25 @@ export function giftChoices(book: GiftBook, firstName: string, referrals: Referr
     return { id, kind, store, monogram, detail, url: tagged ?? plain, referral: tagged !== null };
   };
   const choices = [
-    choice("bookshop", "Print book", "Bookshop.org", "B", "Your message is printed on the packing slip"),
+    choice(PRINT_BOOK.id, PRINT_BOOK.kind, PRINT_BOOK.store, PRINT_BOOK.monogram, PRINT_BOOK.detail),
     choice("libro_fm", "Audiobook", "Libro.fm", "L", "Choose “Send as gift” and pick the day it's emailed"),
     choice("kindle", "Ebook", "Kindle", "Ki", `Choose “Buy for others” and enter ${firstName}'s email`),
   ];
+  return { choices, footnote: footnote(choices, firstName) };
+}
+
+/** Only the printed book, by the ISBN of one edition: what the Android app gives. No choices without one. */
+export function printGift(isbn13: string | null, firstName: string, referrals: ReferralContext): BookGift {
+  const choices: GiftChoice[] = [];
+  if (isbn13) {
+    const plain = bookshopPage(isbn13);
+    const tagged = referralUrl(PRINT_BOOK.id, plain, referrals, { query: "", isbn13 });
+    choices.push({ ...PRINT_BOOK, url: tagged ?? plain, referral: tagged !== null });
+  }
+  return { choices, footnote: footnote(choices, firstName) };
+}
+
+function footnote(choices: readonly GiftChoice[], firstName: string): string {
   const disclosure = referralDisclosure(choices.filter((c) => c.referral).map((c) => c.id));
-  return {
-    choices,
-    footnote: [`${firstName} isn't told you looked. You buy from the store.`, disclosure].filter(Boolean).join(" "),
-  };
+  return [`${firstName} isn't told you looked. You buy from the store.`, disclosure].filter(Boolean).join(" ");
 }
