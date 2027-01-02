@@ -223,5 +223,105 @@
  {
   "name": "namespace nobody declared",
   "html": "<html><body><p foo:bar='1'>a</p><mbp:pagebreak/><p>b</p></body></html>"
+ },
+ {
+  "name": "strict 1",
+  "body": "<p b=c>x</p>"
+ },
+ {
+  "name": "strict 2",
+  "body": "<p b>x</p>"
+ },
+ {
+  "name": "strict 3",
+  "body": "<p b='1' b='2'>x</p>"
+ },
+ {
+  "name": "strict 4",
+  "body": "<p b='<'>x</p>"
+ },
+ {
+  "name": "strict 5",
+  "body": "<p b='1'c='2'>x</p>"
+ },
+ {
+  "name": "strict 6",
+  "body": "<p>&#1;</p>"
+ },
+ {
+  "name": "strict 7",
+  "body": "<p>&#x110000;</p>"
+ },
+ {
+  "name": "strict 8",
+  "body": "<p>x<!-- x -- y --></p>"
+ },
+ {
+  "name": "strict 9",
+  "body": "<p>x]]></p>"
+ },
+ {
+  "name": "strict 10",
+  "body": "<p>x<!-- y ---></p>"
+ },
+ {
+  "name": "strict 11",
+  "body": "<1a/>"
+ },
+ {
+  "name": "strict 12",
+  "body": "<p>x</p x>"
+ },
+ {
+  "name": "strict 13",
+  "body": "<p>\u0001x</p>"
+ },
+ {
+  "name": "strict 14",
+  "body": "<p>x\ufffe</p>"
+ },
+ {
+  "name": "strict 15",
+  "body": "<p>a<?xml b?>c</p>"
+ },
+ {
+  "name": "strict 16",
+  "body": "<p a:b:c='1'>x</p>"
+ },
+ {
+  "name": "strict 17",
+  "body": "<p xml:lang='en'>x</p>"
+ },
+ {
+  "name": "strict 18",
+  "body": "<p>a & b</p>"
+ },
+ {
+  "name": "strict 19",
+  "body": "<p>x &lt b</p>"
+ },
+ {
+  "name": "strict 20",
+  "body": "<P>x</p>"
+ },
+ {
+  "name": "strict 21",
+  "body": "<p>x<br></br>y</p>"
+ },
+ {
+  "name": "a line before the declaration",
+  "html": "\n<?xml version='1.0'?><html><body><p>x</p></body></html>"
+ },
+ {
+  "name": "a lowercase doctype",
+  "html": "<!doctype html><html><body><p>x</p></body></html>"
+ },
+ {
+  "name": "a doctype without an address",
+  "html": "<!DOCTYPE html PUBLIC '-//x'><html><body><p>x</p></body></html>"
+ },
+ {
+  "name": "deep",
+  "html": "<html><body><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i><i>x</i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></i></body></html>"
  }
 ]

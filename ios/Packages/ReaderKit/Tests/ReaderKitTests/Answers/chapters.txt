@@ -708,3 +708,79 @@ unreadable
 unreadable
 # namespace nobody declared
 unreadable
+# strict 1
+unreadable
+# strict 2
+unreadable
+# strict 3
+unreadable
+# strict 4
+unreadable
+# strict 5
+unreadable
+# strict 6
+unreadable
+# strict 7
+unreadable
+# strict 8
+unreadable
+# strict 9
+unreadable
+# strict 10
+unreadable
+# strict 11
+unreadable
+# strict 12
+unreadable
+# strict 13
+chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=T
+ text "x"
+ paragraph 0+1 s1
+  run 0+1 s1 "x"
+# strict 14
+unreadable
+# strict 15
+unreadable
+# strict 16
+unreadable
+# strict 17
+chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=T
+ text "x"
+ paragraph 0+1 s1
+  run 0+1 s1 "x"
+# strict 18
+chapter 0 OEBPS/c.xhtml linear=1 length=5 sha=cbc644a20893a549 title=T
+ text "a & b"
+ paragraph 0+5 s1
+  run 0+5 s1 "a & b"
+# strict 19
+chapter 0 OEBPS/c.xhtml linear=1 length=7 sha=0546e252ff69ddea title=T
+ text "x &lt b"
+ paragraph 0+7 s1
+  run 0+7 s1 "x &lt b"
+# strict 20
+unreadable
+# strict 21
+chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=9ab9de25768ac172 title=T
+ text "x\ny"
+ paragraph 0+3 s1
+  run 0+1 s1 "x"
+  run 1+1 s3 "\u2028"
+  run 2+1 s1 "y"
+# a line before the declaration
+unreadable
+# a lowercase doctype
+chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
+ text "x"
+ paragraph 0+1 s1
+  run 0+1 s1 "x"
+# a doctype without an address
+chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
+ text "x"
+ paragraph 0+1 s1
+  run 0+1 s1 "x"
+# deep
+chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
+ text "x"
+ paragraph 0+1 s16
+  run 0+1 s10 "x"
