@@ -133,23 +133,24 @@ describe("what the club has read", () => {
     expect(roomStats(room, "2026-12-27", "America/New_York", 0)).toHaveLength(3);
   });
 
-  it("stands the book the club finished last first, however few have read it, then the ones before it", () => {
-    const [now, top, second, last, older] = [book("now"), book("top"), book("second"), book("last"), book("older")];
-    expect(roomShelf(now, { shared: [now, top, second, last], finished: [last] })).toEqual({ last, others: [top, second] });
-    expect(roomShelf(now, { shared: [top, second, last], finished: [last, older] })).toEqual({ last, others: [older, top] });
-    expect(roomShelf(null, { shared: [top], finished: [last] })).toEqual({ last, others: [top] });
+  it("stands the book the club finished last first, then the ones before it", () => {
+    const [now, last, older, oldest, more] = [book("now"), book("last"), book("older"), book("oldest"), book("more")];
+    expect(roomShelf(now, [last])).toEqual({ last, others: [] });
+    expect(roomShelf(now, [last, older, oldest, more])).toEqual({ last, others: [older, oldest] });
+    expect(roomShelf(null, [])).toEqual({ last: null, others: [] });
   });
 
   it("leaves out the book on top of the page, in any edition", () => {
-    const [top, older] = [book("top"), book("older")];
+    const older = book("older");
     // A book read again: the one finished before it stands there.
-    expect(roomShelf(book("now", "Dune"), { shared: [book("y", "Dune"), top], finished: [book("x", "Dune"), older] })).toEqual({ last: older, others: [top] });
+    expect(roomShelf(book("now", "Dune"), [book("x", "Dune"), older, book("o2", older.title)])).toEqual({ last: older, others: [] });
   });
 
-  it("shows what members have in common until the club finishes a book", () => {
-    const [a, b, c, d] = [book("a"), book("b"), book("c"), book("d")];
-    expect(roomShelf(null, { shared: [a, b, c, d], finished: [] })).toEqual({ last: null, others: [a, b, c] });
-    expect(roomShelf(null, { shared: [], finished: [] })).toEqual({ last: null, others: [] });
+  it("keeps a place for the club's favorite, however long ago it was", () => {
+    const [a, b, c, d] = [book("a", "A"), book("b", "B"), book("c", "C"), book("d", "D")];
+    expect(roomShelf(null, [a, b, c, d], "d")).toEqual({ last: a, others: [b, d] });
+    expect(roomShelf(null, [a, b, c, d], "b")).toEqual({ last: a, others: [b, c] });
+    expect(roomShelf(null, [a, b, c, d], "gone")).toEqual({ last: a, others: [b, c] });
   });
 
   it("puts two seals at most before the portraits, and says how many are left over", () => {

@@ -65,7 +65,8 @@ final class ClubHubTests: XCTestCase {
         XCTAssertEqual(ClubHub.meetings(next: ("2027-01-05T01:00:00Z", "America/New_York")), "Jan 4")
 
         XCTAssertEqual(ClubHub.books(upNext: "Rivers", finished: 1), "Up next: Rivers · 1 finished")
-        XCTAssertEqual(ClubHub.books(upNext: nil, finished: 25), "20+ finished")
+        XCTAssertEqual(ClubHub.books(upNext: nil, finished: 25), "25 finished")
+        XCTAssertEqual(ClubHub.books(upNext: nil, finished: 200), "200+ finished")
         XCTAssertEqual(ClubHub.books(upNext: nil, finished: 0), "Up next and past books")
     }
 

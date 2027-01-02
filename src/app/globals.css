@@ -1422,8 +1422,11 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
     linear-gradient(var(--shelf-from), var(--shelf-to));
   box-shadow: 0 1px 0 var(--shelf-edge), 0 8px 12px -4px rgb(0 0 0 / 0.4);
 }
-.room-book { display: block; flex: none; width: min(4.5rem, 17.5cqw); }
+.room-book { position: relative; display: block; flex: none; width: min(4.5rem, 17.5cqw); }
 .room-book[data-lit] { width: min(7rem, 27.5cqw); }
+/* The club's favorite, on the corner of its cover. */
+.room-star { position: absolute; top: -0.5rem; right: -0.5rem; z-index: 1; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: linear-gradient(135deg, #f9e5ad, var(--stamp-gold) 45%, #ab7d2c); box-shadow: 0 2px 5px rgb(0 0 0 / 0.4); }
+.room-star path { fill: #3b2a0a; stroke: none; }
 .room-empty { width: min(5.5rem, 21.5cqw); aspect-ratio: 2 / 3; margin-bottom: 4px; border: 1.5px dashed var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
 .room-keepsake { flex: none; width: min(3.25rem, 12.9cqw); filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)); }
 .room-seal { width: min(3.375rem, 13.9cqw); height: auto; }

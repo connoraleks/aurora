@@ -149,8 +149,8 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
     }
 
     @Serializable
-    private data class BookRow(val id: String, val status: String, val book: FriendBookRow? = null, @SerialName("started_at") val startedAt: String? = null, @SerialName("finish_by") val finishBy: String? = null) {
-        fun book() = book?.let { ClubBook(id, SpaceBook(it.id, it.title, it.authors, it.cover), status == CURRENT, startedAt, finishBy) }
+    private data class BookRow(val id: String, val status: String, val book: FriendBookRow? = null, @SerialName("started_at") val startedAt: String? = null, @SerialName("finish_by") val finishBy: String? = null, @SerialName("is_favorite") val favorite: Boolean = false) {
+        fun book() = book?.let { ClubBook(id, SpaceBook(it.id, it.title, it.authors, it.cover), status == CURRENT, startedAt, finishBy, favorite) }
     }
 
     @Serializable
@@ -181,6 +181,8 @@ internal class SupabaseClubs(private val door: SupabaseDoor) : ClubsBackend {
                         eq("club_id", id)
                         eq("status", FINISHED)
                     }
+                    order("read_year", Order.DESCENDING, nullsFirst = false)
+                    order("read_month", Order.DESCENDING, nullsFirst = false)
                     order("started_at", Order.DESCENDING, nullsFirst = false)
                     order("created_at", Order.DESCENDING)
                 }.data)

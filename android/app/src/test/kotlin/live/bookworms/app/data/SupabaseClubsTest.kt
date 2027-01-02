@@ -204,7 +204,7 @@ class SupabaseClubsTest {
                 {"id":"cb0","status":"upcoming","book_id":"b0","started_at":null,"finish_by":null,"book":null},
                 {"id":"cb1","status":"current","book_id":"b1","started_at":"2026-12-10T10:00:00+00:00","finish_by":"2027-01-20","book":{"id":"b1","title":"Emma","authors":["Jane Austen"],"cover_url":null}}]""",
         )
-        service.answer("status=eq.finished", """[{"id":"cb7","status":"finished","book":{"id":"b7","title":"Persuasion","authors":[]},"started_at":"2026-11-10T10:00:00+00:00"},{"id":"cb8","status":"finished","book":{"id":"b8","title":"Ulysses","authors":[]}}]""")
+        service.answer("status=eq.finished", """[{"id":"cb7","status":"finished","book":{"id":"b7","title":"Persuasion","authors":[]},"started_at":"2026-11-10T10:00:00+00:00","is_favorite":true},{"id":"cb8","status":"finished","book":{"id":"b8","title":"Ulysses","authors":[]}}]""")
         service.answer("room_shelf", """[{"room_shelf":"oak","room_keepsakes":["cat"]}]""")
     }
 
@@ -221,7 +221,7 @@ class SupabaseClubsTest {
                     ClubMember("zed", ClubRole.Member, "2026-12-05T10:00:00+00:00"),
                 ),
                 listOf(ClubBook("cb2", SpaceBook("b2", "Dune"), false), ClubBook("cb1", SpaceBook("b1", "Emma", listOf("Jane Austen")), true, "2026-12-10T10:00:00+00:00", "2027-01-20")),
-                listOf(ClubBook("cb7", SpaceBook("b7", "Persuasion"), false, "2026-11-10T10:00:00+00:00"), ClubBook("cb8", SpaceBook("b8", "Ulysses"), false)), RoomLook(ShelfStyle.Oak, listOf(Keepsake.Cat)),
+                listOf(ClubBook("cb7", SpaceBook("b7", "Persuasion"), false, "2026-11-10T10:00:00+00:00", favorite = true), ClubBook("cb8", SpaceBook("b8", "Ulysses"), false)), RoomLook(ShelfStyle.Oak, listOf(Keepsake.Cat)),
             ),
             club,
         )
@@ -237,7 +237,7 @@ class SupabaseClubsTest {
         assertEquals("created_at.desc", books.param("order")?.substringBefore(".nulls"))
         val read = one("status=eq.finished")
         assertEquals(Reads.CLUB_BOOK_COLUMNS.bare(), read.columns())
-        assertEquals("the one it read last, which isn't always the one added last", "started_at.desc.nullslast,created_at.desc", read.param("order")?.substringBeforeLast(".nullslast"))
+        assertEquals("the one it read last, which isn't always the one added last", "read_year.desc.nullslast,read_month.desc.nullslast,started_at.desc.nullslast,created_at.desc", read.param("order")?.substringBeforeLast(".nullslast"))
         assertEquals(Reads.CLUB_ROOM_COLUMNS.bare(), one("room_shelf").columns())
     }
 

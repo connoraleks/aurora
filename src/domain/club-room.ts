@@ -158,20 +158,24 @@ export function roomStats(room: ClubRoom, today: string, timeZone: string, clubB
 export const ROOM_BOOKS = 3;
 
 /**
- * The books on the room's top shelf. The one the club finished last stands first and largest
- * (`finished` is latest first), whoever logged it; then the ones it finished before that, and
- * books members have in common. The one it is reading now is at the top of the page, so not here.
+ * The books on the room's top shelf: only ones the club read together (Connor,
+ * 2027-01-01), in the app or before it. The one it finished last stands first and largest
+ * (`finished` is latest first), whoever logged it, then the ones before that. The club's favorite
+ * always has a place, if need be the last one. The one it is reading now is at the top of the
+ * page, so not here.
  */
-export function roomShelf<T extends SpaceBook, F extends T>(current: T | null, { shared, finished }: { shared: readonly T[]; finished: readonly F[] }): { last: F | null; others: T[] } {
+export function roomShelf<T extends SpaceBook>(current: SpaceBook | null, finished: readonly T[], favorite: string | null = null): { last: T | null; others: T[] } {
   const taken = new Set(current ? [current.id, titleKey(current.title)] : []);
   // Another edition of a book already there is the same book to look at.
-  const fresh = (book: T) => {
+  const own = finished.filter((book) => {
     if (taken.has(book.id) || taken.has(titleKey(book.title))) return false;
     taken.add(book.id).add(titleKey(book.title));
     return true;
-  };
-  const [last = null, ...older] = finished.filter(fresh);
-  return { last, others: [...older, ...shared.filter(fresh)].slice(0, last ? ROOM_BOOKS - 1 : ROOM_BOOKS) };
+  });
+  const star = own.findIndex((book) => book.id === favorite);
+  const shown = star >= ROOM_BOOKS ? [...own.slice(0, ROOM_BOOKS - 1), own[star]] : own.slice(0, ROOM_BOOKS);
+  const [last = null, ...others] = shown;
+  return { last, others };
 }
 
 /** The second shelf holds this many things: seals first, then portraits. */

@@ -4,25 +4,34 @@ import SwiftUI
 // (Domain/ClubRoom.swift has what they show). The website draws the same cards
 // (src/components/club-room.tsx, .room-shelf in globals.css).
 
-/// The club's page in its own color, or for a club without one your app's look lit by the
-/// book it's reading.
+/// The club's page in its own color, or for a club without one your app's look. Either way the
+/// book it's reading glows at the top and the ones it finished along the bottom, as a profile
+/// glows with its Top 8.
 private struct ClubPage: ViewModifier {
     let theme: PageTheme?
-    let cover: UIImage?
+    let books: [SpaceBook]
+    /// The covers the page glows with in your app's look; `pageThemed` loads its own.
+    @State private var art: [UIImage] = []
 
     func body(content: Content) -> some View {
         if let theme {
-            content.pageThemed(ProfileSpace(theme: theme))
+            content.pageThemed(ProfileSpace(theme: theme, topBooks: books))
         } else {
-            content.ambientBackground(cover: cover)
+            let glow = GlowBook.list(books)
+            content
+                .ambientBackground(cover: art.first, shelf: Array(art.dropFirst()))
+                .task(id: glow) {
+                    let loaded = await GlowBook.art(glow).images
+                    if !Task.isCancelled { Motion.run { art = loaded } }
+                }
         }
     }
 }
 
 extension View {
-    /// Colors a club's page. Goes right on its scroll view: the page starts over when the color
-    /// arrives, and what loads it must not.
-    func clubPage(_ theme: PageTheme?, cover: UIImage?) -> some View { modifier(ClubPage(theme: theme, cover: cover)) }
+    /// Colors a club's page and lights it with its books. Goes right on its scroll view: the page
+    /// starts over when the color arrives, and what loads it must not.
+    func clubPage(_ theme: PageTheme?, books: [SpaceBook]) -> some View { modifier(ClubPage(theme: theme, books: books)) }
 }
 
 /// How large everything on the room's shelves is, from the width of the card: all of it fits on
@@ -267,18 +276,17 @@ struct ClubBookCard: View {
     }
 }
 
-/// The club's room: its shelf with the book it finished last, its seals and members' portraits,
-/// and the two things to do with the room.
+/// The club's room: its shelf with the books it read together, its seals and members' portraits,
+/// and what to do with the room.
 struct ClubRoomCard: View {
     static let padding = ClubBookCard.padding
 
     let club: AuroraAPI.ClubDetail
     let look: RoomLook
-    /// Nil when it couldn't be read: the shelf stands without the books in common.
-    let room: ClubRoom?
     let quests: [QuestRow]
     /// Latest first.
     let finished: [ClubBook]
+    let onAddPast: () -> Void
     let onDecorate: () -> Void
     let onCard: () -> Void
 
@@ -311,23 +319,25 @@ struct ClubRoomCard: View {
 
     private var actions: [ProfileAction] {
         let card = ProfileAction(RoomWords.card, symbol: "person.text.rectangle", run: onCard)
-        return club.myRole.isAdmin ? [ProfileAction(RoomWords.decorate, symbol: "paintbrush", spoken: "Decorate the club room", run: onDecorate), card] : [card]
+        guard club.myRole.isAdmin else { return [card] }
+        return [
+            ProfileAction(ClubPastBooks.title, symbol: "text.badge.plus", run: onAddPast),
+            ProfileAction(RoomWords.decorate, symbol: "paintbrush", spoken: "Decorate the club room", run: onDecorate),
+            card,
+        ]
     }
 
     // MARK: The top shelf
 
     private var books: some View {
         let sizes = RoomSizes(width: width)
-        let shelf = ClubRoom.shelf(
-            current: club.current.map { SpaceBook($0.book) },
-            shared: room?.shared.map(\.book) ?? [],
-            finished: finished.map { SpaceBook($0.book) }
-        )
+        let favorite = finished.first { $0.isFavorite == true }?.bookId
+        let shelf = ClubRoom.shelf(current: club.current.map { SpaceBook($0.book) }, finished: finished.map { SpaceBook($0.book) }, favorite: favorite)
         return VStack(alignment: .leading, spacing: 10) {
             RoomShelf(style: look.shelf, sizes: sizes) {
                 keepsake(0, sizes)
-                if let last = shelf.last { book(last, width: sizes.lit) }
-                ForEach(shelf.others) { book($0, width: sizes.side) }
+                if let last = shelf.last { book(last, width: sizes.lit, starred: last.id == favorite) }
+                ForEach(shelf.others) { book($0, width: sizes.side, starred: $0.id == favorite) }
                 if shelf.last == nil, shelf.others.isEmpty { emptyPlace(sizes) }
                 keepsake(1, sizes)
             }
@@ -348,11 +358,25 @@ struct ClubRoomCard: View {
         }
     }
 
-    private func book(_ book: SpaceBook, width: CGFloat) -> some View {
+    private func book(_ book: SpaceBook, width: CGFloat, starred: Bool) -> some View {
         BookPageLink(bookId: book.id, fromCover: true) {
             BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width, lit: true)
         }
         .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
+        .overlay(alignment: .topTrailing) { if starred { favoriteStar } }
+    }
+
+    /// A gold star pinned to the club's favorite.
+    private var favoriteStar: some View {
+        Image(systemName: "star.fill")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(AchievementStamp.ink)
+            .frame(width: 24, height: 24)
+            .background(AchievementStamp.goldFrame, in: Circle())
+            .shadow(color: .black.opacity(0.4), radius: 2.5, y: 2)
+            .offset(x: 8, y: -8)
+            .allowsHitTesting(false)
+            .accessibilityLabel(ClubPastBooks.favorite)
     }
 
     @ViewBuilder private func keepsake(_ end: Int, _ sizes: RoomSizes) -> some View {

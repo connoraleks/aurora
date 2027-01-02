@@ -1467,6 +1467,34 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("Started today.").exists)
     }
 
+    /// A book the club read before Book Worms: picked, added, and made the club's favorite.
+    func testAddABookTheClubReadBefore() {
+        open("club-books", ["-showcaseHome", "clubadmin"])
+        let add = app.buttons["Add past books"].firstMatch
+        reach(add)
+        add.tap()
+        let ember = app.buttons["Pick Ember Season"].firstMatch
+        reach(ember)
+        ember.tap()
+        let save = app.buttons["Add 1 book"].firstMatch
+        reach(save)
+        keepPicture("past-books-picked")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Add past books"].waitForNonExistence(timeout: 20), "the book wasn't added")
+        let change = app.buttons["Change Ember Season"].firstMatch
+        drag(downTo: change)
+        change.tap()
+        let favorite = app.switches["Club favorite"].firstMatch
+        XCTAssertTrue(favorite.waitForExistence(timeout: 20), "the book's details didn't open")
+        favorite.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertEqual(favorite.value as? String, "1", "the switch didn't turn on")
+        keepPicture("past-book-details")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(favorite.waitForNonExistence(timeout: 20), "the favorite wasn't saved")
+        let starred = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Ember Season", "Club favorite")).firstMatch
+        XCTAssertTrue(starred.waitForExistence(timeout: 20), "the book isn't the favorite")
+    }
+
     /// The room's shelf: another board, saved, and still there when settings open again.
     func testDecorateTheClubRoom() {
         open("club", ["-showcaseHome", "clubadmin"])

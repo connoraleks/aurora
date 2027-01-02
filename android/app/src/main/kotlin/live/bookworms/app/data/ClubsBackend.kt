@@ -61,7 +61,7 @@ data class ClubMember(val userId: String, val role: ClubRole, val joinedAt: Stri
 
 /** A book a club reads now, next, or has read, by the [id] it has there. */
 @Serializable
-data class ClubBook(val id: String, val book: SpaceBook, val current: Boolean, val startedAt: String? = null, val finishBy: String? = null)
+data class ClubBook(val id: String, val book: SpaceBook, val current: Boolean, val startedAt: String? = null, val finishBy: String? = null, val favorite: Boolean = false)
 
 /** A club's own page. */
 @Serializable
