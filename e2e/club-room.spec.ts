@@ -34,9 +34,12 @@ test("a club's page opens on this week's book, a shelf of what the club read tog
   await expect(now.getByText("Sage Tester leads at 30%")).toBeVisible();
   await tab(robin, "Members");
   await expect(robin.getByRole("listitem").filter({ hasText: "Robin Tester" }).getByText("Founder")).toBeVisible();
-  // Arrow keys move between the tabs too.
-  await robin.getByRole("tab", { name: "Members" }).press("ArrowLeft");
-  await expect(robin.getByRole("tab", { name: "Shelf" })).toBeFocused();
+  // Arrow keys move between the tabs too. An achievement's window can come up in between and take the focus: then once more.
+  await expect(async () => {
+    await tab(robin, "Members");
+    await robin.getByRole("tab", { name: "Members" }).press("ArrowLeft");
+    await expect(robin.getByRole("tab", { name: "Shelf" })).toBeFocused({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   // The shelf is for what the club read together: not what two members happen to have read, nor the book on top of the page.
   await expect(room.getByRole("link", { name: "The Salt Road" })).toHaveCount(0);
   await expect(room.getByRole("link", { name: "The Lantern Keeper" })).toHaveCount(0);
