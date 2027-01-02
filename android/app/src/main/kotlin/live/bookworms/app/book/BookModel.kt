@@ -230,7 +230,8 @@ class BookModel(private val backend: Backend, private val shelf: ShelfModel, val
                 launch { readReaders() }
                 // Beside the point of the page, so it says nothing when these don't come.
                 part({}) {
-                    val copies = backend.copies(bookId)?.shown(shops)
+                    val print = Shops.printBooks()
+                    val copies = backend.copies(bookId, print)?.shown(shops, print)
                     rest.update { it.copy(copies = copies) }
                 }
             }

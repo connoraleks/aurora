@@ -37,7 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.jan.supabase.auth.providers.Google
+import java.util.Locale
 import live.bookworms.app.R
 import live.bookworms.app.design.Beside
 import live.bookworms.app.design.CardAction
@@ -58,14 +58,19 @@ import live.bookworms.app.discover.SmallPrint
 import live.bookworms.app.library.Note
 import live.bookworms.app.usage.LocalCounts
 import live.bookworms.rules.GetACopy
+import live.bookworms.rules.PrintShop
 import live.bookworms.rules.Signal
 
 /**
  * Whether links to shops show. Google Play's rules on links to where digital books are sold don't
- * settle stores like these (read on 2026-12-29), so only free and library copies do.
+ * settle stores like these (read on 2026-12-29), so only free and library copies do, and the
+ * printed book.
  */
 object Shops {
     const val SHOWN = false
+
+    /** On a phone set to the US, where the shop for printed books is. */
+    fun printBooks(): Boolean = PrintShop.sellsIn(Locale.getDefault().country)
 }
 
 /** So many shops show before "All N stores". */
@@ -73,7 +78,7 @@ private const val FIRST = 2
 
 /** Where to have a book you haven't started: from a friend, free, from your library, and from shops where they may show (GetACopyCard on the iPhone). */
 @Composable
-internal fun GetACopyCard(card: GetACopy?, offers: Offers?, say: (String) -> Unit) = TitledCard("Get a copy", end = if (card == null || card.foldPurchases || card.shopCount == 0) null else ({ SmallPrint("Opens the store's site") })) { Ways(card, offers, short = true, say) }
+internal fun GetACopyCard(card: GetACopy?, offers: Offers?, say: (String) -> Unit) = TitledCard("Get a copy", end = if (card == null || card.foldPurchases || card.shopGroups.all { it.isPrint }) null else ({ SmallPrint("Opens the store's site") })) { Ways(card, offers, short = true, say) }
 
 /** The same as a row of "More", once you've begun it. */
 @Composable
@@ -87,10 +92,12 @@ private fun Ways(card: GetACopy?, offers: Offers?, short: Boolean, say: (String)
 }
 
 internal fun rowWords(card: GetACopy): String {
-    val stores = card.shopCount > 0
+    val free = card.open.any { !it.isLibrary }
     return when {
-        card.open.any { !it.isLibrary } -> if (stores) "Stores and free copies" else "Free copies"
-        card.open.isNotEmpty() -> if (stores) "Libraries and stores" else "Libraries"
+        card.shopCount == 0 -> if (free) "Free copies" else "Libraries"
+        card.shopGroups.all { it.isPrint } -> if (free) "Free copies and the print book" else if (card.open.isNotEmpty()) "Libraries and the print book" else "The print book"
+        free -> "Stores and free copies"
+        card.open.isNotEmpty() -> "Libraries and stores"
         else -> "Stores"
     }
 }
@@ -132,6 +139,7 @@ private fun CopyGroup(group: GetACopy.Group, say: (String) -> Unit) = Column(ver
     GroupTitle(group.title)
     group.note?.let { CopyNote(it) }
     Lines(group.links, { it.id }) { CopyRow(it, say) }
+    group.footnote?.let { SmallPrint(it) }
 }
 
 @Composable

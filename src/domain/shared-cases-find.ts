@@ -6,6 +6,7 @@ import { readLine } from "./awards";
 import { comicLabel, comicSeriesLine, issuesThrough, SERIES_ADD_STATUSES, seriesAddedMessage, seriesTitle, type ComicIssue, type ComicKind, type ComicSeries } from "./comics";
 import { dismissedNote, LENGTHS } from "./discovery";
 import { getACopy, NO_SOURCES } from "./get-a-copy";
+import { NO_REFERRALS } from "./referrals";
 import {
   PICK_VOTE_DEFAULT_HOURS,
   PICK_VOTE_INVITE,
@@ -524,5 +525,16 @@ export const FIND_CASES: Record<string, SharedCases> = {
       { title: "Piranesi", authors: ["Susanna Clarke"], sources: NO_SOURCES },
     ],
     ({ title, authors, sources }) => getACopy({ title, authors }, sources),
+  ),
+
+  /** As the Android app asks for it on a phone set to the US. */
+  "print-book": ask(
+    "src/domain/get-a-copy.ts",
+    [
+      { title: "Pride and Prejudice", authors: ["Jane Austen"], sources: { ...NO_SOURCES, gutenbergId: "1342", standardEbooksId: "jane-austen/pride-and-prejudice", librivoxId: "253" }, printIsbn: "9780141439518", code: null },
+      { title: "Piranesi", authors: ["Susanna Clarke"], sources: NO_SOURCES, printIsbn: "9781635577808", code: "1234" },
+      { title: "Piranesi", authors: ["Susanna Clarke"], sources: NO_SOURCES, printIsbn: null, code: null },
+    ],
+    ({ title, authors, sources, printIsbn, code }) => getACopy({ title, authors }, sources, { ids: { ...NO_REFERRALS, bookshop: code }, surface: "app_us" }, { printIsbn }),
   ),
 };

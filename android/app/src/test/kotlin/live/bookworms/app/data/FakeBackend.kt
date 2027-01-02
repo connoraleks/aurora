@@ -930,8 +930,8 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         return award ?: throw BackendError(404, "website", "No such award")
     }
 
-    override suspend fun copies(bookId: String): GetACopy? {
-        ask("copies $bookId")
+    override suspend fun copies(bookId: String, print: Boolean): GetACopy? {
+        ask(if (print) "copies $bookId print" else "copies $bookId")
         return copies
     }
 

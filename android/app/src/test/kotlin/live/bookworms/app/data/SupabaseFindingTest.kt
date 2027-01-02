@@ -373,8 +373,19 @@ class SupabaseFindingTest {
         // Not the iPhone's store: no referral codes, and no file through the iPhone's catalog.
         assertNull(one("/api/v1/books/b1/copies").param("storefront"))
         assertNull(one("/api/v1/books/b1/copies").param("downloads"))
+        assertNull(one("/api/v1/books/b1/copies").param("print"))
         service.answer("/api/v1/books/b1/copies", """{"card":null}""")
         assertNull(backend.copies("b1"))
+    }
+
+    @Test fun `the print book is asked for with the US store's code, and never an ebook's file`() = runBlocking {
+        val backend = signedIn()
+        service.answer(
+            "/api/v1/books/b1/copies",
+            """{"card":{"groups":[{"key":"print","title":"Print book","purchase":true,"note":null,"footnote":"You buy from the store.","links":[{"id":"bookshop","name":"Bookshop.org","monogram":"B","detail":"Supports local bookshops","url":"https://bookshop.org/book/9781635577808","tag":"print","tagLabel":"Buy","tagTone":"plain","allowedEverywhere":false}]}]}}""",
+        )
+        assertEquals("You buy from the store.", backend.copies("b1", print = true)?.groups?.single()?.footnote)
+        assertEquals(listOf("1", "USA", null), one("/api/v1/books/b1/copies").let { listOf(it.param("print"), it.param("storefront"), it.param("downloads")) })
     }
 
     // Help me pick

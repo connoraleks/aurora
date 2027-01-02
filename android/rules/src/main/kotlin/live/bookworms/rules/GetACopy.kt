@@ -3,6 +3,7 @@ package live.bookworms.rules
 import kotlinx.serialization.Serializable
 
 private const val APPLE = "apple_books"
+private const val PRINT = "print"
 
 /**
  * Where a book can be had. The website writes the whole card (src/domain/get-a-copy.ts), so stores
@@ -57,9 +58,14 @@ data class GetACopy(
         val purchase: Boolean = true,
         val note: Note? = null,
         val links: List<Link> = emptyList(),
+        /** Said under this group alone. */
+        val footnote: String? = null,
     ) {
         /** Libby and hoopla. */
         val isLibrary: Boolean get() = key == "library"
+
+        /** The printed book, at [PrintShop]. */
+        val isPrint: Boolean get() = key == PRINT
     }
 
     val open: List<Group> get() = groups.filter { !it.purchase }
@@ -67,12 +73,18 @@ data class GetACopy(
     val shopCount: Int get() = shopGroups.sumOf { it.links.size }
 
     /**
-     * What this app may show. Without shops, they go and so does anything said about buying. Only
-     * web links stay, and none to Apple's own store, whose books don't open on Android. Null when nothing is left.
+     * What this app may show. Without [shops], they go and so does anything said about buying; with
+     * [print] the printed book stays all the same. Only web links stay, and none to Apple's own
+     * store, whose books don't open on Android. Null when nothing is left.
      */
-    fun shown(shops: Boolean): GetACopy? {
-        val kept = groups.filter { shops || !it.purchase }
-            .map { group -> group.copy(note = group.note?.takeIf { shops || !it.purchase }, links = group.links.filter { it.id != APPLE && it.url.startsWith("https://") }) }
+    fun shown(shops: Boolean, print: Boolean = false): GetACopy? {
+        val kept = groups.filter { if (it.isPrint) print else shops || !it.purchase }
+            .map { group ->
+                group.copy(
+                    note = group.note?.takeIf { shops || !it.purchase },
+                    links = group.links.filter { if (group.isPrint) PrintShop.isPage(it.url) else it.id != APPLE && it.url.startsWith("https://") },
+                )
+            }
             .filter { it.links.isNotEmpty() }
         return if (kept.isEmpty()) null else GetACopy(note?.takeIf { shops || !it.purchase }, kept, foldPurchases && shops)
     }

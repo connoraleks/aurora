@@ -191,8 +191,9 @@ internal class SupabaseFinding(private val door: SupabaseDoor, private val websi
 
     // Where to get a copy
 
-    override suspend fun copies(bookId: String): GetACopy? = door.asked {
-        website.get("books/$bookId/copies").jsonObject["card"]?.takeIf { it != JsonNull }?.let { json.decodeFromJsonElement<GetACopy>(it) }
+    override suspend fun copies(bookId: String, print: Boolean): GetACopy? = door.asked {
+        // The US store's answer may carry our code, and says so under the row.
+        website.get("books/$bookId/copies", *if (print) arrayOf("print" to "1", "storefront" to "USA") else emptyArray()).jsonObject["card"]?.takeIf { it != JsonNull }?.let { json.decodeFromJsonElement<GetACopy>(it) }
     }
 
     // Help me pick

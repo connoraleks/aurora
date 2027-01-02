@@ -101,7 +101,25 @@ class GetACopyTest {
         page.onNodeWithText("Libby").assertExists()
     }
 
+    private val printed = card.copy(groups = card.groups + GetACopy.Group(
+        "print", "Print book", links = listOf(GetACopy.Link("bookshop", "Bookshop.org", "B", "Supports local bookshops", "https://bookshop.org/book/9781635577808", "Buy")), footnote = "Book Worms doesn't sell books; you buy from the store.",
+    )).shown(shops = false, print = true)!!
+
+    @Test fun `the print book is the one shop, with who sells it under it`() {
+        put(printed)
+        page.onNode(isHeading() and hasText("PRINT BOOK")).assertExists()
+        page.onNodeWithText("Book Worms doesn't sell books; you buy from the store.").assertExists()
+        for (words in listOf("Buy another edition", "Opens the store's site", "STORES", "Kobo")) page.onNodeWithText(words).assertDoesNotExist()
+        named("Bookshop.org. Supports local bookshops. Buy.").performScrollTo().performClick()
+        assertEquals("https://bookshop.org/book/9781635577808", shadowOf(page.activity).nextStartedActivity.dataString)
+        assertEquals(listOf("Store.opened · bookshop"), counted.signals)
+        page.everyTargetIsBigEnough()
+    }
+
     @Test fun `what a row holds`() {
+        assertEquals("Free copies and the print book", rowWords(printed))
+        assertEquals("Libraries and the print book", rowWords(printed.copy(groups = printed.groups.drop(1))))
+        assertEquals("The print book", rowWords(printed.copy(groups = printed.groups.takeLast(1))))
         val library = card.copy(groups = card.groups.filter { it.isLibrary })
         assertEquals("Free copies", rowWords(card.shown(shops = false)!!))
         assertEquals("Stores and free copies", rowWords(card.shown(shops = true)!!))

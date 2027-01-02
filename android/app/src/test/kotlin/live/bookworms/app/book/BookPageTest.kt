@@ -204,6 +204,30 @@ class BookPageTest {
         assertEquals(1, page.onAllNodes(hasText("Get a copy")).fetchSemanticsNodes().size)
     }
 
+    private val printed = GetACopy.Group(
+        "print", "Print book", links = listOf(GetACopy.Link("bookshop", "Bookshop.org", "B", "Supports local bookshops", "https://bookshop.org/book/9781635577808", "Buy")), footnote = "You buy from the store.",
+    )
+
+    @Test fun `in the US there's the print book too`() {
+        have(copy("want_to_read", 0.0))
+        service.copies = library.copy(groups = library.groups + printed)
+        show()
+        appears("Get a copy")
+        says("Bookshop.org")
+        says("You buy from the store.")
+        assertEquals(listOf("copies book-c1 print"), service.asked.filter { it.startsWith("copies") })
+    }
+
+    @Test @Config(qualifiers = "en-rGB-w411dp-h891dp-xhdpi") fun `elsewhere it isn't asked for, and doesn't show`() {
+        have(copy("want_to_read", 0.0))
+        service.copies = library.copy(groups = library.groups + printed)
+        show()
+        appears("Get a copy")
+        says("Libby")
+        isGone("Bookshop.org")
+        assertEquals(listOf("copies book-c1"), service.asked.filter { it.startsWith("copies") })
+    }
+
     @Test fun `once you read it, that's a row of More`() {
         service.copies = library
         show()

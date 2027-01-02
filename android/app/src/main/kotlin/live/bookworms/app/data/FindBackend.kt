@@ -58,8 +58,8 @@ interface FindBackend {
     /** Left out, [category] and [decade] are the website's first choice. */
     suspend fun award(slug: String, category: String? = null, winners: Boolean = false, decade: Int? = null): AwardAnswer
 
-    /** Null for a book there's nothing to say about, such as a comic. */
-    suspend fun copies(bookId: String): GetACopy?
+    /** Null for a book there's nothing to say about, such as a comic. With [print], also where a printed edition is sold in the US. */
+    suspend fun copies(bookId: String, print: Boolean = false): GetACopy?
 
     /** Your latest vote, open or over. Null when you never asked. */
     suspend fun pickVote(): PickVote?
