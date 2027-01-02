@@ -54,16 +54,18 @@ enum ShowcaseSheets {
         func place(_ percent: Double, _ chapter: String) -> AudibleLog.Place {
             .init(percent: percent, positionSeconds: nil, totalSeconds: nil, chapter: chapter, byChapter: false)
         }
+        func cover(_ id: UUID) -> UIImage? { ShowcaseFixtures.coverArt[ShowcaseFixtures.s(id)].flatMap(UIImage.init(data:)) }
         let lantern = ShowcaseFixtures.lanternTitle
+        let books: [(UUID, Double)] = [(ShowcaseFixtures.lantern, 15.7), (ShowcaseFixtures.rivers, 31.2), (ShowcaseFixtures.pines, 48)]
         let screen: AudibleShareView.Screen = switch name {
         case "share-which":
-            .which([(lantern, 15.7), ("The Mapmaker's Daughter", 31.2), ("Hollow Pines", 48)].map { title, percent in
-                .init(choice: .init(id: UUID(), place: place(percent, "Chapter 2")), title: title, cover: nil)
+            .which(books.map { id, percent in
+                .init(choice: .init(id: id, place: place(percent, "Chapter 2")), title: ShowcaseFixtures.books.first { $0.0 == id }!.1, cover: cover(id))
             })
         case "share-earlier": .earlier(title: lantern, place: place(15.7, "Chapter 2"), percent: 33.4)
         default: .result(AudibleShare.saved(place(15.7, "Chapter 2"), title: lantern, entryId: UUID(), waiting: false), canUndo: true)
         }
-        return AudibleShareView(screen: screen) { _ in }
+        return AudibleShareView(screen: screen, cover: cover(ShowcaseFixtures.lantern)) { _ in }
     }
 
     @MainActor @ViewBuilder

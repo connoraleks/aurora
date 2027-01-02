@@ -31,6 +31,11 @@ struct AudibleShareView: View {
     var cover: UIImage?
     var act: (Action) -> Void
 
+    /// The largest text sizes leave out the cover, the icon and the hint: the place saved has to
+    /// fit over the buttons without scrolling.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var large: Bool { typeSize.isAccessibilitySize }
+
     /// Book Worms' accent (Theme.accent in the app).
     private let accent = Color(UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(red: 0xF0 / 255, green: 0xB7 / 255, blue: 0x68 / 255, alpha: 1)
@@ -80,7 +85,7 @@ struct AudibleShareView: View {
 
     private func message(icon: String, tint: Color, title: String, text: String) -> some View {
         VStack(spacing: 14) {
-            if let cover {
+            if let cover, !large {
                 Image(uiImage: cover)
                     .resizable()
                     .scaledToFit()
@@ -89,10 +94,12 @@ struct AudibleShareView: View {
                     .shadow(radius: 8, y: 4)
                     .accessibilityHidden(true)
             }
-            Image(systemName: icon)
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(tint)
-                .accessibilityHidden(true)
+            if !large {
+                Image(systemName: icon)
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
+            }
             Text(title)
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
@@ -110,9 +117,11 @@ struct AudibleShareView: View {
             Text(AudibleShare.whichBook)
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
-            Text("Tap the one you're listening to.")
-                .font(.body)
-                .foregroundStyle(.secondary)
+            if !large {
+                Text("Tap the one you're listening to.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            }
             ForEach(rows) { row in
                 Button { act(.pick(row.choice)) } label: { label(row) }
                     .buttonStyle(.plain)
@@ -123,18 +132,20 @@ struct AudibleShareView: View {
 
     private func label(_ row: Row) -> some View {
         HStack(spacing: 14) {
-            Group {
-                if let cover = row.cover {
-                    Image(uiImage: cover).resizable().scaledToFill()
-                } else {
-                    Image(systemName: "book.closed.fill").foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color(.tertiarySystemFill))
+            if !large {
+                Group {
+                    if let cover = row.cover {
+                        Image(uiImage: cover).resizable().scaledToFill()
+                    } else {
+                        Image(systemName: "book.closed.fill").foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color(.tertiarySystemFill))
+                    }
                 }
+                .frame(width: 40, height: 60)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .accessibilityHidden(true)
             }
-            .frame(width: 40, height: 60)
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.title).font(.headline).foregroundStyle(.primary)
                 Text(AudibleLog.summary(row.choice.place)).font(.subheadline).foregroundStyle(.secondary)
@@ -186,6 +197,7 @@ struct AudibleShareView: View {
         Text(title)
             .font(.headline)
             .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity, minHeight: 50)
     }
 }
