@@ -6,6 +6,7 @@ and which of it is here. How it is put together: "Android app" in [docs/architec
 | Folder | What's in it |
 | --- | --- |
 | `rules` | Plain Kotlin without Android: rules, words, and the generated `Tokens.kt` and `Reads.kt` |
+| `reader` | The reading engine: opens an EPUB and makes pages of it. It knows nothing of the app |
 | `app` | The app: `auth`, `shell` (tabs and pages), `home`, `library`, `search`, `discover`, `awards`, `author`, `series`, `pick` (friends vote on your next read), `importing`, `book` (a book's page), `stats` (your numbers, the books behind them and your reading history), `goals`, `share` (your reading as pictures), `log`, `timer`, `finish`, `social` (the Social tab), `friends` (friends, finding people and somebody's page), `settings`, `theme` (Theme and colors), `news` (what's new), `notifications` (the bell and its list), `messages`, `push` (alerts), `usage` (usage stats and crash reports), `design`, `data` (the service and what the phone keeps) |
 | `phone` | Tests that use the app from the outside, on a simulated phone |
 
@@ -37,7 +38,7 @@ need none: a debug build has somebody who stands in for Google when they ask (`P
 ## Tests
 
 ```bash
-./gradlew :rules:test :app:verifyRoborazziDebug :app:assembleDebug     # everything but the phone, as GitHub runs it
+./gradlew :rules:test :reader:testDebugUnitTest :app:verifyRoborazziDebug :app:assembleDebug     # everything but the phone, as GitHub runs it
 ./gradlew :app:testDebugUnitTest --tests '*ShelfModelTest'             # one of them
 ```
 
@@ -45,6 +46,14 @@ They run on the computer (Robolectric), with no phone and no network.
 
 - **Cases:** `rules` replays `shared/cases/*.json`, which the website's own code writes. After a rule, color or column
   list changes there, run `npm run cases`, `npm run tokens` or `npm run reads`, then make the Kotlin give the same answers.
+- **The reading engine** has to find the same words at the same places as the iPhone's, or a place, a highlight or a
+  progress note from one is wrong on the other. Both are tested against the same recorded answers, in
+  `ios/Packages/ReaderKit/Tests/ReaderKitTests/Answers`: made-up chapters (`chapters.json`) and two whole free books,
+  which the tests fetch and the repository doesn't keep. After a change that is meant to change them, on a Mac run
+  `READER_ANSWERS=write swift test --filter AnswersTest` in `ios/Packages/ReaderKit`, read what differs, then make
+  `./gradlew :reader:testDebugUnitTest` pass. Without a Mac, Swift leaves out the `para` lines (how each paragraph
+  stands on its page): `READER_ANSWERS=write ./gradlew :reader:testDebugUnitTest --tests '*AnswersTest'` adds them,
+  and the Mac's tests have to confirm them.
 - **Pictures:** every screen is drawn at phone, fold and tablet sizes, in Paper and Night and with large text, and
   compared with `app/src/test/pictures`. After changing a screen on purpose, draw them again and look at each one:
   `./gradlew :app:recordRoborazziDebug --tests '*Pictures*'`. With `PICTURES_TO=/some/folder` they go there instead.

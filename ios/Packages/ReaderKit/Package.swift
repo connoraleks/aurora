@@ -18,6 +18,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "ReaderKit", dependencies: ["ZIPFoundation", .product(name: "Unrar", package: "Unrar.swift")]),
-        .testTarget(name: "ReaderKitTests", dependencies: ["ReaderKit", "ZIPFoundation"]),
+        .testTarget(name: "ReaderKitTests", dependencies: ["ReaderKit", "ZIPFoundation"], exclude: ["Answers"]),
     ]
 )
