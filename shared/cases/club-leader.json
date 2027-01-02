@@ -1,0 +1,6 @@
+{"from": "src/domain/club-tabs.ts", "cases": [
+  {"in":[],"out":"Nobody has read yet this week"},
+  {"in":[{"user_id":"ana","days_this_week":0}],"out":"Nobody has read yet this week"},
+  {"in":[{"user_id":"ana","days_this_week":5},{"user_id":"me","days_this_week":2}],"out":"Ana read on 5 days this week"},
+  {"in":[{"user_id":"me","days_this_week":1}],"out":"You read on 1 day this week"}
+]}

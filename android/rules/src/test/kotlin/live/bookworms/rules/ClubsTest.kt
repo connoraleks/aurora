@@ -64,7 +64,7 @@ class ClubsTest {
     }
 
     @Serializable
-    private data class Room(val stored: JsonElement, val clubBooks: Int)
+    private data class Room(val stored: JsonElement, val clubBooks: Int, val since: RoomStat?)
 
     @Serializable
     private data class Read(val since: String, val founder: String?, val booksRead: Int, val members: Map<String, MemberReading>, val sharedCount: Int, val shared: List<Shared>, val stats: List<RoomStat>) {
@@ -73,7 +73,7 @@ class ClubsTest {
     }
 
     @Test fun `reads what a club has read like the website`() = replay<Room, Read?>("club-room") { asked ->
-        ClubRoom.of(asked.stored)?.run { Read(since, founder, booksRead, members, sharedCount, shared.map { Read.Shared(it.book.id, it.readers) }, stats(asked.clubBooks, "2027-01-04", ZoneId.of("America/New_York"))) }
+        ClubRoom.of(asked.stored)?.run { Read(since, founder, booksRead, members, sharedCount, shared.map { Read.Shared(it.book.id, it.readers) }, stats(asked.clubBooks, "2027-01-04", ZoneId.of("America/New_York"), asked.since)) }
     }
 
     @Serializable
@@ -224,25 +224,8 @@ class ClubsTest {
     @Serializable
     private data class Shelves(val current: Book?, val finished: List<Book>, val favorite: String?)
 
-    @Serializable
-    private data class OnShelf(val last: String?, val others: List<String>)
-
-    @Test fun `puts the same books on a room's shelf as the website`() = replay<Shelves, OnShelf>("room-shelf") { asked ->
-        RoomBooks.of(asked.current?.known(), asked.finished.map(Book::known), asked.favorite).run { OnShelf(last?.id, others.map { it.id }) }
-    }
-
-    @Serializable
-    private data class Places(val members: Int, val seals: Int)
-
-    @Serializable
-    private data class Shown(val members: Int, val more: Int)
-
-    @Test fun `hangs as many portraits as the website`() = replay<Places, Shown>("room-portraits") { asked ->
-        val members = List(asked.members) { it }
-        Portraits.of(members, asked.seals).run {
-            assertEquals(members.take(this.members.size), this.members)
-            Shown(this.members.size, more)
-        }
+    @Test fun `puts the same books on a room's shelf as the website`() = replay<Shelves, List<String>>("room-shelf") { asked ->
+        RoomLook.books(asked.current?.known(), asked.finished.map(Book::known), asked.favorite).map { it.id }
     }
 
     @Serializable

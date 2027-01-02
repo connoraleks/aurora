@@ -18,7 +18,6 @@ import {
   parseRoomLook,
   roomKeepsakeChoices,
   roomLookToStore,
-  roomPortraits,
   roomShelf,
   roomStats,
   toggleRoomKeepsake,
@@ -137,7 +136,7 @@ describe("what the club has read", () => {
   it("stands the book the club finished last first, then the ones before it", () => {
     const [now, last, older, oldest, more] = [book("now"), book("last"), book("older"), book("oldest"), book("more")];
     expect(roomShelf(now, [last])).toEqual({ last, others: [] });
-    expect(roomShelf(now, [last, older, oldest, more])).toEqual({ last, others: [older, oldest] });
+    expect(roomShelf(now, [last, older, oldest, more])).toEqual({ last, others: [older, oldest, more] });
     expect(roomShelf(null, [])).toEqual({ last: null, others: [] });
   });
 
@@ -149,14 +148,15 @@ describe("what the club has read", () => {
 
   it("keeps a place for the club's favorite, however long ago it was", () => {
     const [a, b, c, d] = [book("a", "A"), book("b", "B"), book("c", "C"), book("d", "D")];
-    expect(roomShelf(null, [a, b, c, d], "d")).toEqual({ last: a, others: [b, d] });
-    expect(roomShelf(null, [a, b, c, d], "b")).toEqual({ last: a, others: [b, c] });
-    expect(roomShelf(null, [a, b, c, d], "gone")).toEqual({ last: a, others: [b, c] });
+    expect(roomShelf(null, [a, b, c, d], "d", 3)).toEqual({ last: a, others: [b, d] });
+    expect(roomShelf(null, [a, b, c, d], "b", 3)).toEqual({ last: a, others: [b, c] });
+    expect(roomShelf(null, [a, b, c, d], "gone", 3)).toEqual({ last: a, others: [b, c] });
   });
 
-  it("holds as many as it's asked to, the favorite among them", () => {
+  it("holds six, the favorite among them", () => {
     const books = Array.from({ length: 9 }, (_, i) => book(`${i}`));
-    const { last, others } = roomShelf(null, books, "8", SHELF_BOOKS);
+    const { last, others } = roomShelf(null, books, "8");
+    expect(1 + others.length).toBe(SHELF_BOOKS);
     expect([last, ...others].map((b) => b?.id)).toEqual(["0", "1", "2", "3", "4", "8"]);
   });
 
@@ -164,13 +164,6 @@ describe("what the club has read", () => {
     const stats = roomStats(parseClubRoom(ROOM)!, "2026-12-27", "America/New_York", 3, { value: "2024", label: "since March" });
     expect(stats.at(-1)).toEqual({ value: "2024", label: "since March" });
     expect(stats).toHaveLength(4);
-  });
-
-  it("puts two seals at most before the portraits, and says how many are left over", () => {
-    expect(roomPortraits([], ["a", "b"])).toEqual({ seals: [], members: ["a", "b"], more: 0 });
-    expect(roomPortraits([1, 2, 3], ["a", "b", "c", "d"])).toEqual({ seals: [1, 2], members: ["a", "b", "c", "d"], more: 0 });
-    expect(roomPortraits([1, 2, 3], ["a", "b", "c", "d", "e"])).toEqual({ seals: [1, 2], members: ["a", "b", "c"], more: 2 });
-    expect(roomPortraits([], Array.from({ length: 9 }, (_, i) => i))).toEqual({ seals: [], members: [0, 1, 2, 3, 4], more: 4 });
   });
 
   it("says who shares the most read book", () => {

@@ -1,6 +1,5 @@
 package live.bookworms.app.clubs
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,12 +27,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -47,7 +43,6 @@ import androidx.compose.ui.unit.min
 import kotlin.math.floor
 import live.bookworms.app.R
 import live.bookworms.app.data.Club
-import live.bookworms.app.design.Avatar
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
 import live.bookworms.app.design.SmallPill
@@ -55,16 +50,12 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.bleeds
 import live.bookworms.app.design.board
 import live.bookworms.app.design.emptyPlace
-import live.bookworms.app.design.pictureFrame
 import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
 import live.bookworms.app.friends.Lit
 import live.bookworms.app.friends.PageCover
 import live.bookworms.app.library.KeepsakeStanding
 import live.bookworms.rules.Mode
-import live.bookworms.rules.Portraits
-import live.bookworms.rules.Quest
-import live.bookworms.rules.RoomBooks
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.ShelfStyle
 import live.bookworms.rules.SpaceBook
@@ -83,8 +74,6 @@ private class RoomSizes(wide: Dp) {
     /** Where a book would stand. */
     val empty = size(88.dp, 0.215f)
     val keepsake = size(52.dp, 0.129f)
-    val seal = size(54.dp, 0.139f)
-    val frame = size(52.dp, 0.134f)
     val gap = size(12.dp, 0.024f)
 }
 
@@ -93,32 +82,15 @@ private class RoomSizes(wide: Dp) {
  * more beside it and a keepsake at each end, and under it two seals it earned and its members' portraits, with what there is to do with it.
  */
 @Composable
-internal fun ClubRoomCard(club: Club, quests: List<Quest>?, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth(), padding = Inside) {
+internal fun ClubRoomCard(club: Club, doors: ClubDoors) = GlassPanel(Modifier.fillMaxWidth(), padding = Inside) {
     BoxWithConstraints {
         val sizes = RoomSizes(maxWidth + Inside * 2)
         val books = club.onShelf()
-        val seals = quests.orEmpty().filter { it.earned }.take(Portraits.SEALS)
-        val hang = Portraits.of(club.members, seals.size)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Club room", Modifier.semantics { heading(); contentDescription = "${Words.possessive(club.name)} room" }, style = Theme.display(20))
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 TopShelf(club.room, books, sizes, doors.book)
-                club.finished.find { it.book.id == books.last?.id }?.let { last -> BookLine("The club finished", last.book, "Open the discussion") { doors.talk(club.id, last.id) } } ?: Hint("The first book the club finishes goes here.")
-            }
-            Board(club.room.shelf, sizes) {
-                for (quest in seals) Seal(quest, sizes.seal)
-                for (member in hang.members) {
-                    val open = member.person?.let { { doors.person(it.username) } }
-                    Framed(sizes, member.name, open) { Avatar(member.person?.avatarUrl, member.name, Modifier.fillMaxSize(), framed = true) }
-                }
-                if (hang.more > 0) Framed(sizes, "${Words.formatCount(hang.more)} more members", { doors.people(club.id) }) {
-                    Box(Modifier.fillMaxSize().background(Theme.card.surfaceRaised), contentAlignment = Alignment.Center) {
-                        // A share of the frame, so it doesn't grow with the phone's text.
-                        val words = "+${Words.formatCount(hang.more)}"
-                        val size = with(LocalDensity.current) { (sizes.frame * (1.1f / (words.length + 1)).coerceAtMost(0.32f)).toSp() }
-                        Text(words, color = Theme.colors.ink, maxLines = 1, softWrap = false, style = Theme.body.copy(fontWeight = FontWeight.SemiBold, fontSize = size))
-                    }
-                }
+                club.finished.find { it.book.id == books.firstOrNull()?.id }?.let { last -> BookLine("The club finished", last.book, "Open the discussion") { doors.talk(club.id, last.id) } } ?: Hint("The first book the club finishes goes here.")
             }
             club.description?.let { Hint(it) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -130,7 +102,7 @@ internal fun ClubRoomCard(club: Club, quests: List<Quest>?, doors: ClubDoors) = 
     }
 }
 
-private fun Club.onShelf() = RoomBooks.of(current?.book, finished.map { it.book }, finished.find { it.favorite }?.book?.id)
+private fun Club.onShelf() = RoomLook.books(current?.book, finished.map { it.book }, finished.find { it.favorite }?.book?.id)
 
 /** The room's first shelf as it would be with this [look], to be looked at. */
 @Composable
@@ -139,16 +111,15 @@ internal fun RoomSample(club: Club, look: RoomLook) = GlassPanel(Modifier.fillMa
 }
 
 @Composable
-private fun TopShelf(look: RoomLook, books: RoomBooks, sizes: RoomSizes, open: ((String) -> Unit)?) = Board(look.shelf, sizes) {
+private fun TopShelf(look: RoomLook, books: List<SpaceBook>, sizes: RoomSizes, open: ((String) -> Unit)?) = Board(look.shelf, sizes) {
     val end = @Composable { at: Int ->
         // An empty end still takes its room, so the books stay in the middle.
         val keepsake = look.keepsakes.getOrNull(at)
         if (keepsake == null) Spacer(Modifier.width(sizes.keepsake)) else Box(Modifier.clearAndSetSemantics { contentDescription = keepsake.says }) { KeepsakeStanding(keepsake, sizes.keepsake) }
     }
     end(0)
-    books.last?.let { Standing(it, sizes.lit, open) }
-    for (book in books.others) Standing(book, sizes.side, open)
-    if (books.isEmpty) Spacer(Modifier.padding(bottom = 4.dp).size(sizes.empty, sizes.empty * 1.5f).emptyPlace())
+    books.take(3).forEachIndexed { i, book -> Standing(book, if (i == 0) sizes.lit else sizes.side, open) }
+    if (books.isEmpty()) Spacer(Modifier.padding(bottom = 4.dp).size(sizes.empty, sizes.empty * 1.5f).emptyPlace())
     end(1)
 }
 
@@ -158,18 +129,6 @@ private fun Standing(book: SpaceBook, wide: Dp, open: ((String) -> Unit)?) {
     val lit = @Composable { Lit(book, Modifier.width(wide)) }
     if (open == null) lit() else PageCover(book, open) { lit() }
 }
-
-/** A picture in a gold frame. Who isn't there anymore has nowhere to [open]. */
-@Composable
-private fun Framed(sizes: RoomSizes, says: String, open: (() -> Unit)?, content: @Composable () -> Unit) = Box(
-    Modifier.size(sizes.frame, sizes.frame * 1.1f).then(if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClick = open)).clearAndSetSemantics {
-        contentDescription = says
-        if (open != null) {
-            role = Role.Button
-            onClick { open(); true }
-        }
-    }.pictureFrame(),
-) { content() }
 
 /** A lit shelf from one edge of its card to the other, with whatever stands on it in the middle. */
 @Composable

@@ -5,7 +5,7 @@ import { declinedNote, inviteErrorMessage, inviteStateLabel, inviteSummary, type
 import { clubColor, clubInk, emblemLabel, parseClubLook } from "./club-look";
 import { PAST_WORDS, pastBookIdeas, pastMonths, pastYears, readByLine, readWhen } from "./club-past-books";
 import { canChangeRole, canEditClub, canLeave, canRemove, type Role } from "./club-roles";
-import { clubTheme, memberLine, parseClubRoom, parseRoomLook, roomPortraits, roomShelf, roomStats } from "./club-room";
+import { clubTheme, memberLine, parseClubRoom, parseRoomLook, roomShelf, roomStats, type RoomStat } from "./club-room";
 import { sharedEmpty, sharedLine, sharedReaders } from "./club-shared-books";
 import { titleKey } from "./covers";
 import { formatInviteCode, isWellFormedInviteCode, normalizeInviteCode } from "./invites";
@@ -115,6 +115,7 @@ function left(spots: ReturnType<typeof raceSpots>, index: number, gap: number): 
 
 const spaceBook = (id: string, title = id) => ({ id, title, authors: [], cover_url: null });
 const [HOLLOW, SALT, MAP, GLASS, EMMA] = [["h", "Hollow Pines"], ["s", "Salt and Starlight"], ["m", "A Map of Quiet Rivers"], ["g", "The Glass Orchard"], ["e", "Emma"]].map(([id, title]) => spaceBook(id, title));
+const EIGHT = Array.from({ length: 8 }, (_, i) => spaceBook(`${i + 1}`, `Book ${i + 1}`));
 const SHELVES = [
   { current: null, finished: [], favorite: null },
   { current: EMMA, finished: [HOLLOW], favorite: null },
@@ -125,6 +126,11 @@ const SHELVES = [
   { current: null, finished: [HOLLOW, SALT, MAP, GLASS], favorite: GLASS.id },
   { current: null, finished: [HOLLOW, SALT, MAP, GLASS], favorite: HOLLOW.id },
   { current: EMMA, finished: [EMMA, HOLLOW], favorite: EMMA.id },
+  // Six stand there, and one it loves keeps the last place however long ago that was.
+  { current: null, finished: EIGHT, favorite: null },
+  { current: null, finished: EIGHT, favorite: "8" },
+  { current: null, finished: EIGHT, favorite: "6" },
+  { current: EMMA, finished: [spaceBook("e3", "Emma"), ...EIGHT.slice(0, 3), spaceBook("2b", "book 2"), ...EIGHT.slice(3)], favorite: "7" },
 ];
 const TITLES = ["Carl’s Doomsday Scenario", "Carl's  Doomsday Scenario", "Пикник на обочине", "Les Misérables", "7½ Deaths", "7 1/2 Deaths", "7 ½ Deaths", "ﬁn", "!!!", "百年の孤独", "Straße", "İstanbul"];
 
@@ -267,8 +273,8 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
 
   "club-room": ask(
     "src/domain/club-room.ts",
-    ROOMS.flatMap((stored) => [0, 1, 3].map((clubBooks) => ({ stored, clubBooks }))),
-    ({ stored, clubBooks }) => {
+    [...ROOMS.flatMap((stored) => [0, 1, 3].map((clubBooks) => ({ stored, clubBooks, since: null as RoomStat | null }))), { stored: ROOMS[5], clubBooks: 3, since: { value: "2019", label: "since March" } }],
+    ({ stored, clubBooks, since }) => {
       const room = parseClubRoom(stored);
       return (
         room && {
@@ -278,7 +284,7 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
           members: Object.fromEntries(room.members),
           sharedCount: room.sharedCount,
           shared: room.shared.map((b) => ({ id: b.id, readers: b.readers })),
-          stats: roomStats(room, NOW, "America/New_York", clubBooks),
+          stats: roomStats(room, NOW, "America/New_York", clubBooks, since),
         }
       );
     },
@@ -313,17 +319,8 @@ export const CLUBS_CASES: Record<string, SharedCases> = {
 
   "room-shelf": ask("src/domain/club-room.ts", SHELVES, ({ current, finished, favorite }) => {
     const { last, others } = roomShelf(current, finished, favorite);
-    return { last: last?.id ?? null, others: others.map((b) => b.id) };
+    return [last, ...others].flatMap((b) => (b ? [b.id] : []));
   }),
-
-  "room-portraits": ask(
-    "src/domain/club-room.ts",
-    [0, 1, 5, 6, 7, 100].flatMap((members) => [0, 1, 3].map((seals) => ({ members, seals }))),
-    ({ members, seals }) => {
-      const shown = roomPortraits(Array(seals).fill(0), Array(members).fill(0));
-      return { members: shown.members.length, more: shown.more };
-    },
-  ),
 
   "shared-books": ask("src/domain/club-shared-books.ts", SHARED, ({ books, members }) => {
     const line = sharedLine(books, members);

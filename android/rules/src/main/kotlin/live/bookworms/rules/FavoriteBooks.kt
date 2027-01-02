@@ -63,8 +63,11 @@ class FavoriteBooks private constructor(
         private fun banner(topBooks: List<SpaceBook>, favorites: List<List<Shelved>>, shelf: List<Shelved>): List<SpaceBook> {
             val turns = (0 until (favorites.maxOfOrNull { it.size } ?: 0)).flatMap { turn -> favorites.mapNotNull { it.getOrNull(turn) } }
             val read = shelf.filter { it.copy.status == "finished" }.sortedWith(byShowing)
-            val picked = (topBooks + (turns + read).map { it.book }).filter { it.coverUrl != null }.distinctBy { it.id }.take(BANNER_MOST)
-            return if (picked.size < BANNER_LEAST) emptyList() else picked
+            val picked = (topBooks + (turns + read).map { it.book }).filter { it.coverUrl != null }.distinctBy { it.id }
+            return row(picked)
         }
+
+        /** As many covers as run across the top of a page. None when there are too few to fill it. */
+        internal fun row(books: List<SpaceBook>): List<SpaceBook> = if (books.size < BANNER_LEAST) emptyList() else books.take(BANNER_MOST)
     }
 }

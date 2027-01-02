@@ -1,0 +1,3 @@
+{"from": "src/domain/club-tabs.ts", "cases": [
+  {"in":null,"out":{"tabs":["Reading","Shelf","Members"],"name":"Club page","readTogether":"Read together","leaderboard":"Leaderboard","library":"Club library"}}
+]}
