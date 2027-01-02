@@ -385,6 +385,61 @@ describe("delivery", () => {
     expect(row.environment).toBe("production");
     await expect(db.as(stranger, (q) => q("insert into public.push_devices (token, user_id) values ($1, $2)", ["cd".repeat(32), stranger]))).rejects.toThrow();
   });
+
+  describe("an Android phone", () => {
+    const address = "dQw4w9WgXcQ_Az-09:Zz";
+    const phones = (who: string) => db.as(who, (q) => q<{ token: string; platform: string; environment: string }>("select token, platform, environment from public.push_devices order by token"));
+    const register = (who: string, token: string, platform = "android") =>
+      db.as(who, (q) => q("select public.register_push_device(p_token => $1, p_app_version => '0.1 (1)', p_platform => $2)", [token, platform]));
+    const leave = (who: string, token: string) => db.as(who, (q) => q("select public.unregister_push_device($1)", [token]));
+
+    it("keeps its address as it is, and moves with whoever signs in", async () => {
+      const one = await db.createUser("android-one@example.com");
+      const two = await db.createUser("android-two@example.com");
+      await register(one, address);
+      await register(one, address);
+      expect(await phones(one)).toEqual([{ token: address, platform: "android", environment: "production" }]);
+      await register(two, address);
+      expect(await phones(one)).toEqual([]);
+      // Somebody else can't take it off, and another way of writing it is another phone's.
+      await leave(one, address);
+      await leave(two, address.toLowerCase());
+      expect(await phones(two)).toHaveLength(1);
+      await leave(two, address);
+      expect(await phones(two)).toEqual([]);
+    });
+
+    it("is refused with an address or a name that can't be one", async () => {
+      const who = await db.createUser("android-odd@example.com");
+      for (const odd of ["has a space in it", "a".repeat(15), "a".repeat(2001), "späße".repeat(5), 'aaaaaaaaaaaaaaaa","bbbb', ""]) await expect(register(who, odd), odd).rejects.toThrow();
+      for (const platform of ["windows", "", "iOS"]) await expect(register(who, "ab".repeat(32), platform), platform).rejects.toThrow();
+      await expect(register(who, address, "ios")).rejects.toThrow();
+      await expect(db.as(who, (q) => q("select public.register_push_device(p_token => $1, p_platform => null)", [address]))).rejects.toThrow();
+      for (const fits of ["a".repeat(16), "Z".repeat(2000)]) await register(who, fits);
+      expect(await phones(who)).toHaveLength(2);
+    });
+
+    it("leaves iPhones as they were", async () => {
+      const who = await db.createUser("still-iphone@example.com");
+      const token = "AB".repeat(32);
+      await db.as(who, (q) => q("select public.register_push_device(p_token => $1, p_environment => 'sandbox', p_app_version => '1.3.0 (30)')", [token]));
+      expect(await phones(who)).toEqual([{ token: token.toLowerCase(), platform: "ios", environment: "sandbox" }]);
+      await leave(who, token);
+      expect(await phones(who)).toEqual([]);
+    });
+
+    it("counts among the ten an account can have", async () => {
+      const who = await db.createUser("many-phones@example.com");
+      for (let i = 0; i < 6; i++) await db.as(who, (q) => q("select public.register_push_device($1)", [i.toString(16).padStart(64, "b")]));
+      for (let i = 0; i < 6; i++) await register(who, `${address}${i}`);
+      const all = await phones(who);
+      expect([all.length, all.filter((one) => one.platform === "android").length]).toEqual([10, 6]);
+    });
+
+    it("isn't for somebody who isn't signed in", async () => {
+      for (const ask of ["register_push_device($1)", "unregister_push_device($1)"]) await expect(db.as(null, (q) => q(`select public.${ask}`, [address])), ask).rejects.toThrow(/permission denied/);
+    });
+  });
 });
 
 describe("limits on repeats", () => {

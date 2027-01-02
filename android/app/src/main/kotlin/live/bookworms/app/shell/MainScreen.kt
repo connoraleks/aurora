@@ -244,8 +244,10 @@ import live.bookworms.app.notifications.NewsHere
 import live.bookworms.app.notifications.NotificationStore
 import live.bookworms.app.notifications.NotificationsPage
 import live.bookworms.app.notifications.SeenHere
+import live.bookworms.app.notifications.takesDown
 import live.bookworms.app.pick.PickVoteModel
 import live.bookworms.app.pick.PickVotePage
+import live.bookworms.app.push.LocalAlerts
 import live.bookworms.app.search.ComicSheet
 import live.bookworms.app.search.IssueSaver
 import live.bookworms.app.search.SearchDoors
@@ -387,6 +389,12 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             else -> places.open(place, you.me.value?.username)
         }
     } }
+    LaunchedEffect(places.tapped) {
+        val (kind, path) = places.tapped ?: return@LaunchedEffect
+        places.answered()
+        // Somewhere this version doesn't know, or nowhere: it's in the list all the same.
+        AppPlace.ofAlert(kind, path)?.let(toNews) ?: places.open(NotificationsKey)
+    }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
         finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) }, shelf = { places.open(ShelfKey(it)) }, message = people.messages.write,
@@ -450,6 +458,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     // The cheers on Home and the news of them are put away together.
     LaunchedEffect(waiting) { snapshotFlow { places.tab }.drop(1).collect { waiting.load() } }
     LaunchedEffect(waiting) { waiting.cheersRead.collect { activity.loadHome() } }
+    val alerts = LocalAlerts.current
+    LaunchedEffect(waiting, alerts) { if (alerts != null) waiting.now.takesDown(alerts) }
     LaunchedEffect(waiting) { activity.cheersPutAway.collect { waiting.cheersCleared() } }
     /** One for each club, so what's changed on one of its pages is on the others. */
     @Composable
@@ -538,6 +548,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             launch { newer.look() }
             // That also says that you're here.
             launch { waiting.load() }
+            if (alerts != null) launch { alerts.news.collect { waiting.load(force = true) } }
             trophies.cameBack()
             if (back) launch { themes.refresh(account.userId) }
             back = true
@@ -622,10 +633,13 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
+                                SearchPlace.Messages -> places.messages()
+                                SearchPlace.Notifications -> places.open(NotificationsKey)
                                 SearchPlace.News -> places.open(NewsKey)
                                 SearchPlace.StartClub -> starting = true
                                 SearchPlace.Stats -> places.open(StatsKey)
                                 SearchPlace.Goals -> places.open(GoalsKey)
+                                SearchPlace.ClubGoals -> places.open(ClubGoalsKey)
                                 SearchPlace.Numbers -> places.open(NumbersKey())
                             }
                         }, club = { places.open(ClubKey(it)) }),

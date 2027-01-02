@@ -73,4 +73,14 @@ class SupabaseNotificationsTest {
         val all = sent("rpc/mark_notifications_read")
         assertEquals(listOf("""{"p_ids":["a","b"]}""", """{"p_ids":null}""", """{"p_club":"tide"}""", """{"p_club_book":"cb"}""", """{"p_friends":true}""").map(::json), all)
     }
+
+    @Test fun `this phone on the list for alerts, and off it`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/register_push_device", "")
+        service.answer("rpc/unregister_push_device", "")
+        backend.registerPhone("pretend_phone-0123", "0.1 (1)")
+        backend.unregisterPhone("pretend_phone-0123")
+        assertEquals(listOf(json("""{"p_token":"pretend_phone-0123","p_app_version":"0.1 (1)","p_platform":"android"}""")), sent("rpc/register_push_device"))
+        assertEquals(listOf(json("""{"p_token":"pretend_phone-0123"}""")), sent("rpc/unregister_push_device"))
+    }
 }

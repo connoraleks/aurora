@@ -16,6 +16,7 @@ import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.MoreLike
 import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.library.Layout
+import live.bookworms.app.push.TappedAlert
 import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.AppPlace
 import live.bookworms.rules.Author
@@ -530,6 +531,19 @@ class Places {
         is WebLink.Join -> join(link.code)
     }
 
+    /** An alert that was tapped, until the way was led to what it's about. */
+    var tapped by mutableStateOf<TappedAlert?>(null)
+        private set
+
+    fun follow(alert: TappedAlert) {
+        led = true
+        tapped = alert
+    }
+
+    fun answered() {
+        tapped = null
+    }
+
     /**
      * To what's new in the app at a [place]: over what's open, so Back leads there again, or to
      * the part of Social that shows it. [you]: your username, whose page is a tab.
@@ -552,6 +566,8 @@ class Places {
         is AppPlace.Vote -> open(VoteKey(place.clubId))
         is AppPlace.Polls -> open(PollsKey(place.clubId))
         is AppPlace.Library -> open(LibraryKey(place.clubId))
+        AppPlace.Messages -> messages()
+        is AppPlace.Chat -> chat(place.id)
         // The website's own page.
         AppPlace.Reports -> {}
     }

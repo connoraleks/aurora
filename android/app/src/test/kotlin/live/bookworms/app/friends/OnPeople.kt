@@ -2,6 +2,7 @@ package live.bookworms.app.friends
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
@@ -34,6 +35,8 @@ import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.messages.ChatsStore
 import live.bookworms.app.messages.MessageDoors
+import live.bookworms.app.push.Alerts
+import live.bookworms.app.push.LocalAlerts
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -84,7 +87,9 @@ abstract class OnPeople {
     protected val clubs by lazy { ClubsHere(yourClubs, yourBooks, clubDoors) }
     protected val turn = StateRestorationTester(page)
 
-    protected fun shows(content: @Composable () -> Unit) = turn.setContent { BookWormsTheme(content = content) }
+    protected var alerts: Alerts? = null
+
+    protected fun shows(content: @Composable () -> Unit) = turn.setContent { CompositionLocalProvider(LocalAlerts provides alerts) { BookWormsTheme(content = content) } }
     protected fun until(what: () -> Boolean) = page.waitUntil(5_000) { page.waitForIdle(); what() }
     protected fun has(what: SemanticsMatcher) = page.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
     protected fun says(words: String) = hasText(words, substring = true) or hasContentDescription(words, substring = true)

@@ -79,6 +79,7 @@ import live.bookworms.app.friends.withLeague
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.Layout
 import live.bookworms.app.library.row
+import live.bookworms.app.social.SocialPart
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.ClubRole
 import live.bookworms.rules.ClubShowing
@@ -796,6 +797,23 @@ class MainScreenTest {
             appears(mapOf("streak" to "Last 7 days", "yearly" to "This year").getOrDefault(typed, "PAGES IN THOSE BOOKS"))
             back()
             appears(typed)
+        }
+    }
+
+    @Test fun `Search takes you to your notifications, your club's goal and your messages`() {
+        show()
+        tab("Search").performClick()
+        for ((typed, name) in listOf("alerts" to "Notifications", "club goal" to "Club goal", "inbox" to "Messages")) {
+            page.onNode(hasSetTextAction()).performTextReplacement(typed)
+            page.waitUntil(5_000) { page.mainClock.advanceTimeBy(100); page.waitForIdle(); page.onAllNodes(hasText(name)).fetchSemanticsNodes().isNotEmpty() }
+            button(name).performClick()
+            page.waitForIdle()
+            when (name) {
+                "Notifications" -> assertEquals(NotificationsKey, places.stack(Tab.Search).last())
+                "Club goal" -> assertEquals(ClubGoalsKey, places.stack(Tab.Search).last())
+                else -> assertEquals(Tab.Social to SocialPart.Messages, places.tab to places.social)
+            }
+            if (name != "Messages") { back(); appears(typed) }
         }
     }
 

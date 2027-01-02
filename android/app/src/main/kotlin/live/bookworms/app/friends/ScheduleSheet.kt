@@ -24,7 +24,6 @@ import live.bookworms.app.R
 import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.design.AppSheet
-import live.bookworms.app.share.ButtonIcon
 import live.bookworms.app.design.FormPart
 import live.bookworms.app.design.GlassField
 import live.bookworms.app.design.PillButton
@@ -38,6 +37,7 @@ import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.label
+import live.bookworms.app.push.alertsAreOn
 import live.bookworms.app.share.ButtonIcon
 import live.bookworms.rules.BuddyRead
 import live.bookworms.rules.BuddySchedule
@@ -102,8 +102,9 @@ internal fun ScheduleSheet(read: BuddyRead, source: suspend () -> ScheduleSource
         unsaved = draft.span != first.span || draft.weeks != first.weeks, done = saving.done(false), full = true,
         action = SheetAction("Save", saving.busy, wrong.all { it == null }) { saving.run { store.schedule(read.id, draft.span.starts, draft.span.ends, draft.kept) } },
     ) {
+        val waits = if (alertsAreOn()) "" else " This phone can't alert you yet, so yours waits in your notifications."
         val count = BuddySchedule.count(draft.span.starts, draft.span.ends)
-        FormPart(known?.let { "${it.hint(count)} Everyone gets a reminder the morning each week starts. This phone can't alert you yet, so yours waits in your notifications." }, (saving.answer as? Outcome.Failed)?.words) {
+        FormPart(known?.let { "${it.hint(count)} Everyone gets a reminder the morning each week starts.$waits" }, (saving.answer as? Outcome.Failed)?.words) {
             ReadDays(draft.span) { draft = draft.copy(span = it) }
         }
         FormPart("The dates changed. Split it again to fit them, or save the dates without weeks.".takeIf { !draft.fits }) {

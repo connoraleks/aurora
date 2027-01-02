@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 31, 2026";
+const updated = "January 2, 2027";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -84,7 +84,10 @@ export default function PrivacyPage() {
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
           <li>When you were last active in the app or on the website (one time, kept up to date), and the book you&rsquo;re reading right now.</li>
-          <li>If you turn on notifications on your iPhone, a token that lets us send them to that device.</li>
+          <li>
+            If you turn on notifications on your phone, the code Apple or Google names that copy of the app by, which lets
+            us send them there. It goes when you sign out.
+          </li>
           <li>
             Feedback you send from Settings, with the screen you were on, the app version and the kind of device or
             browser, so we can find the problem. If you test early versions through TestFlight, the comment,
@@ -181,8 +184,12 @@ export default function PrivacyPage() {
 
       <Section title="Notifications and email">
         We email you sign-in codes, and, if you leave them on, notifications about replies, meetings and friend
-        requests. Push notifications go through Apple, and one about a message can show its first words, unless it&rsquo;s about
-        a book you may not have finished. You choose which ones you get in{" "}
+        requests. Push notifications go through Apple to an iPhone and through Google (Firebase Cloud Messaging) to an
+        Android phone, and one about a message can show its first words, unless it&rsquo;s about a book you may not have
+        finished. On Android the app tells Google nothing until you turn them on. Google then learns that the app is on
+        your phone, its version, and the phone&rsquo;s model and system version, and each notification carries a scrambled
+        code that says which account on the phone it is for. It never carries your email, and a name or username only
+        where the notification&rsquo;s words, or the link to what it is about, have one. You choose which ones you get in{" "}
         <Link href="/settings#notifications" className="underline underline-offset-4">Settings → Notifications</Link>.
       </Section>
 
@@ -223,7 +230,7 @@ export default function PrivacyPage() {
             Vercel hosts the website and, like any web host, sees your IP address and browser type when you visit.
           </li>
           <li>Resend delivers our emails.</li>
-          <li>Apple delivers push notifications to your iPhone.</li>
+          <li>Apple delivers push notifications to your iPhone, and Google to your Android phone.</li>
           <li>TelemetryDeck receives the usage counts described above.</li>
           <li>Sentry receives the crash and error reports described above, and keeps them in the United States.</li>
           <li>

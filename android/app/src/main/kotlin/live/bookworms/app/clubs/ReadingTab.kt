@@ -6,10 +6,12 @@ import live.bookworms.app.R
 import live.bookworms.app.data.Club
 import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.Meeting
+import live.bookworms.app.push.PushAskCard
 import live.bookworms.rules.ClubTabs
 import live.bookworms.rules.ClubWords
 import live.bookworms.rules.Coming
 import live.bookworms.rules.MeetingTimes
+import live.bookworms.rules.PushAsk
 import live.bookworms.rules.Words
 
 /** What the club is on: its book with when it meets and what won its vote, and the pages where something waits. [said] is what was said last in its chat, as far as that's known. Who runs the club starts that one ([start]) and picks the day to finish by ([date]) here. */
@@ -22,6 +24,8 @@ internal fun ReadingTab(
         coming?.firstOrNull()?.let { next -> NextMeeting(next, me, { answer(next, it) }) { doors.meeting(club.id, next.id) } }
         at.known.pick?.let { pick -> club.upNext.find { it.book.id == pick.bookId }?.let { book -> WaitingWinner(club, book, pick, today, starting, doors) { start(book, it) } } }
     }, date)
+    // Where joining a club leads.
+    PushAskCard(PushAsk.Place.Club)
 }) { ClubRows(rows(at, club, coming, zone, said, doors)) }
 
 private fun rows(at: AtClub, club: Club, coming: List<Meeting>?, zone: ZoneId, said: String?, doors: ClubDoors): List<ClubRow> {

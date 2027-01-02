@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PushMessage, PushResult } from "./apns";
 import type { EmailMessage, EmailResult } from "./email";
+import type { AndroidPush } from "./fcm";
 
 vi.mock("server-only", () => ({}));
 
@@ -28,11 +29,24 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc, from }
 
 let pushResult: (m: PushMessage) => PushResult = () => "sent";
 const pushed: PushMessage[] = [];
+let appleKey = true;
 vi.mock("./apns", () => ({
-  apnsConfig: () => ({ pem: "", keyId: "k", teamId: "t", topic: "x" }),
+  apnsConfig: () => (appleKey ? { pem: "", keyId: "k", teamId: "t", topic: "x" } : null),
   sendPushes: async (_cfg: unknown, messages: PushMessage[]) => {
     pushed.push(...messages);
     return messages.map((m) => pushResult(m));
+  },
+}));
+
+let googleKey = true;
+let androidResult: (m: AndroidPush) => PushResult = () => "sent";
+const androids: AndroidPush[] = [];
+vi.mock("./fcm", async (real) => ({
+  ...(await real<typeof import("./fcm")>()),
+  fcmConfig: () => (googleKey ? { project: "p", email: "e", pem: "" } : null),
+  sendAndroid: async (_cfg: unknown, messages: AndroidPush[]) => {
+    androids.push(...messages);
+    return messages.map((m) => androidResult(m));
   },
 }));
 
@@ -47,6 +61,7 @@ vi.mock("./email", () => ({
 }));
 
 const { deliverPending } = await import("./deliver");
+const { scrambled } = await import("./fcm");
 
 const PHONE = "a".repeat(64);
 const TABLET = "b".repeat(64);
@@ -87,8 +102,11 @@ afterEach(() => {
   removedTokens.length = 0;
   pushed.length = 0;
   emailed.length = 0;
+  androids.length = 0;
   pushResult = () => "sent";
+  androidResult = () => "sent";
   emailResult = () => "sent";
+  appleKey = googleKey = true;
   rpc.mockClear();
 });
 
@@ -144,5 +162,77 @@ describe("deliverPending", () => {
     expect(pushed).toEqual([]);
     expect(emailed).toEqual([]);
     expect(report.retrying).toBe(0);
+  });
+});
+
+describe("an Android phone", () => {
+  const PIXEL = "dQw4w9WgXcQ_Az-09";
+  const both = { devices: [{ token: PHONE, environment: "production", platform: "ios" }, { token: PIXEL, environment: "production", platform: "android" }] };
+
+  it("gets the same words as an iPhone, and what the app needs to show them", async () => {
+    batches = [[
+      claimed("n1", both, { kind: "recommendation", data: { actor_name: "Ada", book_title: "Emma", snippet: "You'll like it", book_id: "b1" } }),
+      claimed("n2", both, { kind: "message", group_key: "chat:c1", subject_id: "c1", data: { actor_name: "Ada", snippet: "hi" } }),
+    ]];
+    expect(await deliverPending()).toMatchObject({ pushed: 4, retrying: 0 });
+    expect(pushed.map((m) => m.token)).toEqual([PHONE, PHONE]);
+    expect(androids.map((m) => m.fid)).toEqual([PIXEL, PIXEL]);
+    expect(androids.map((m) => [m.data.title, m.data.body, m.data.href])).toEqual(pushed.map((m) => [m.title, m.body, m.data.href]));
+    const { title, body, href } = androids[0].data;
+    expect(androids[0].data).toEqual({ title, body, href, id: "n1", kind: "recommendation", group: "n1", reader: scrambled("u1", PIXEL) });
+  });
+
+  it("tells Google no id of anybody in the name of a group", async () => {
+    const about = (id: string, group_key: string) => claimed(id, both, { kind: "recommendation", group_key, data: { actor_name: "Ada", book_title: "Emma", book_id: "b1" } });
+    batches = [[about("n1", "friend_review:user-2"), about("n2", "friend_review:user-2"), about("n3", "friend_review:user-3")]];
+    await deliverPending();
+    const groups = androids.map((m) => m.data.group);
+    expect(groups).toHaveLength(3);
+    expect(JSON.stringify(androids)).not.toMatch(/user-[23]/);
+    expect(groups[0]).toBe(groups[1]);
+    expect(groups[2]).not.toBe(groups[0]);
+  });
+
+  it("gets no empty words", async () => {
+    batches = [[claimed("n1", both)]];
+    await deliverPending();
+    expect("body" in androids[0].data).toBe(false);
+  });
+
+  it("needs nothing of Apple, and an iPhone nothing of Google", async () => {
+    googleKey = false;
+    batches = [[claimed("n1", both)]];
+    expect(await deliverPending()).toMatchObject({ pushed: 1, retrying: 0 });
+    expect(androids).toEqual([]);
+    googleKey = true;
+    appleKey = false;
+    batches = [[claimed("n2", both)]];
+    expect(await deliverPending()).toMatchObject({ pushed: 1, retrying: 0 });
+    expect(androids.map((m) => m.data.id)).toEqual(["n2"]);
+    expect(pushed).toHaveLength(1);
+  });
+
+  it("is tried again alone when only it failed, and forgotten by its own address when it's gone", async () => {
+    androidResult = () => "failed";
+    batches = [[claimed("n1", both)]];
+    await deliverPending();
+    expect(retried).toEqual([{ id: "n1", email: false, push: [PIXEL] }]);
+
+    pushed.length = androids.length = 0;
+    androidResult = () => "gone";
+    batches = [[claimed("n1", { ...both, retry: { attempts: 1, email: false, push: [PIXEL] } })]];
+    await deliverPending();
+    expect(pushed).toEqual([]);
+    expect(androids).toHaveLength(1);
+    expect(removedTokens).toEqual([[PIXEL]]);
+  });
+
+  it("gets what's switched on for push and nothing that was read", async () => {
+    batches = [[
+      claimed("n1", { ...both, settings: { notify: { friends: { push: false } }, time_zone: "UTC" } }),
+      claimed("n2", { ...both, retry: { attempts: 1, email: false, push: [PIXEL] } }, { read_at: "2026-12-15T12:05:00Z" }),
+    ]];
+    await deliverPending();
+    expect(androids).toEqual([]);
   });
 });

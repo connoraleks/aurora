@@ -21,6 +21,8 @@ import live.bookworms.app.data.ReadingStats
 import live.bookworms.app.design.everyTargetIsBigEnough
 import live.bookworms.app.library.BookActions
 import live.bookworms.app.library.row
+import live.bookworms.app.push.AlertState
+import live.bookworms.app.push.pretendAlerts
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.DailyAverage
 import live.bookworms.rules.FinishGoal
@@ -134,6 +136,16 @@ class FinishByTest : OnGoalsPage() {
     }
 
     // The sheet
+
+    @Test fun `where alerts come, the reminder needs no word about it`() {
+        alerts = pretendAlerts(service, AlertState.On)
+        show()
+        appears("By January 7")
+        called("Change the date for Piranesi").performScrollTo().performClick()
+        appears("Finish by a date")
+        reminder().assertIsOff()
+        page.onNodeWithText("can't alert you", substring = true).assertDoesNotExist()
+    }
 
     @Test fun `your own day is changed`() {
         show()

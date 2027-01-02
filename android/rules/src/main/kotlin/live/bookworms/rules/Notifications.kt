@@ -38,8 +38,8 @@ data class Notification(
     /** The same in words: "now", "5 minutes ago" */
     fun ago(now: Instant): String = Ages.spoken(updatedAt, now)
 
-    /** Where it leads, or null to stay where you are. A book somebody recommends waits among what's for you, where you can add it. */
-    val place: AppPlace? get() = if (kind == "recommendation") AppPlace.Friends else AppPlace.of(text(ZoneId.of("UTC"), filter = true).href)
+    /** Where it leads, or null to stay where you are. */
+    val place: AppPlace? get() = AppPlace.ofAlert(kind, text(ZoneId.of("UTC"), filter = true).href)
 
     /** In your [zone]. [filter]: swear words in what others wrote are covered. */
     fun text(zone: ZoneId, filter: Boolean): NewsText = NewsWords(this, zone, filter).text()

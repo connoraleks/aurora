@@ -24,6 +24,8 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.PretendGallery
+import live.bookworms.app.push.Alerts
+import live.bookworms.app.push.LocalAlerts
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
@@ -56,8 +58,11 @@ abstract class OnSettings {
     protected val counted = Counted()
     protected val obeyed = mutableListOf<Boolean>()
 
+    /** What Android and Google say about alerts here. Null in a copy of the app without push. */
+    protected var alerts: Alerts? = null
+
     protected fun show() = turn.setContent {
-        CompositionLocalProvider(LocalCounts provides counted) { gallery.Here { BookWormsTheme { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 30, 19, 0) }, obey = obeyed::add) { signedOut++ } } } }
+        CompositionLocalProvider(LocalCounts provides counted, LocalAlerts provides alerts) { gallery.Here { BookWormsTheme { MainScreen(service, copies, account, places, { LocalDateTime.of(2026, 12, 30, 19, 0) }, obey = obeyed::add) { signedOut++ } } } }
     }
 
     protected fun open() {

@@ -89,7 +89,6 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "home-friends-now", name: "See friends who are reading right now, and cheer them on", android: true },
     { id: "arrange-home", name: "Put Home's cards in your own order or hide some", android: true },
     { id: "goal-prompt", name: "Set a goal for the new year from a card on Home, in December and January", stage: "people", android: true },
-    // On Android the club step comes with clubs, later in "people".
     { id: "getting-started", name: "Follow the first steps on Home when you're new", android: true },
     { id: "listening-nudge", name: "Update your audiobook's place from Home when you've been listening", stage: "sound" },
   ]),
@@ -267,7 +266,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "privacy", name: "Choose who sees your reading, who can ask to be friends and who can message you", android: true },
     { id: "strong-language", name: "Filter strong language", android: true },
     { id: "notifications-list", name: "See what's new for you, and mark it read or clear it", screens: ["Notifications"], android: true },
-    { id: "push", name: "Get notifications on the phone, and choose which" },
+    { id: "push", name: "Get notifications on the phone, and choose which", android: true },
     { id: "notification-email", name: "Choose which notifications come by email", android: true },
     { id: "finish-moment-choice", name: "Choose how the app celebrates a finished book", android: true },
     { id: "icon-size", name: "Make the icons bigger or smaller", android: true },

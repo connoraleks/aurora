@@ -72,6 +72,8 @@ import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.push.LocalAlerts
+import live.bookworms.app.push.PushAskBanner
 import live.bookworms.app.shell.FootedPage
 import live.bookworms.app.shell.PageTitle
 import live.bookworms.rules.AppPlace
@@ -96,10 +98,16 @@ fun ChatPage(model: ChatModel, me: String, shelf: ShelfModel, doors: ChatDoors, 
     val life = LocalLifecycleOwner.current
     // What you typed comes back after Android closed the app.
     rememberSaveable(model.id, saver = Saver({ it.kept() }, { kept -> model.also { it.back(kept) } })) { model.also { it.back(null) } }
+    val alerts = LocalAlerts.current
     LaunchedEffect(model, life) {
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            alerts?.opens(model.id)
             launch { model.newest.collect { if (it != null) model.read() } }
-            model.watch()
+            try {
+                model.watch()
+            } finally {
+                alerts?.closes(model.id)
+            }
         }
     }
     val chat = shown.conversation
@@ -128,6 +136,10 @@ fun ChatPage(model: ChatModel, me: String, shelf: ShelfModel, doors: ChatDoors, 
                 if (chat != null) ChatTitle(chat, doors) else if (said == null) PageTitle("Messages")
                 if (said != null) shown.trouble?.let { OnCard { OutOfDate(it, Modifier.floating(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 8.dp), "messages") } }
             }
+        },
+        // With a friend, once something has been said and while there can be more. A club's own page asks for its chat.
+        under = {
+            if (chat?.friend != null && Chat.writingNote(chat.writing, chat.name) == null && (!said?.messages.isNullOrEmpty() || shown.going.isNotEmpty())) PushAskBanner(chat.name)
         },
         foot = if (chat == null || said == null) null else ({ Foot(model, chat, shown, doors) }),
     ) { around ->

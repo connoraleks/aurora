@@ -236,9 +236,12 @@ internal val SearchPlace.icon: Int
         SearchPlace.MakeItYours -> R.drawable.sparkles
         SearchPlace.Discover -> R.drawable.discover
         SearchPlace.Awards -> R.drawable.trophy
+        SearchPlace.Messages -> R.drawable.comment
+        SearchPlace.Notifications -> R.drawable.bell
         SearchPlace.News -> R.drawable.sparkles
         SearchPlace.StartClub -> R.drawable.groups
         SearchPlace.Stats -> R.drawable.chart
         SearchPlace.Goals -> R.drawable.target
+        SearchPlace.ClubGoals -> R.drawable.flag
         SearchPlace.Numbers -> R.drawable.numbers
     }

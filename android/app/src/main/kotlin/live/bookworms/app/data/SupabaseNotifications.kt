@@ -34,5 +34,15 @@ internal class SupabaseNotifications(private val door: SupabaseDoor) : Notificat
         })))
     }
 
+    override suspend fun registerPhone(address: String, version: String) = door.signedIn {
+        door.call("register_push_device", "p_token" to JsonPrimitive(address), "p_app_version" to JsonPrimitive(version), "p_platform" to JsonPrimitive("android"))
+        Unit
+    }
+
+    override suspend fun unregisterPhone(address: String) = door.signedIn {
+        door.call("unregister_push_device", "p_token" to JsonPrimitive(address))
+        Unit
+    }
+
     private fun left(answer: String): Int = answer.trim().toIntOrNull() ?: 0
 }

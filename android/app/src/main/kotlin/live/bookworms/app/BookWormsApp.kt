@@ -20,6 +20,7 @@ import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.design.PictureFile
 import live.bookworms.app.design.page
 import live.bookworms.app.design.rememberGlow
+import live.bookworms.app.push.LocalAlerts
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.AppModel
 import live.bookworms.app.shell.MainScreen
@@ -33,7 +34,7 @@ import live.bookworms.rules.Screen
 fun BookWormsApp(app: BookWorms, model: AppModel, auth: AuthModel) {
     val phase by model.phase.collectAsStateWithLifecycle()
     val shown by app.themes.shown.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalCounts provides app.usage) {
+    CompositionLocalProvider(LocalCounts provides app.usage, LocalAlerts provides app.alerts) {
         BookWormsTheme(shown.look, shown.theme, rememberGlow(shown.glow)) {
             when (val now = phase) {
                 Phase.Loading -> Box(Modifier.page())

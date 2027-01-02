@@ -511,9 +511,13 @@ describe("telling people", () => {
     await clear();
     for (const [token, version] of [["a", "1.2.1 (21)"], ["b", "1.3.0 (30)"], ["c", null], ["d", "1.10 (4)"], ["e", "? (?)"]] as const)
       await call(ben, "register_push_device($1, 'production', $2)", [token.repeat(64), version]);
+    // Every Android app there has been has them.
+    await call(ben, "register_push_device($1, 'production', $2, 'android')", ["Zz-an_Android:phone", "0.1 (1)"]);
     await send(ana, await open(ana, ben), "psst");
-    const claimed = await db.asServer((q) => q<{ notification: { user_id: string }; devices: { token: string }[] }>("select notification, devices from public.claim_notification_deliveries(50)"));
-    expect(claimed.find((c) => c.notification.user_id === ben)?.devices.map((d) => d.token[0]).sort()).toEqual(["b", "d"]);
+    const claimed = await db.asServer((q) => q<{ notification: { user_id: string }; devices: { token: string; platform: string; environment: string }[] }>("select notification, devices from public.claim_notification_deliveries(50)"));
+    const devices = claimed.find((c) => c.notification.user_id === ben)?.devices ?? [];
+    expect(devices.map((d) => `${d.platform} ${d.token[0]}`).sort()).toEqual(["android Z", "ios b", "ios d"]);
+    expect(devices.every((d) => d.environment === "production")).toBe(true);
   });
 
   it("signals the people in the conversation, privately and without a word of it", async () => {

@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import live.bookworms.app.auth.AuthModel
 import live.bookworms.app.design.openInBrowser
+import live.bookworms.app.push.TappedAlert
 import live.bookworms.app.shell.AppModel
 import live.bookworms.app.shell.Phase
 
@@ -22,7 +23,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { AuthModel(app.backend, createSavedStateHandle()) } }
     }
     private val model: AppModel by viewModels {
-        viewModelFactory { initializer { AppModel(app.backend, app.themes, app.copies, createSavedStateHandle(), app::forgetPictures, app::tell) } }
+        viewModelFactory { initializer { AppModel(app.backend, app.themes, app.copies, createSavedStateHandle(), app::forgetPictures, app::tell, app.alerts) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.browser.over(this)
         app.usage.reopened()
+        app.alerts.look()
     }
 
     override fun onDestroy() {
@@ -63,8 +65,9 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** The browser comes back with a link to aurora://auth-callback. Any other is one somebody tapped, to a page of ours. */
+    /** A tapped alert leads to what it's about. The browser comes back with a link to aurora://auth-callback. Any other is one somebody tapped, to a page of ours. */
     private fun follow(intent: Intent) {
+        TappedAlert.of(intent)?.let(model::follow)
         val link = intent.data ?: return
         when {
             link.scheme == "aurora" -> auth.returned(link)

@@ -10,7 +10,7 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
   public release do.
 - "Collected" is anything that leaves the phone, also when it goes to a company that works for us.
 - "Shared" is giving it to somebody else. A company that only works for us (Supabase, Vercel, Resend,
-  TelemetryDeck, Sentry, Anthropic) doesn't count, nor does something the reader does themselves and
+  TelemetryDeck, Sentry, Anthropic, Google's Firebase for alerts) doesn't count, nor does something the reader does themselves and
   expects, such as opening a store or handing a picture to another app.
 - A code that stands in for a person still has to be named.
 
@@ -35,7 +35,7 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 | Personal info: email address | Yes | No | Account management, developer communications | Sign-in, codes, emails they left on |
 | Personal info: user IDs | Yes | No | App functionality, account management, analytics | Username, account id; the scrambled code in usage stats |
 | Photos and videos: photos | Yes | Yes | App functionality | Profile picture, a cover of your own |
-| Messages: other in-app messages | Yes | Yes | App functionality | What somebody writes to a friend or in a club's chat. Kept in our database, and the newest on the phones of who is in the chat |
+| Messages: other in-app messages | Yes | Yes | App functionality | What somebody writes to a friend or in a club's chat. Kept in our database, and the newest on the phones of who is in the chat. An alert can show the first words of one, and goes through Google (Firebase Cloud Messaging) |
 | Files and docs | Yes, used and thrown away | Yes | App functionality | The export file of an import. Read by our server, not stored |
 | Contacts | Yes | Yes | App functionality | Who your friends are, whom you asked and whom you blocked. Google counts this "social graph information" as contacts; the phone's own contacts are never read |
 | App activity: app interactions | Yes | Yes | Analytics, app functionality | Usage stats, unless switched off; when you were last active |
@@ -44,6 +44,7 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 | App activity: other actions | Yes | Yes | App functionality, personalization | Library, progress, reading time, ratings, goals, votes, genres |
 | App info and performance: crash logs | Yes | Yes | Analytics | Crash reports, unless switched off |
 | App info and performance: diagnostics | Yes | Yes | Analytics | That the app stopped answering, or that a screen failed, with the phone's model and Android version |
+| Device or other IDs | Yes | Yes | App functionality | Only once somebody turns on alerts: the Firebase installation id, a made-up code for this copy of the app. It's how Google finds the phone, and is kept in our database until they sign out. Nothing of the phone's own is read, and no advertising id |
 
 ## What isn't
 
@@ -57,7 +58,12 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 | Calendar | Nothing is read. Adding a meeting to it (part 4) stays on the phone |
 | Web browsing | Pages open in the phone's own browser, which tells the app nothing |
 | Installed apps | Never looked at |
-| Device or other IDs | None is read. The code for a visit is made up, kept in memory and gone when the app closes. **Changes with alerts** (the last of part 7): a token for this copy of the app |
+
+The code usage stats have for a visit is made up, kept in memory and gone when the app closes, so it isn't a device id.
+
+What Firebase collects by itself was read on January 2, 2027 (https://firebase.google.com/docs/android/play-data-disclosure):
+the installation id, the app's version, and the phone's model and Android version, encrypted on the way. We use its
+messaging and nothing else of it: no Google Analytics, no delivery statistics.
 
 An Audible screenshot is read on the phone and never leaves it, so it isn't named above.
 
@@ -72,4 +78,4 @@ saved. `PRINT_BOOK_LINKS=off` in Vercel takes the shop away without a new versio
 ## Before each release
 
 Read this again when a part adds something that leaves the phone, and change it, the privacy policy and
-the form in the Play Console in one go. The rows in bold are the ones we know will change.
+the form in the Play Console in one go.

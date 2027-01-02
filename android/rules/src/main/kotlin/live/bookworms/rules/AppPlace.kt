@@ -20,6 +20,10 @@ sealed interface AppPlace {
 
     /** What somebody made of a book, with the replies, by their [copy]. */
     data class Review(val copy: String) : AppPlace
+    data object Messages : AppPlace
+
+    /** A conversation, by its [id]. */
+    data class Chat(val id: String) : AppPlace
     data object Clubs : AppPlace
     data class Club(val id: String) : AppPlace
     data class Discussion(val clubId: String, val clubBookId: String) : AppPlace
@@ -33,6 +37,9 @@ sealed interface AppPlace {
     data object Reports : AppPlace
 
     companion object {
+        /** Where an alert of this [kind] leads. A book somebody recommends waits among what's for you, where you can add it. */
+        fun ofAlert(kind: String, path: String?): AppPlace? = if (kind == "recommendation") Friends else path?.let(::of)
+
         /** Null for a [path] that leads nowhere here. Nothing in it is taken on trust. */
         fun of(path: String): AppPlace? {
             val address = path.substringBefore('#').substringBefore('?')
@@ -48,6 +55,7 @@ sealed interface AppPlace {
                     else -> when (parts[1]) { "league" -> League; "lending" -> Borrowing; else -> null }
                 }
                 "shelf" -> Lending.takeIf { only && path.substringBefore('#').substringAfter('?', "") == "shelf=lending" }
+                "messages" -> if (only) Messages else id?.let(::Chat)
                 "buddy-reads" -> id?.let(::BuddyRead)
                 "reviews" -> id?.let(::Review)
                 "reports" -> Reports.takeIf { only }
