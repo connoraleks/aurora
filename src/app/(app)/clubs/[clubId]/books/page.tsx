@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chevron } from "@/components/ui/menu-icons";
 import { BookCoverLink, BookTitleLink } from "@/components/book-links";
+import { ClubBookDetails, ClubBookWhen } from "@/components/club-book-details";
 import { ClubShareHeader } from "@/components/club-share";
 import { ClubFinishBy } from "@/components/club-finish-by";
 import { ClubFinishShare } from "@/components/club-finish-share";
@@ -19,11 +20,13 @@ import { Popover } from "@/components/ui/popover";
 import { ProgressBar } from "@/components/ui/progress";
 import { menuItem } from "@/components/ui/menu";
 import { describeInMyFormat } from "@/domain/chapters";
+import { PAST_WORDS } from "@/domain/club-past-books";
 import { sharesOn } from "@/domain/club-showing";
 import { readingSince } from "@/domain/club-hub";
 import { describeProgress } from "@/domain/progress";
 import { shareCardFileName } from "@/domain/share-card-files";
 import { dayKey } from "@/domain/stats";
+import { counted } from "@/domain/words";
 import { getClubShowing } from "@/lib/club-showing";
 import { getClubQuests } from "@/lib/competition";
 import {
@@ -63,7 +66,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
     current ? getClubRace(current.id) : Promise.resolve([]),
     getReadingNow(memberIds),
     getClubQuests(club.id),
-    getFinishedClubBooks(club.id, 200),
+    getFinishedClubBooks(club.id),
     getClubDiscussionUnread(club.id),
     getViewerTimeZone(),
     upNext.length > 0 ? getClubShowing(club.id) : Promise.resolve(null),
@@ -310,15 +313,21 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
           </CardBody>
         </Card>
 
-        {pastBooks.length > 0 && (
-          <Card>
+        {(pastBooks.length > 0 || isAdmin) && (
+          <Card id="finished" className="scroll-mt-24">
             <CardHeader>
-              <CardTitle>Finished</CardTitle>
-              <span className="text-xs text-ink-faint">
-                {pastBooks.length} {pastBooks.length === 1 ? "book" : "books"}
+              <span className="flex items-baseline gap-2.5">
+                <CardTitle>Finished</CardTitle>
+                {pastBooks.length > 0 && <span className="text-xs text-ink-faint">{counted(pastBooks.length, "book")}</span>}
               </span>
+              {isAdmin && (
+                <ButtonLink href={`/clubs/${club.id}/books/past`} variant="ghost" edge="end" size="sm">
+                  {PAST_WORDS.title}
+                </ButtonLink>
+              )}
             </CardHeader>
             <CardBody>
+              {pastBooks.length === 0 && <p className="text-sm text-ink-muted">{PAST_WORDS.none}</p>}
               <ul className="flex flex-col gap-3">
                 {pastBooks.map((cb) => (
                   <li key={cb.id} className="flex items-center gap-3">
@@ -326,22 +335,32 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                     <Link href={`/books/${cb.book.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
                       <span className="truncate font-medium">{cb.book.title}</span>
                       <span className="truncate text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
+                      <ClubBookWhen year={cb.read_year} month={cb.read_month} favorite={cb.is_favorite} />
                     </Link>
                     <ButtonLink
                       href={`/clubs/${club.id}/books/${cb.id}`}
                       size="sm"
                       variant={unread[cb.id] ? "secondary" : "ghost"}
-                      edge={unread[cb.id] ? undefined : "end"}
+                      edge={unread[cb.id] || isAdmin ? undefined : "end"}
                     >
                       Discussion
                       {unread[cb.id] ? <NewCount n={unread[cb.id]} /> : null}
                     </ButtonLink>
+                    {isAdmin && (
+                      <ClubBookDetails
+                        clubId={club.id}
+                        book={{ clubBookId: cb.id, title: cb.book.title, year: cb.read_year, month: cb.read_month, favorite: cb.is_favorite }}
+                        today={today}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
-              <div className="mt-5">
-                <ClubFinishShare clubBookId={finished[0].id} clubName={club.name} bookId={finished[0].book.id} title={finished[0].book.title} />
-              </div>
+              {finished[0] && (
+                <div className="mt-5">
+                  <ClubFinishShare clubBookId={finished[0].id} clubName={club.name} bookId={finished[0].book.id} title={finished[0].book.title} />
+                </div>
+              )}
             </CardBody>
           </Card>
         )}

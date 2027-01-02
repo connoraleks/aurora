@@ -112,7 +112,7 @@ enum ClubHub {
     }
 
     /// The line to the club's Books page: the next pick and how many the club has finished (counted up to `limit`).
-    static func books(upNext: String?, finished: Int, limit: Int = 20) -> String {
+    static func books(upNext: String?, finished: Int, limit: Int = 200) -> String {
         var parts: [String] = []
         if let upNext { parts.append("Up next: \(upNext)") }
         if finished > 0 { parts.append("\(finished >= limit ? "\(limit)+" : String(finished)) finished") }

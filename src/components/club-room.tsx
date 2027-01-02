@@ -7,10 +7,12 @@ import { MorphCover } from "@/components/cover-morph";
 import { PersonLink } from "@/components/person-link";
 import { GearIcon } from "@/components/settings-link";
 import { KeepsakeMark, shelfProps } from "@/components/shelf-look";
+import { Star } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
 import { LitBook } from "@/components/ui/book-cover";
 import { Card, CardBody } from "@/components/ui/card";
 import { type ClubLook } from "@/domain/club-look";
+import { PAST_WORDS } from "@/domain/club-past-books";
 import { roomPortraits, type RoomLook, type RoomStat } from "@/domain/club-room";
 import { sealGlyph, sealLabel, type QuestRow } from "@/domain/competition";
 import type { SpaceBook } from "@/domain/profile-space";
@@ -28,7 +30,7 @@ export function RoomShelf({ look, label, children }: { look: RoomLook; label?: s
   );
 }
 
-function RoomBook({ book, large = false }: { book: SpaceBook; large?: boolean }) {
+function RoomBook({ book, large = false, favorite = false }: { book: SpaceBook; large?: boolean; favorite?: boolean }) {
   return (
     <BookMenu bookId={book.id} title={book.title} compact className="flex-none">
       <Link href={`/books/${book.id}`} title={book.title} className="block rounded-[6px]">
@@ -36,6 +38,12 @@ function RoomBook({ book, large = false }: { book: SpaceBook; large?: boolean })
           <LitBook>
             <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
           </LitBook>
+          {favorite && (
+            <span className="room-star" title={PAST_WORDS.favorite}>
+              <Star fill={1} />
+              <span className="sr-only">, {PAST_WORDS.favorite.toLowerCase()}</span>
+            </span>
+          )}
         </span>
       </Link>
     </BookMenu>
@@ -68,14 +76,14 @@ export function RoomHeading({ name, look, settingsPath }: { name: string; look: 
   );
 }
 
-/** The top shelf: the book the club finished last, large, others beside it and a keepsake at each end. */
-export function BookShelf({ look, last, others }: { look: RoomLook; last: SpaceBook | null; others: SpaceBook[] }) {
+/** The top shelf: the book the club finished last, large, others it read beside it and a keepsake at each end. Its favorite has a star. */
+export function BookShelf({ look, last, others, favorite = null }: { look: RoomLook; last: SpaceBook | null; others: SpaceBook[]; favorite?: string | null }) {
   return (
     <RoomShelf look={look}>
       <RoomKeepsake keepsake={look.keepsakes[0]} />
-      {last && <RoomBook book={last} large />}
+      {last && <RoomBook book={last} large favorite={last.id === favorite} />}
       {others.map((book) => (
-        <RoomBook key={book.id} book={book} />
+        <RoomBook key={book.id} book={book} favorite={book.id === favorite} />
       ))}
       {!last && others.length === 0 && <span aria-hidden className="room-book room-empty" />}
       <RoomKeepsake keepsake={look.keepsakes[1]} />

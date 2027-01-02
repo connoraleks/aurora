@@ -73,7 +73,7 @@ internal fun DecorateSheet(care: ClubCare, looks: ShelfLooks, close: () -> Unit)
     InItsColor(club) {
         AppSheet("Club room", away, unsaved = unsaved, done = saving.done(unsaved), action = SheetAction("Save", saving.busy, unsaved, ::save), save = ::save) {
             val still = !saving.busy
-            FormPart("The club's shelf, with the book it finished last and a keepsake at each end.", (saving.answer as? Outcome.Failed)?.words) { RoomSample(club, known.room, look) }
+            FormPart("The club's shelf, with the book it finished last and a keepsake at each end.", (saving.answer as? Outcome.Failed)?.words) { RoomSample(club, look) }
             Part("Shelf") { ShelfStyles(look.shelf, across = 4, still, RoomLook.SHELVES, fewer = 2) { pick(look.copy(shelf = it)) } }
             Part("Keepsakes", "Up to two. Every room has the candle and the plant; the rest are ones you've earned for your own shelves.") {
                 val has = earned

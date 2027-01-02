@@ -35,12 +35,12 @@ enum ShowcaseFixtures {
     ]
 
     // The club library's free books, all long out of copyright.
-    static let frankenstein = id(121)
+    static let frankenstein = id(121), pride = id(123), dracula = id(124)
     static let freeBooks: [(id: UUID, title: String, author: String, year: Int, ebook: String?, audiobook: String?)] = [
         (frankenstein, "Frankenstein", "Mary Shelley", 1818, "mary-shelley/frankenstein", "frankenstein-or-the-modern-prometheus-1818"),
         (id(122), "The Time Machine", "H. G. Wells", 1895, "h-g-wells/the-time-machine", "the-time-machine-by-h-g-wells"),
-        (id(123), "Pride and Prejudice", "Jane Austen", 1813, "jane-austen/pride-and-prejudice", "pride-and-prejudice-by-jane-austen"),
-        (id(124), "Dracula", "Bram Stoker", 1897, "bram-stoker/dracula", nil),
+        (pride, "Pride and Prejudice", "Jane Austen", 1813, "jane-austen/pride-and-prejudice", "pride-and-prejudice-by-jane-austen"),
+        (dracula, "Dracula", "Bram Stoker", 1897, "bram-stoker/dracula", nil),
         (id(125), "The Wind in the Willows", "Kenneth Grahame", 1908, nil, "the-wind-in-the-willows-by-kenneth-grahame"),
     ]
 
@@ -448,7 +448,10 @@ enum ShowcaseFixtures {
             ["id": s(cbRivers), "club_id": s(club), "status": "upcoming", "book_id": s(rivers), "started_at": NSNull(), "finish_by": NSNull(),
              "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 3), "book": book(rivers), "club": clubRow],
             ["id": s(cbPines), "club_id": s(club), "status": "finished", "book_id": s(pines), "started_at": ago(minutes: 60 * 24 * 45), "finish_by": day(-10),
-             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 45), "book": book(pines), "club": clubRow],
+             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 45), "book": book(pines), "club": clubRow].merging(readNow) { $1 },
+            // Read before the club came to Book Worms.
+            pastBook(id(404), book(pride), year: thisYear - 1, month: 3, favorite: false, club: clubRow),
+            pastBook(id(405), book(dracula), year: thisYear - 2, month: nil, favorite: true, club: clubRow),
         ]
         let thursday = meetingDate
         t["meetings"] = [[
@@ -1790,8 +1793,23 @@ enum ShowcaseFixtures {
                 if row["id"] as? String == next {
                     return row.merging(["status": "current", "started_at": ago(minutes: 0), "finish_by": params["p_finish_by"] ?? NSNull()]) { $1 }
                 }
-                return row["status"] as? String == "current" ? row.merging(["status": "finished"]) { $1 } : row
+                return row["status"] as? String == "current" ? row.merging(["status": "finished"]) { $1 }.merging(readNow) { $1 } : row
             }
+            return NSNull()
+        // Books the club read before Book Worms go on its shelf.
+        case "add_past_club_books":
+            let had = Set((store["club_books"] ?? []).compactMap { ($0["book_id"] as? String)?.lowercased() })
+            let row = store["clubs"]?.first ?? [:]
+            let past = (params["p_books"] as? [[String: Any]] ?? []).filter { !had.contains(($0["book_id"] as? String ?? "").lowercased()) }
+            store["club_books", default: []] += past.compactMap { one in
+                let wanted = (one["book_id"] as? String)?.lowercased()
+                guard let known = store["books"]?.first(where: { ($0["id"] as? String)?.lowercased() == wanted }) else { return nil }
+                return pastBook(UUID(), known, year: one["year"] as? Int, month: one["month"] as? Int, favorite: false, club: row)
+            }
+            return past.count
+        case "set_club_favorite":
+            let chosen = (params["p_club_book"] as? String)?.lowercased(), on = params["p_on"] as? Bool == true
+            store["club_books"] = (store["club_books"] ?? []).map { row in row.merging(["is_favorite": on && row["id"] as? String == chosen]) { $1 } }
             return NSNull()
         // Shelves worth sharing (ShowcaseShelves).
         case "shelf_page", "shelf_feed", "add_shelf_to_list", "save_shelf_copy", "decide_shelf_suggestion", "reorder_collection_books":
@@ -1851,6 +1869,19 @@ enum ShowcaseFixtures {
             "id": s(id(1704)), "status": "lent", "user_book_id": s(id(1606)), "owner": person(priya), "book": book(rivers), "my_book_id": s(rivers),
             "due_on": day(2), "asked_back": false, "ask_back_note": NSNull(), "note": "Mind the loose page near the end",
         ] as [String: Any]]
+    }
+
+    // MARK: The club's shelf
+
+    static var thisYear: Int { Calendar.current.component(.year, from: Date()) }
+
+    /// When the database says the club read a book it finishes now.
+    static var readNow: [String: Any] { ["read_year": thisYear, "read_month": Calendar.current.component(.month, from: Date()), "is_favorite": false] }
+
+    static func pastBook(_ id: UUID, _ book: [String: Any], year: Int?, month: Int?, favorite: Bool, club row: [String: Any]) -> [String: Any] {
+        ["id": s(id), "club_id": s(club), "status": "finished", "book_id": book["id"] ?? NSNull(), "started_at": NSNull(), "finish_by": NSNull(),
+         "read_year": year as Any? ?? NSNull(), "read_month": month as Any? ?? NSNull(), "is_favorite": favorite,
+         "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 30), "book": book, "club": row]
     }
 
     // MARK: Writes

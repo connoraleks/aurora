@@ -29,7 +29,7 @@ class TrophiesCardTest : OnTide() {
             val known by club.page.collectAsState()
             val its = known.club ?: return@inRoom
             Column {
-                if (room) ClubRoomCard(its, known.room, known.quests, clubDoors)
+                if (room) ClubRoomCard(its, known.quests, clubDoors)
                 TrophiesCard(its, known.quests, known.goal, clubDoors)
             }
         }

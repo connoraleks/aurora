@@ -99,23 +99,54 @@ final class ClubRoomTests: XCTestCase {
         XCTAssertEqual(room.stats(now: now, zone: zone), [BigNumber(value: 1, label: "book read"), BigNumber(value: 1, label: "day together")])
     }
 
-    func testTheBookFinishedLastStandsFirstHoweverFewHaveReadIt() {
-        let now = book("Now"), top = book("Top"), second = book("Second"), last = book("Last"), older = book("Older")
-        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [now, top, second, last], finished: [last]), .init(last: last, others: [top, second]))
-        XCTAssertEqual(ClubRoom.shelf(current: now, shared: [top, second, last], finished: [last, older]), .init(last: last, others: [older, top]))
-        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [top], finished: [last]), .init(last: last, others: [top]))
+    func testTheShelfHoldsOnlyWhatTheClubReadTogetherLatestFirst() {
+        let now = book("Now"), last = book("Last"), older = book("Older"), third = book("Third"), fourth = book("Fourth")
+        XCTAssertEqual(ClubRoom.shelf(current: now, finished: []), .init())
+        XCTAssertEqual(ClubRoom.shelf(current: now, finished: [last]), .init(last: last))
+        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: [last, older, third, fourth]), .init(last: last, others: [older, third]))
     }
 
     func testTheShelfLeavesOutTheBookOnTopOfThePageInAnyEdition() {
-        let top = book("Top"), older = book("Older")
+        let older = book("Older")
         // A book read again: the one finished before it stands there.
-        XCTAssertEqual(ClubRoom.shelf(current: book("Dune"), shared: [book("Dune"), top], finished: [book("Dune"), older]), .init(last: older, others: [top]))
+        XCTAssertEqual(ClubRoom.shelf(current: book("Dune"), finished: [book("Dune"), older, book("OLDER!")]), .init(last: older))
     }
 
-    func testTheShelfShowsWhatMembersHaveInCommonUntilTheClubFinishesABook() {
+    func testTheFavoriteAlwaysHasAPlaceOnTheShelf() {
         let one = book("One"), two = book("Two"), three = book("Three"), four = book("Four")
-        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [one, two, three, four], finished: []), .init(last: nil, others: [one, two, three]))
-        XCTAssertEqual(ClubRoom.shelf(current: nil, shared: [], finished: []), .init())
+        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: [one, two, three, four], favorite: four.id), .init(last: one, others: [two, four]))
+        XCTAssertEqual(ClubRoom.shelf(current: nil, finished: [one, two, three, four], favorite: two.id), .init(last: one, others: [two, three]))
+        // Being read again, it's at the top of the page.
+        XCTAssertEqual(ClubRoom.shelf(current: four, finished: [one, four], favorite: four.id), .init(last: one))
+    }
+
+    // MARK: Books from before Book Worms
+
+    func testWhenTheClubReadABookIsAsMuchAsAnyoneRemembers() {
+        XCTAssertEqual(ClubPastBooks.When(year: 2024, month: 3).text(), "Mar 2024")
+        XCTAssertEqual(ClubPastBooks.When(year: 2024, month: 3).text(long: true), "March 2024")
+        XCTAssertEqual(ClubPastBooks.When(year: 2024).text(), "2024")
+        XCTAssertNil(ClubPastBooks.When().text())
+        // Never a month that hasn't come.
+        XCTAssertEqual(ClubPastBooks.years(today: "2027-01-01").prefix(2), [2027, 2026])
+        XCTAssertEqual(ClubPastBooks.months(of: 2027, today: "2027-02-10"), [1, 2])
+        XCTAssertEqual(ClubPastBooks.months(of: 2026, today: "2027-02-10").count, 12)
+    }
+
+    func testIdeasAreBooksSeveralMembersReadThatTheClubDoesNotHave() {
+        let dune = shared("Dune", [a, b]), emma = shared("Emma", [a, b, c]), other = shared("Other", [a, b])
+        XCTAssertEqual(ClubPastBooks.ideas([dune, emma, other], has: [book("DUNE!"), other.book]), [emma])
+        XCTAssertEqual(ClubPastBooks.ideas((0 ..< 30).map { shared("Book \($0)", [a, b]) }, has: []).count, ClubPastBooks.mostIdeas)
+        XCTAssertEqual(ClubPastBooks.readBy(2), "Two of you have read it")
+        XCTAssertEqual(ClubPastBooks.readBy(4), "4 of you have read it")
+        XCTAssertEqual(ClubPastBooks.add(2), "Add 2 books")
+    }
+
+    func testAClubBookFromBeforeTheShelfHadDatesStillReads() throws {
+        let json = #"{"id": "00000000-0000-0000-0000-000000000001", "status": "finished", "book_id": "00000000-0000-0000-0000-000000000002", "finish_by": null, "book": {"id": "00000000-0000-0000-0000-000000000002", "title": "Emma", "authors": [], "cover_url": null}}"#
+        let old = try JSONDecoder().decode(ClubBook.self, from: Data(json.utf8))
+        XCTAssertEqual(old.when, ClubPastBooks.When())
+        XCTAssertNil(old.isFavorite)
     }
 
     func testTitleKey() {

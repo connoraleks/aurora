@@ -175,7 +175,15 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("You're at…"), .wait(2)]
         case "club-books-more":
             return [.wait(2), .tap("You're at…"), .wait(2), .scroll(620, 0.6)]
-        // The room's own two buttons (`-showcaseHome clubadmin` for Decorate).
+        // The room's own buttons (`-showcaseHome clubadmin` for all but the club card). Past books
+        // start with two picked from what members have read.
+        case "club-past":
+            return [.wait(2.5), .tap("Add past books"), .wait(3)]
+        case "club-past-picked":
+            return [.wait(2.5), .tap("Add past books"), .wait(3), .tap("Pick Ember Season"), .wait(1), .tap("Pick The Glass Orchard"), .wait(1.5)]
+        // On the Books page: when the club read a book, and whether it's the favorite.
+        case "club-past-change":
+            return [.wait(2.5), .tap("Change Dracula"), .wait(2.5)]
         case "club-decorate":
             return [.wait(2.5), .tap("Decorate the club room"), .wait(3)]
         case "club-card":

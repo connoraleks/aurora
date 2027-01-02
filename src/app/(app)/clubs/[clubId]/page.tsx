@@ -7,6 +7,7 @@ import { ClubCardShare } from "@/components/club-card-share";
 import { ClubFinishBy } from "@/components/club-finish-by";
 import { BookShelf, PortraitShelf, RoomHeading, RoomStats, type RoomMember } from "@/components/club-room";
 import { RoomMembers, RoomRow, RoomTiles, RoomTrophies, type RoomTile } from "@/components/club-room-cards";
+import { CoverBackdrop } from "@/components/cover-backdrop";
 import { HeaderPictureSlot } from "@/components/header-picture";
 import { isPollOpen } from "@/components/poll-card";
 import { ActionIcon, ProfileActionRow, profileActionClasses } from "@/components/profile-actions";
@@ -30,6 +31,7 @@ import {
   voteStatus,
   wishlistStatus,
 } from "@/domain/club-hub";
+import { PAST_WORDS } from "@/domain/club-past-books";
 import { ROOM_WORDS, clubTheme, memberBadge, memberLine, roomShelf, roomStats } from "@/domain/club-room";
 import { formatMeetingTime } from "@/domain/meetings";
 import type { RaceRow } from "@/domain/race";
@@ -81,9 +83,9 @@ const upTo99 = (n: number) => (n > 99 ? "99+" : String(n));
  * A club's page (Connor's pick, 2026-12-29; src/domain/club-room.ts). It opens with the club's
  * name over the book it is reading, everyone's place in it and what to do about it, then the
  * club's numbers and its next meeting. Six tiles open the rest, and the cards under them are what
- * the club is proud of: its room (the shelf with the book it finished last, seals and portraits,
- * Decorate and Club card), books in common, members, trophies. The whole page is in the club's
- * own color. What you do for the club is on those pages (Invite on People, Choose a book on Books,
+ * the club is proud of: its room (the shelf with books it read together, seals and portraits,
+ * Add past books, Decorate and Club card), books in common, members, trophies. The whole page is in the club's
+ * own color, with its books glowing behind it. What you do for the club is on those pages (Invite on People, Choose a book on Books,
  * Schedule on Meetings); the gear is Club settings. The iPhone app's ClubView matches.
  */
 export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">) {
@@ -141,7 +143,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
 
   // New comments on a finished book light the line to the Books page; the current book's show on Discussion.
   const pastUnread = finished.reduce((n, cb) => n + (unread[cb.id] ?? 0), 0);
-  const shelf = roomShelf(current?.book ?? null, { shared: room?.shared ?? [], finished: finished.map((cb) => ({ ...cb.book, clubBookId: cb.id })) });
+  const favorite = finished.find((cb) => cb.is_favorite)?.book.id ?? null;
+  const shelf = roomShelf(current?.book ?? null, finished.map((cb) => ({ ...cb.book, clubBookId: cb.id })), favorite);
   const vote = voteStatus(openRound);
   const waiting = pick && upNext.find((cb) => cb.book_id === pick.bookId);
   const next = club.meetings[0];
@@ -166,12 +169,14 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   ];
 
   const theme = clubTheme(club.look);
+  const glow = [...(current ? [current] : []), ...finished].map((cb) => cb.book);
   return (
     <div
       {...(theme ? { "data-theme-root": true, style: themeStyle(theme) } : {})}
       className={`mx-auto flex max-w-5xl flex-col gap-6 ${theme ? themeClasses(theme) : ""}`}
     >
-      {theme && <ThemeWash className="-z-[9]" />}
+      {/* The club's books glow behind its page as yours do behind your profile: the one it's reading, and its shelf along the bottom. */}
+      {glow[0] ? <CoverBackdrop book={glow[0]} shelf={glow.slice(1)} className="-z-[9]" wash={theme ? "page" : "app"} /> : theme && <ThemeWash className="-z-[9]" />}
       <RoomHeading name={club.name} look={club.look} settingsPath={`${base}/settings`} />
       {/* On a laptop there are two columns, each stacked by itself: the book, the numbers, the
           meeting and the club room beside the rest. The first reaches past the tiles' row and the
@@ -305,7 +310,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           <div className="flex flex-col gap-4">
             <CardTitle>{ROOM_WORDS.room}</CardTitle>
             <div className="flex flex-col gap-3">
-              <BookShelf look={roomLook} last={shelf.last} others={shelf.others} />
+              <BookShelf look={roomLook} last={shelf.last} others={shelf.others} favorite={favorite} />
               {shelf.last ? (
                 <Link href={`${base}/books/${shelf.last.clubBookId}`} className="-my-2 inline-flex min-h-11 items-center self-start text-sm text-ink-muted hover:text-ink">
                   <span>
@@ -320,7 +325,16 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             {club.description && <p className="text-sm text-ink-muted">{club.description}</p>}
             <ProfileActionRow>
               {isAdmin && (
-                <Link href={`${base}/settings#room`} className={profileActionClasses()}>
+                <Link href={`${base}/books/past`} className={profileActionClasses({ iconAbove: true })}>
+                  <ActionIcon>
+                    <path d="M5 4.5v15M9 4.5v15M13.2 5.2l1.4 6" />
+                    <path d="M17.5 13.5v7M14 17h7" />
+                  </ActionIcon>
+                  {PAST_WORDS.title}
+                </Link>
+              )}
+              {isAdmin && (
+                <Link href={`${base}/settings#room`} className={profileActionClasses({ iconAbove: true })}>
                   <ActionIcon>
                     <path d="M9.8 12 18.4 3.7a1.35 1.35 0 0 1 1.9 1.9L12 14.2" />
                     <path d="M9.8 12c-2.7-.3-4.4 1.2-4.6 3.5-.1 1.7-.8 2.8-2.2 3.6 3.7 1.5 8.8.8 9-4.9z" />
@@ -328,7 +342,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   {ROOM_WORDS.decorate}
                 </Link>
               )}
-              <ClubCardShare clubId={club.id} clubName={club.name} timeZone={timeZone} canInvite={isAdmin} className={profileActionClasses()}>
+              <ClubCardShare clubId={club.id} clubName={club.name} timeZone={timeZone} canInvite={isAdmin} className={profileActionClasses({ iconAbove: isAdmin })}>
                 <ActionIcon>
                   <rect x="3" y="5" width="18" height="14" rx="2.5" />
                   <path d="M6.5 15.5v-7M9.3 15.5v-7M12.1 15.5v-7M15 8.8l2.5 6.7" />

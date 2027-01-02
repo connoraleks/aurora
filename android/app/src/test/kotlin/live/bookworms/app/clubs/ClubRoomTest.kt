@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import java.time.ZoneOffset
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.Club
+import live.bookworms.app.data.ClubBook
 import live.bookworms.app.data.ClubMember
 import live.bookworms.app.data.ME
 import live.bookworms.app.design.everyTargetIsBigEnough
@@ -19,6 +20,7 @@ import live.bookworms.rules.Keepsake
 import live.bookworms.rules.Person
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.ShelfStyle
+import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,17 +69,18 @@ class ClubRoomTest : OnClubs() {
 
     @Test fun `before the first one there's a place for it`() {
         tide { it.copy(finished = emptyList()) }
-        service.rooms = service.rooms.mapValues { (_, room) -> room.copy(shared = emptyList(), sharedCount = 0) }
         show()
         appears("The first book the club finishes goes here.")
         assertFalse(has(says("The club finished")))
+        assertEquals("what they have in common isn't what they read together", 1, page.onAllNodes(hasClickAction() and hasContentDescription("Middlemarch", substring = true)).fetchSemanticsNodes().size)
     }
 
-    @Test fun `then what they have in common stands there, all of the same size`() {
-        tide { it.copy(finished = emptyList()) }
+    @Test fun `its favorite has a place there, however long ago it was`() {
+        tide { it.copy(finished = it.finished + ClubBook("cb-first", SpaceBook("b-first", "Silas Marner"), current = false, favorite = true)) }
         show()
-        appears("The first book the club finishes goes here.")
-        assertEquals(2, page.onAllNodes(hasClickAction() and hasContentDescription("Middlemarch", substring = true)).fetchSemanticsNodes().size)
+        appears("Persuasion")
+        assertTrue(has(hasContentDescription("Silas Marner")))
+        assertFalse(has(hasContentDescription("Emma")))
     }
 
     @Test fun `everybody hangs in a frame that leads to them, but who isn't there anymore`() {

@@ -4,8 +4,9 @@ import SwiftUI
 /// It opens with the club's name over the book it is reading, everyone's place in it and what to
 /// do about it (ClubBookCard), then the club's numbers and its next meeting. Six tiles open the
 /// rest, and the cards under them are what the club is proud of: its room (ClubRoomCard: the shelf
-/// with the book it finished last, seals and portraits, Decorate and Club card), books in common,
-/// members, trophies. The whole page is in the club's own color.
+/// with only books it read together, seals and portraits, Add past books, Decorate and Club card),
+/// books in common, members, trophies. The whole page is in the club's own color and glows with
+/// its books.
 /// What you do for the club is on those pages: Invite on People, Choose a book on Books, Schedule
 /// on Meetings, Start a poll on Polls. The gear opens Club settings.
 struct ClubView: View {
@@ -57,7 +58,8 @@ struct ClubView: View {
     @State private var invitesAfterCard = false
     /// Set when you leave or delete the club from settings: the page closes once the sheet has.
     @State private var leftClub = false
-    @State private var backdrop: UIImage?
+    /// Books from before Book Worms are being added to the shelf.
+    @State private var addingPast = false
     /// The current book's log sheet, opened straight from this page.
     @State private var logging: ShelfEntry?
 
@@ -79,7 +81,7 @@ struct ClubView: View {
             }
         }
         .showsStartQuestion()
-        .clubPage(club.flatMap { ClubRoom.theme($0.look) }, cover: backdrop)
+        .clubPage(club.flatMap { ClubRoom.theme($0.look) }, books: glow)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
@@ -99,6 +101,9 @@ struct ClubView: View {
         .refreshable { await load() }
         .sheet(isPresented: $choosingBook) {
             BookSearchSheet(api: api, purpose: .club(clubId), initialClubStatus: "current", currentTitle: club?.current?.book.title) { await load() }
+        }
+        .sheet(isPresented: $addingPast) {
+            if let club { PastBooksSheet(api: api, club: club, finished: pastBooks) { await load() } }
         }
         .sheet(isPresented: $showsInvites) {
             if let club { InvitesSheet(api: api, clubId: club.id, invites: club.invites, canGrantAdmin: club.myRole == .owner) { await load() } }
@@ -125,6 +130,12 @@ struct ClubView: View {
         .errorAlert($error)
     }
 
+    /// The covers the page glows with: what the club is reading, then what it finished.
+    private var glow: [SpaceBook] {
+        let current: [ClubBook] = club?.current.map { [$0] } ?? []
+        return (current + pastBooks).map { SpaceBook($0.book) }
+    }
+
     /// One column when flat. Half open like a book: the current read on the left, the rest on the right.
     private func content(_ club: AuroraAPI.ClubDetail) -> some View {
         PageColumns(flat: .stacked(spacing: 16)) {
@@ -146,7 +157,8 @@ struct ClubView: View {
                 }
                 ClubTiles(tiles: tiles(club)).boxed()
                 ClubRoomCard(
-                    club: club, look: roomLook, room: room, quests: quests, finished: pastBooks,
+                    club: club, look: roomLook, quests: quests, finished: pastBooks,
+                    onAddPast: { addingPast = true },
                     onDecorate: { (decorating, showsSettings) = (true, true) },
                     onCard: { showsCard = true }
                 )
@@ -166,11 +178,7 @@ struct ClubView: View {
             // Your place says so too, before your library has loaded.
             isReading: mine != nil || progress.contains { $0.userId == me && $0.status != "want_to_read" },
             waiting: club.upNext.first { $0.bookId == pick?.winnerBookId }.map { ($0, pick?.nominations.count ?? 0) },
-            onStarted: {
-                // The page is lit by the new book, or by nothing until its cover is here.
-                backdrop = nil
-                await load()
-            },
+            onStarted: { await load() },
             onChoose: { choosingBook = true },
             onDate: { datingBook = $0 },
             onRead: {
@@ -296,10 +304,6 @@ struct ClubView: View {
             chat = await chatTask
             freeBooks = (try? await libraryTask)?.count ?? 0
             if detail.myRole.isAdmin { openReports = await api.openReportCount(clubId: clubId) }
-            // The club's color fills the page; without one it's lit by the book.
-            if ClubRoom.theme(detail.look) == nil, let url = detail.current?.book.coverURL, backdrop == nil {
-                backdrop = await CoverLoader.image(for: url)
-            }
         } catch {
             if !loaded { self.error = "Couldn't load this club. Pull to try again." }
         }

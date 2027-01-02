@@ -7,7 +7,7 @@ async function finish(page: Page, title: string) {
   await expect(page.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
 }
 
-test("a club's page opens on this week's book, then what it has in common, and a room and color an admin picks", async ({ reader }) => {
+test("a club's page opens on this week's book, a shelf of what the club read together, and a room and color an admin picks", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
   const club = await startClub(robin, "Early Birds");
 
@@ -27,11 +27,29 @@ test("a club's page opens on this week's book, then what it has in common, and a
   await robin.goto(club);
   await expect(now.getByRole("link", { name: "The Lantern Keeper", exact: true })).toBeVisible();
   await expect(now.getByText("Sage Tester leads at 30%")).toBeVisible();
-  // The shelf holds what they have in common, not the book on top of the page.
-  await expect(room.getByRole("link", { name: "The Salt Road" })).toBeVisible();
+  // The shelf is for what the club read together: not what two members happen to have read, nor the book on top of the page.
+  await expect(room.getByRole("link", { name: "The Salt Road" })).toHaveCount(0);
   await expect(room.getByRole("link", { name: "The Lantern Keeper" })).toHaveCount(0);
   await expect(robin.getByText("Both of you have read")).toBeVisible();
   await expect(robin.getByRole("listitem").filter({ hasText: "Robin Tester" }).getByText("Founder")).toBeVisible();
+
+  // They read it as a club before Book Worms, in March of some year: Robin puts it on the shelf.
+  await room.getByRole("link", { name: "Add past books" }).click();
+  const idea = robin.getByRole("listitem").filter({ hasText: "Two of you have read it" });
+  await expect(idea).toContainText("The Salt Road");
+  await idea.getByRole("button", { name: /^Pick/ }).click();
+  await robin.getByRole("combobox", { name: "Year, The Salt Road" }).selectOption("2024");
+  await robin.getByRole("combobox", { name: "Month, The Salt Road" }).selectOption("March");
+  await robin.getByRole("button", { name: "Add 1 book" }).click();
+  await robin.waitForURL(`**${club}/books#finished`);
+  await expect(robin.getByText("Mar 2024")).toBeVisible();
+  // And it's the one they love most.
+  await robin.getByRole("button", { name: "Change The Salt Road" }).click();
+  await robin.getByRole("checkbox", { name: /^Club favorite/ }).check();
+  await robin.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(robin.getByText("Club favorite · Mar 2024")).toBeVisible();
+  await robin.goto(club);
+  await expect(room.getByRole("link", { name: "The Salt Road" }).first()).toBeVisible();
 
   // Robin decorates. The candle and the plant are in every room; the plant goes away.
   await room.getByRole("link", { name: "Decorate" }).click();
@@ -51,6 +69,9 @@ test("a club's page opens on this week's book, then what it has in common, and a
   await expect(seen.getByRole("img", { name: "Candle" })).toBeVisible();
   await expect(seen.getByRole("img", { name: "Plant" })).toHaveCount(0);
   await expect(seen.getByRole("link", { name: "Decorate" })).toHaveCount(0);
+  await expect(seen.getByRole("link", { name: "The Salt Road" }).first()).toBeVisible();
+  await expect(seen.getByTitle("Club favorite")).toBeVisible();
+  await expect(seen.getByRole("link", { name: "Add past books" })).toHaveCount(0);
   await expect(sage.locator("[data-theme-root].page-themed")).toHaveAttribute("style", /#1f3a68/);
 
   // The club card is a picture of all this, for any member to share.

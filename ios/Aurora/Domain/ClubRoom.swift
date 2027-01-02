@@ -56,22 +56,22 @@ struct ClubRoom: Equatable {
         var others: [SpaceBook] = []
     }
 
-    /// The one the club finished last stands first (`finished` is latest first), whoever logged it;
-    /// then the ones it finished before that, and books members have in common. The one it is
-    /// reading now is at the top of the page, so not here.
-    static func shelf(current: SpaceBook?, shared: [SpaceBook], finished: [SpaceBook]) -> Shelf {
+    /// Only books the club read together: the one it finished last first (`finished` is latest
+    /// first), then the ones before it. The club's favorite always has a place: when it's further
+    /// back, it takes the last one. The one it is reading now is at the top of the page, so not here.
+    static func shelf(current: SpaceBook?, finished: [SpaceBook], favorite: UUID? = nil) -> Shelf {
         var ids = Set(current.map { [$0.id] } ?? [])
         var titles = Set(current.map { [titleKey($0.title)] } ?? [])
         // Another edition of a book already there is the same book to look at.
-        func fresh(_ book: SpaceBook) -> Bool {
+        let own = finished.filter { book in
             if ids.contains(book.id) || titles.contains(titleKey(book.title)) { return false }
             ids.insert(book.id)
             titles.insert(titleKey(book.title))
             return true
         }
-        let own = finished.filter { fresh($0) }
-        let rest = Array(own.dropFirst()) + shared.filter { fresh($0) }
-        return Shelf(last: own.first, others: Array(rest.prefix(own.isEmpty ? shelfBooks : shelfBooks - 1)))
+        var shown = Array(own.prefix(shelfBooks))
+        if let loved = own.firstIndex(where: { $0.id == favorite }), loved >= shelfBooks { shown[shelfBooks - 1] = own[loved] }
+        return Shelf(last: shown.first, others: Array(shown.dropFirst()))
     }
 
     private static let fractions = ["½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8"]
