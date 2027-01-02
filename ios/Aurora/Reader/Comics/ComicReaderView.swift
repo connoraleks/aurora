@@ -86,6 +86,8 @@ struct ComicReaderView: View, ReaderScreen {
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsSettings) { ComicSettingsSheet(model: model) }
         .sheet(isPresented: $showsContents) { ComicContentsSheet(model: model, isPresented: $showsContents) }
+        // As in the book reader: the sheets are over a dark page.
+        .environment(\.readerDepth, 1)
     }
 
     @ViewBuilder private var pages: some View {
