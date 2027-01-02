@@ -5,14 +5,12 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
@@ -100,15 +98,6 @@ class SettingsPictures {
     @Test fun `logging from Audible`() = draw("audible-steps", AudibleKey, shown = hasText("Not working?"))
 
     @Test fun `a license`() = draw("settings-license", NoticeKey("supabase-kt"), shown = hasText("Jan Tennert", substring = true))
-
-    @Test fun `who sees a shelf`() = draw("shelf-audience", null, Tab.Library, hasContentDescription("Shelf")) {
-        onNodeWithContentDescription("Shelf").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Winter reading (2)")).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Winter reading (2)").performClick()
-        waitForIdle()
-        onNodeWithContentDescription("Shelf").performClick()
-        onNodeWithText("Who can see it…").performClick()
-    }
 
     @Test fun `large icons`() {
         service.settings = AccountSettings(iconSize = "large")

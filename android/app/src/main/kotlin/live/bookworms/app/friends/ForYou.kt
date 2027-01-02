@@ -138,7 +138,8 @@ internal fun ForYou(rows: List<Waits>, now: Instant, moves: PeopleMoves, sent: S
     }
 }
 
-private val SpaceBook.found get() = FoundBook(title, authors = authors, coverUrl = coverUrl, bookId = id)
+/** As the catalogs would have it, to put it in your library. */
+internal val SpaceBook.found get() = FoundBook(title, authors = authors, coverUrl = coverUrl, bookId = id)
 
 /** Leads to the book, and held it offers what your copy of it does, or how to get one. */
 @Composable

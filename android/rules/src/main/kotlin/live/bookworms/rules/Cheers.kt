@@ -33,17 +33,22 @@ data class CheeredCopy(val id: String, val part: ReviewPart = ReviewPart.Finish,
 @Serializable
 data class CheeredTrophy(val id: Long, val key: String)
 
+/** A shelf of yours that was cheered. */
+@Serializable
+data class CheeredShelf(val id: String, val name: String)
+
 /** A cheer somebody gave you. */
 @Serializable
-data class ReceivedCheer(val from: Person, val cheer: Cheer, val at: String, val log: CheeredLog? = null, val copy: CheeredCopy? = null, val trophy: CheeredTrophy? = null) {
+data class ReceivedCheer(val from: Person, val cheer: Cheer, val at: String, val log: CheeredLog? = null, val copy: CheeredCopy? = null, val trophy: CheeredTrophy? = null, val shelf: CheeredShelf? = null) {
     /** What it's about. The same thing has the same one. */
-    val key: String? get() = log?.let { "e:${it.id}" } ?: trophy?.let { "a:${it.id}" } ?: copy?.let { "r:${it.id}" }
+    val key: String? get() = log?.let { "e:${it.id}" } ?: trophy?.let { "a:${it.id}" } ?: copy?.let { "r:${it.id}" } ?: shelf?.let { "s:${it.id}" }
 
     val book: FriendBook? get() = log?.book ?: copy?.book
 
-    /** "your progress in Dune", "your review of Dune", "your Doorstopper stamp" */
+    /** "your progress in Dune", "your review of Dune", "your Doorstopper stamp", "your shelf Cozy" */
     val subject: String get() {
         if (trophy != null) return "your ${Achievements.name(trophy.key)} stamp"
+        if (shelf != null) return "your shelf ${shelf.name}"
         val title = book?.title ?: return "your reading"
         if (log != null) return if (log.percent >= 100) "your finish of $title" else "your progress in $title"
         return "your ${copy?.part?.key} of $title"

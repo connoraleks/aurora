@@ -1,0 +1,11 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":null,"out":null},
+  {"in":{"status":"finished","percent":30},"out":"Read"},
+  {"in":{"status":"did_not_finish","percent":30},"out":"Set aside"},
+  {"in":{"status":"want_to_read","percent":30},"out":"On your list"},
+  {"in":{"status":"something","percent":30},"out":"On your list"},
+  {"in":{"status":"reading","percent":0},"out":"Reading, 0%"},
+  {"in":{"status":"reading","percent":0.4},"out":"Reading, 0%"},
+  {"in":{"status":"reading","percent":41.6},"out":"Reading, 41%"},
+  {"in":{"status":"reading","percent":99.9},"out":"Reading, 99%"}
+]}

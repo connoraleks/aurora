@@ -87,7 +87,7 @@ import live.bookworms.rules.Words
 class PersonDoors(
     val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader?) -> Unit,
     /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit, val trophies: (NumbersReader?) -> Unit,
-    val person: (username: String) -> Unit, val club: (id: String) -> Unit,
+    val person: (username: String) -> Unit, val club: (id: String) -> Unit, val shelf: (id: String) -> Unit,
 )
 
 /**

@@ -58,16 +58,16 @@ class SupabaseShelvesTest {
         val backend = signedIn()
         service.answer(
             "/rest/v1/collections",
-            """[{"id":"s2","name":"Cozy","description":"For rain","visibility":"private","books":[
+            """[{"id":"s2","name":"Cozy","description":"For rain","visibility":"private","numbered":true,"books":[
                     {"user_book_id":"c1","added_at":"2026-12-01T10:00:00Z","position":2},{"user_book_id":"c2","added_at":"2026-11-01T10:00:00Z","position":1},
                     {"user_book_id":"c3","added_at":"2026-12-02T10:00:00Z","position":0},{"user_book_id":"c4","added_at":"2026-12-03T10:00:00Z","position":0}]},
                 {"id":"s1","name":"Loaned","description":null,"books":[]}]""",
         )
-        assertEquals(listOf(MyShelf("s2", "Cozy", "For rain", listOf("c4", "c3", "c2", "c1"), "private"), MyShelf("s1", "Loaned")), backend.shelves())
+        assertEquals(listOf(MyShelf("s2", "Cozy", "For rain", listOf("c4", "c3", "c2", "c1"), "private", numbered = true), MyShelf("s1", "Loaned")), backend.shelves())
         val asked = one("/rest/v1/collections")
         assertEquals("eq.$ME", asked.param("user_id"))
         assertEquals(listOf("position.asc", "created_at.asc"), asked.param("order")!!.split(",").map { it.removeSuffix(".nullslast").removeSuffix(".nullsfirst") })
-        assertEquals("id,name,description,books:collection_books(user_book_id,added_at,position),visibility", asked.param("select")?.replace(" ", ""))
+        assertEquals("id,name,description,books:collection_books(user_book_id,added_at,position),visibility,numbered", asked.param("select")?.replace(" ", ""))
     }
 
     @Test fun `a new shelf says its id`() = runBlocking {
@@ -129,11 +129,22 @@ class SupabaseShelvesTest {
 
     @Test fun `books come off, 200 at a time`() = runBlocking {
         val backend = signedIn()
-        service.answer("DELETE /rest/v1/collection_books", "")
-        backend.takeOffShelf("s1", ids(1..250))
+        service.answer("DELETE /rest/v1/collection_books", """[{"user_book_id":"c2","note":"So warm.","suggested_by":"leo","position":3,"added_at":"2026-12-01T10:00:00Z"},{"user_book_id":"c3","note":null,"suggested_by":null,"position":0,"added_at":"2026-12-02T10:00:00Z"}]""")
+        val places = backend.takeOffShelf("s1", ids(1..250))
+        assertEquals(listOf(ShelfPlace("c2", "So warm.", "leo", 3, "2026-12-01T10:00:00Z"), ShelfPlace("c3", addedAt = "2026-12-02T10:00:00Z")), places.take(2))
         val asked = service.asked("DELETE /rest/v1/collection_books")
         assertEquals(listOf("eq.s1", "eq.s1"), asked.map { it.param("collection_id") })
         assertEquals(listOf(200, 50), asked.map { it.param("user_book_id")!!.split(",").size })
+    }
+
+    @Test fun `what came off goes back where it stood, with its note`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /rest/v1/collection_books", """[{"user_book_id":"c2"}]""", 201)
+        assertEquals(listOf("c2"), backend.putBackOnShelf("s1", listOf(ShelfPlace("c2", "So warm.", "leo", 3, "2026-12-01T10:00:00Z"))))
+        val asked = one("POST /rest/v1/collection_books")
+        assertEquals("collection_id,user_book_id", asked.param("on_conflict"))
+        assertEquals(json("""[{"collection_id":"s1","user_book_id":"c2","note":"So warm.","suggested_by":"leo","position":3,"added_at":"2026-12-01T10:00:00Z"}]"""), json(asked.body))
+        assertTrue(asked.request.headers["Prefer"]!!.contains("resolution=ignore-duplicates"))
     }
 
     @Test fun `the shelves' order`() = runBlocking {

@@ -84,12 +84,12 @@ internal fun ToCheck(count: Int, open: () -> Unit) {
 
 /** Which shelf is open and how many books it holds, or the search box in its place while there are [words], and the options. */
 @Composable
-internal fun Tools(now: LibraryView, words: String?, model: LibraryModel, options: () -> Unit, shelf: (ShelfTask) -> Unit, submit: () -> Unit) {
+internal fun Tools(now: LibraryView, words: String?, model: LibraryModel, options: () -> Unit, page: (shelfId: String) -> Unit, shelf: (ShelfTask) -> Unit, submit: () -> Unit) {
     // Ready to type once you open it, and not when it only comes back.
     var opened by remember { mutableStateOf(false) }
     Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (words == null) {
-            ShelfMenu(now, model::openShelf, model::openLoans, shelf, Modifier.weight(1f))
+            ShelfMenu(now, model::openShelf, model::openLoans, page, shelf, Modifier.weight(1f))
             RoundButton(R.drawable.tab_search, "Search your library", {
                 opened = true
                 model.search("")

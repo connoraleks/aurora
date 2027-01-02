@@ -76,15 +76,16 @@ private const val NEAR = 200
 /**
  * The replies under a friend's review, or a shelf they shared, and the box for yours (ReplyThread
  * on the iPhone). [owner] is whose it is: they have the [badge], and may take any reply away.
+ * [none] is what it says without any. Who may only read them has no box ([write]).
  */
 @Composable
-internal fun Replies(replies: List<Reply>, owner: Person, badge: String, me: String, covers: Boolean, now: Instant, draft: Draft, moves: ReplyMoves) {
+internal fun Replies(replies: List<Reply>, owner: Person, badge: String, me: String, covers: Boolean, now: Instant, draft: Draft, moves: ReplyMoves, none: String = if (owner.id == me) "No replies yet." else "No replies yet. Be the first.", most: Int = Reviews.MOST_IN_REPLY, write: Boolean = true) {
     val mine = owner.id == me
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var reporting by rememberSaveable { mutableStateOf<String?>(null) }
     val removing = rememberSaving("remove reply")
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (replies.isEmpty()) Hint(if (mine) "No replies yet." else "No replies yet. Be the first.")
+        if (replies.isEmpty()) Hint(none)
         else Lines(replies, { it.id }) { reply ->
             val who = reply.author
             val does = SaidMoves("reply", "Delete", { deleting = reply.id }, { reporting = reply.id }, who.id == me, mine, removing.busy)
@@ -93,7 +94,7 @@ internal fun Replies(replies: List<Reply>, owner: Person, badge: String, me: Str
                 beside = if (who.id == owner.id) ({ Tag(badge) }) else null,
             ) { Avatar(who.avatarUrl, who.displayName, Modifier.size(30.dp)) }
         }
-        WriteBox(draft, if (mine) "Answer your friends…" else "Reply to ${Words.firstName(owner.displayName)}…", Reviews.MOST_IN_REPLY, NEAR, "Reply", send = moves.send)
+        if (write) WriteBox(draft, if (mine) "Answer your friends…" else "Reply to ${Words.firstName(owner.displayName)}…", most, NEAR, "Reply", send = moves.send)
     }
     deleting?.let { id -> Question("Delete this reply?", "Delete", { removing.run { moves.remove(id) } }, "It's deleted for good.") { deleting = null } }
     reporting?.let { id -> ReportSheet("Report reply", { reason, details -> moves.report(id, reason, details) }) { reporting = null } }

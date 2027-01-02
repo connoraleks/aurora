@@ -191,7 +191,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "invite-friend", name: "Invite a friend with a link", android: true },
     { id: "friend-feed", name: "See what friends are reading, and cheer it", android: true },
     { id: "review-replies", name: "Read a friend's review when they finish a book, cheer it and reply", screens: ["Review"], android: true },
-    { id: "share-shelves", name: "Share a shelf of yours, and cheer, answer, copy or suggest a book for a friend's", screens: ["Shelf"] },
+    { id: "share-shelves", name: "Share a shelf of yours, and cheer, answer, copy or suggest a book for a friend's", screens: ["Shelf"], android: true },
     { id: "view-profile", name: "Open someone's page and their bookcase", screens: ["Profile"], android: true },
     { id: "friend-trophies", name: "See a friend's trophies, and what each one took", screens: ["Trophies"], android: true },
     { id: "reading-match", name: "See how well your reading matches a friend's", android: true },

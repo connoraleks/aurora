@@ -1,0 +1,14 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":null,"out":["Couldn't share the shelf. Try again.","Couldn't post your reply. Try again.","Couldn't send your suggestion. Try again."]},
+  {"in":"shelf_empty","out":["Put a book on the shelf first. A private book doesn't count.","Couldn't post your reply. Try again.","Couldn't send your suggestion. Try again."]},
+  {"in":"shelf_private","out":["A shelf only you can see can't be shared. Change who can see it first.","Couldn't post your reply. Try again.","Couldn't send your suggestion. Try again."]},
+  {"in":"shelf_reply_rate_limit","out":["Couldn't share the shelf. Try again.","You've written a lot of replies today. Try again tomorrow.","Couldn't send your suggestion. Try again."]},
+  {"in":"shelf not found","out":["Couldn't share the shelf. Try again.","That shelf isn't there anymore.","That shelf isn't there anymore."]},
+  {"in":"violates check constraint \"shelf_replies_body_length\"","out":["Couldn't share the shelf. Try again.","Replies can be 1,000 characters at most.","Couldn't send your suggestion. Try again."]},
+  {"in":"duplicate key value violates unique constraint \"shelf_suggestions_once\"","out":["Couldn't share the shelf. Try again.","Couldn't post your reply. Try again.","You've suggested that one already. Priya decides whether it goes on."]},
+  {"in":"shelf_suggestion_on_shelf","out":["Couldn't share the shelf. Try again.","Couldn't post your reply. Try again.","That book is on the shelf already."]},
+  {"in":"shelf_suggestion_rate_limit","out":["Couldn't share the shelf. Try again.","Couldn't post your reply. Try again.","You've made a lot of suggestions today. Try again tomorrow."]},
+  {"in":"shelf_suggestion_full","out":["Couldn't share the shelf. Try again.","Couldn't post your reply. Try again.","Priya has a lot of suggestions to look at. Try again later."]},
+  {"in":"violates check constraint \"shelf_suggestions_note\"","out":["Couldn't share the shelf. Try again.","Couldn't post your reply. Try again.","Keep the reason under 280 characters."]},
+  {"in":"anything else","out":["Couldn't share the shelf. Try again.","Couldn't post your reply. Try again.","Couldn't send your suggestion. Try again."]}
+]}

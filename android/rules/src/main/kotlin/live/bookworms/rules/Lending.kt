@@ -24,11 +24,11 @@ data class MyCopy(
                 parts?.get("user_book_id").filled ?: return@mapNotNull null, SpaceBook.of(parts?.get("book")) ?: return@mapNotNull null,
                 parts?.get("on").yes, parts?.get("remind_days").number?.toInt(), parts?.get("note").filled, parts?.get("kept").yes,
                 parts?.get("loan").parts?.let { loan ->
-                    loan["id"].text?.let { Loan(it, Lending.person(loan["person"]), loan["due_on"].day, loan["asked_back"].yes, loan["percent"].number) }
+                    loan["id"].text?.let { Loan(it, Person.of(loan["person"]), loan["due_on"].day, loan["asked_back"].yes, loan["percent"].number) }
                 },
                 parts?.get("waiting").items.mapNotNull { one ->
                     val asked = one.parts
-                    LoanRequest(asked?.get("id").text ?: return@mapNotNull null, Lending.person(asked?.get("person")), asked?.get("asked_at").text.orEmpty(), asked?.get("message").filled)
+                    LoanRequest(asked?.get("id").text ?: return@mapNotNull null, Person.of(asked?.get("person")), asked?.get("asked_at").text.orEmpty(), asked?.get("message").filled)
                 },
             )
         }
@@ -46,7 +46,7 @@ data class Borrowing(
             val status = parts?.get("status").text
             if (status != "asked" && status != "lent") return@mapNotNull null
             Borrowing(
-                parts?.get("id").filled ?: return@mapNotNull null, status == "lent", parts?.get("user_book_id").filled ?: return@mapNotNull null, Lending.person(parts?.get("owner")),
+                parts?.get("id").filled ?: return@mapNotNull null, status == "lent", parts?.get("user_book_id").filled ?: return@mapNotNull null, Person.of(parts?.get("owner")),
                 SpaceBook.of(parts?.get("book")) ?: return@mapNotNull null, parts?.get("my_book_id").filled, parts?.get("due_on").day, parts?.get("asked_back").yes, parts?.get("ask_back_note").filled, parts?.get("note").filled,
             )
         }
@@ -80,9 +80,9 @@ data class FriendCopy(
         fun all(rows: JsonElement?): List<FriendCopy> = rows.items.mapNotNull { row ->
             val parts = row.parts
             FriendCopy(
-                parts?.get("user_book_id").filled ?: return@mapNotNull null, Lending.person(parts?.get("owner")) ?: return@mapNotNull null, SpaceBook.of(parts?.get("book")) ?: return@mapNotNull null,
-                CopyState.of(parts?.get("state").text), parts?.get("remind_days").number?.toInt(), parts?.get("due_on").day, parts?.get("with_me").yes, Lending.person(parts?.get("holder")), parts?.get("percent").number,
-                parts?.get("waiting").items.mapNotNull { it.parts }.map { Waiter(Lending.person(it["person"]), it["me"].yes, it["asked_at"].text.orEmpty()) }, parts?.get("my_request").filled, parts?.get("not_now").yes,
+                parts?.get("user_book_id").filled ?: return@mapNotNull null, Person.of(parts?.get("owner")) ?: return@mapNotNull null, SpaceBook.of(parts?.get("book")) ?: return@mapNotNull null,
+                CopyState.of(parts?.get("state").text), parts?.get("remind_days").number?.toInt(), parts?.get("due_on").day, parts?.get("with_me").yes, Person.of(parts?.get("holder")), parts?.get("percent").number,
+                parts?.get("waiting").items.mapNotNull { it.parts }.map { Waiter(Person.of(it["person"]), it["me"].yes, it["asked_at"].text.orEmpty()) }, parts?.get("my_request").filled, parts?.get("not_now").yes,
             )
         }
     }
@@ -97,7 +97,6 @@ data class FreeToSend(val book: SpaceBook, val ebook: Boolean, val audiobook: Bo
     }
 }
 
-private val JsonElement?.filled: String? get() = text?.takeIf { it.isNotEmpty() }
 private val DAY = Regex("""^\d{4}-\d{2}-\d{2}""")
 private val JsonElement?.day: String? get() = text?.let { DAY.find(it)?.value }
 
@@ -166,11 +165,6 @@ object Lending {
     const val SAID_NOT_NOW = "Not now. They can ask again in two weeks."
     const val LENT_NOW = "Friends can now borrow your paper copy"
     const val LENT_HIDDEN = "On your lending shelf. Friends will see it once you share your library."
-
-    fun person(stored: JsonElement?): Person? = stored.parts?.let { one ->
-        val username = one["username"].text ?: return null
-        Person(one["id"].text ?: return null, username, one["display_name"].filled ?: username, one["avatar_url"].filled)
-    }
 
     fun first(person: Person?, unknown: String = "A friend"): String = person?.let { Words.firstName(it.displayName).ifEmpty { null } } ?: unknown
 

@@ -133,7 +133,7 @@ class LoanShelvesTest {
         there(shelf("Lending, 2 books"))
         menu()
         there(choice("New shelf"))
-        for (what in listOf("Who can see it…", "Rename this shelf", "Delete this shelf")) assertFalse(what, has(choice(what)))
+        for (what in listOf("Share this shelf", "Rename this shelf", "Delete this shelf")) assertFalse(what, has(choice(what)))
     }
 
     @Test fun `without anything lent there is no such shelf`() {

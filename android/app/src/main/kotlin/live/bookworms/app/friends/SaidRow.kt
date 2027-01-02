@@ -17,8 +17,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +57,7 @@ import live.bookworms.app.design.reaching
 import live.bookworms.app.design.seen
 import live.bookworms.app.library.Outcome
 import live.bookworms.rules.Days
+import live.bookworms.rules.Meetings
 import live.bookworms.rules.WordFilter
 import live.bookworms.rules.Words
 
@@ -134,18 +133,19 @@ internal fun SaidLine(name: String, open: (() -> Unit)?, modifier: Modifier = Mo
 
 /**
  * The box to write in, and the [button] that sends what's in it. It takes [most] letters, which are
- * counted once the end is [near]. All of it stays above the keyboard while it's written in.
+ * counted once the end is [near]. What's longer is kept, and waits until it's shorter. All of it stays above the keyboard while it's written in.
  */
 @Composable
 internal fun WriteBox(draft: Draft, label: String, most: Int, near: Int, button: String, name: String = label, send: suspend (String) -> Outcome) {
     val busy = draft.saving.busy
     val length = draft.text.text.length
+    val long = Meetings.tooLong("${draft.text.text.trim()}", most)
     Box(Modifier.staysWhileWriting()) {
-        FormPart(wrong = (draft.saving.answer as? Outcome.Failed)?.words) {
-            GlassField(draft.text, label, name = name, lines = 6, enabled = !busy, keyboard = KeyboardOptions(KeyboardCapitalization.Sentences), typed = remember(most) { InputTransformation.maxLengthTrim(most) })
+        FormPart(wrong = long ?: (draft.saving.answer as? Outcome.Failed)?.words) {
+            GlassField(draft.text, label, name = name, lines = 6, enabled = !busy, wrong = long != null, keyboard = KeyboardOptions(KeyboardCapitalization.Sentences))
             Beside(Modifier.fillMaxWidth()) {
                 Text(if (length > most - near) "$length/$most" else "", color = Theme.colors.inkMuted, style = Theme.footnote.copy(fontFeatureSettings = "tnum"))
-                PillButton(button, { draft.text.text.toString().let { words -> draft.saving.run { send(words) } } }, enabled = draft.text.text.isNotBlank(), working = busy)
+                PillButton(button, { draft.text.text.toString().let { words -> draft.saving.run { send(words) } } }, enabled = draft.text.text.isNotBlank() && long == null, working = busy)
             }
         }
     }
@@ -153,7 +153,7 @@ internal fun WriteBox(draft: Draft, label: String, most: Int, near: Int, button:
 
 /** Keeps all of it on the screen while something in it is written in, as the keyboard comes up and as it grows. */
 @Composable
-private fun Modifier.staysWhileWriting(): Modifier {
+internal fun Modifier.staysWhileWriting(): Modifier {
     val view = remember { BringIntoViewRequester() }
     var writing by remember { mutableStateOf(false) }
     var high by remember { mutableIntStateOf(0) }

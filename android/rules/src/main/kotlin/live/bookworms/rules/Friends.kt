@@ -4,10 +4,18 @@ import java.time.Duration
 import java.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** Somebody on Book Worms, as everyone who may find them sees them. */
 @Serializable
-data class Person(val id: String, val username: String, @SerialName("display_name") val displayName: String, @SerialName("avatar_url") val avatarUrl: String? = null)
+data class Person(val id: String, val username: String, @SerialName("display_name") val displayName: String, @SerialName("avatar_url") val avatarUrl: String? = null) {
+    companion object {
+        fun of(stored: JsonElement?): Person? = stored.parts?.let { one ->
+            val username = one["username"].text ?: return null
+            Person(one["id"].text ?: return null, username, one["display_name"].filled ?: username, one["avatar_url"].filled)
+        }
+    }
+}
 
 /** A book as it stands beside a friend. */
 @Serializable

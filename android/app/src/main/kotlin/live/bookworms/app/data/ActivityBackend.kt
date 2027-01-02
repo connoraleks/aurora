@@ -73,6 +73,7 @@ sealed interface Cheered {
     data class Log(val id: Long) : Cheered
     data class Review(val copyId: String) : Cheered
     data class Trophy(val id: Long) : Cheered
+    data class Shelf(val id: String) : Cheered
 }
 
 /** What friends finished, thought and saved, and what you say to it. Whose you see, the database decides each time. */
@@ -86,7 +87,7 @@ interface ActivityBackend {
     /** What they earned in the last two weeks, the newest first. */
     suspend fun trophyFeed(userIds: List<String>): List<EarnedTrophy>
 
-    /** What others gave you in the last [days], the newest first. A cheer on something this app doesn't show yet is left out. */
+    /** What others gave you in the last [days], the newest first. One on something that's gone is left out. */
     suspend fun cheersReceived(days: Int, limit: Int): List<ReceivedCheer>
 
     /** When you last put them away, in any of the apps, as the database writes it. */

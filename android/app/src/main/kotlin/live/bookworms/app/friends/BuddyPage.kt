@@ -58,7 +58,6 @@ import live.bookworms.rules.BuddyRead
 import live.bookworms.rules.BuddyReads
 import live.bookworms.rules.BuddyRole
 import live.bookworms.rules.BuddySchedule
-import live.bookworms.rules.FoundBook
 import live.bookworms.rules.NoteKind
 import live.bookworms.rules.Person
 import live.bookworms.rules.SearchMatch
@@ -128,7 +127,7 @@ fun BuddyPage(
                             Choice(if (member.joined) "Take out of this buddy read" else "Cancel invitation", R.drawable.no_person, danger = true, apart = member.joined, enabled = free) { removing = member.person.id },
                         )
                     }))
-                    if (read.joined) YourPlace(read.book, mine, books != null, rememberLogging(doors.book, saving) { adding.add(read.book.found(), "reading", tell = true) })
+                    if (read.joined) YourPlace(read.book, mine, books != null, rememberLogging(doors.book, saving) { adding.add(read.book.found, "reading", tell = true) })
                 }
                 if (read.joined) {
                     Along(read, me, covers, now(), notes, doors.person) {
@@ -170,8 +169,6 @@ internal fun List<ShelfRow>.copyOf(book: SpaceBook): ShelfRow? {
     val key = SearchMatch.bookKey(book.title, book.authors.firstOrNull())
     return find { it.bookId == book.id } ?: find { SearchMatch.bookKey(it.book.title, it.book.authors.firstOrNull()) == key }
 }
-
-private fun SpaceBook.found() = FoundBook(title, authors = authors, coverUrl = coverUrl, bookId = id)
 
 @Composable
 private fun Invitation(read: BuddyRead, free: Boolean, join: () -> Unit, decline: () -> Unit) = TitledCard("You're invited") {

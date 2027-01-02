@@ -105,6 +105,8 @@ class PlacesTest {
         assertEquals(first(Home) + AudibleKey + PersonKey("ana_reads") + BookKey("b2"), places.stack(Home).toList())
         places.follow(WebLink.Person("ana_reads"))
         assertEquals("the same link again brings it up", first(Home) + AudibleKey + BookKey("b2") + PersonKey("ana_reads"), places.stack(Home).toList())
+        places.follow(WebLink.Shelf("s1", replies = true))
+        assertEquals(ShelfKey("s1", atReplies = true), places.stack(Home).last())
     }
 
     @Test fun `your own page is the You tab`() {
@@ -277,10 +279,11 @@ class PlacesTest {
         places.open(PeopleKey(find = true))
         places.open(PersonKey("ana_reads"))
         places.open(ReviewKey("r1", shown = true))
+        places.open(ShelfKey("cozy", atReplies = true))
         places.open(BuddyReadKey("b-salt"))
         places.open(LendingKey)
         places.open(BorrowKey("ana-orchard"))
-        assertEquals(first(Social) + PeopleKey(find = true) + PersonKey("ana_reads") + ReviewKey("r1", shown = true) + BuddyReadKey("b-salt") + LendingKey + BorrowKey("ana-orchard"), reopened().apply { restore("ana") }.stack(Social).toList())
+        assertEquals(first(Social) + PeopleKey(find = true) + PersonKey("ana_reads") + ReviewKey("r1", shown = true) + ShelfKey("cozy", atReplies = true) + BuddyReadKey("b-salt") + LendingKey + BorrowKey("ana-orchard"), reopened().apply { restore("ana") }.stack(Social).toList())
     }
 
     @Test fun `a removed book's pages go from every tab`() {

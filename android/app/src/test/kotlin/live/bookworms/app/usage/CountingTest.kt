@@ -48,6 +48,7 @@ import live.bookworms.app.shell.StackKey
 import live.bookworms.app.shell.StatsKey
 import live.bookworms.app.shell.Tab
 import live.bookworms.app.shell.TheirStackKey
+import live.bookworms.app.shell.ShelfKey
 import live.bookworms.app.shell.screenOf
 import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.ComicSeries
@@ -77,7 +78,7 @@ class CountingTest {
             BookKey("b") to Screen.Book, AuthorKey("Jane Austen") to Screen.Author, DiscoverKey("fantasy") to Screen.Discover, MoreLikeKey("Emma", emptyList()) to Screen.Discover,
             BookSeriesKey("Dune") to Screen.Series, SeriesKey(ComicSeries("33", "Saga (2012)", kind = "issue")) to Screen.Series, AwardsKey to Screen.Awards, AwardKey("hugo", "Hugo Award") to Screen.Awards,
             ImportKey to Screen.Import, StatsKey to Screen.Stats, HistoryKey() to Screen.ReadingHistory, GoalsKey to Screen.Goals, NumbersKey() to Screen.BooksInNumbers,
-            NumbersBooksKey("all", NumbersChart.entries.first()) to Screen.BooksInNumbers, SettingsKey to Screen.Settings, CustomizeKey to Screen.CustomizePage, ReviewKey("r") to Screen.Review, NewsKey to Screen.WhatsNew, AcknowledgementsKey to Screen.Acknowledgements, PickVoteKey to Screen.HelpMePick,
+            NumbersBooksKey("all", NumbersChart.entries.first()) to Screen.BooksInNumbers, SettingsKey to Screen.Settings, CustomizeKey to Screen.CustomizePage, ReviewKey("r") to Screen.Review, ShelfKey("s") to Screen.Shelf, ShelfKey("s", atReplies = true) to Screen.Shelf, NewsKey to Screen.WhatsNew, AcknowledgementsKey to Screen.Acknowledgements, PickVoteKey to Screen.HelpMePick,
             PeopleKey() to Screen.People, PersonKey("ana_reads") to Screen.Profile, TheirStackKey("ana_reads") to null,
             ClubGoalKey("tide") to Screen.ClubGoal, ClubGoalKey("tide", 2027) to Screen.ClubGoal, ClubGoalsKey to Screen.ClubGoal, LeagueKey() to Screen.League, LeagueKey(lastWeek = true) to Screen.League, LendingKey to Screen.LendingShelf, BorrowKey("c") to Screen.LendingShelf,
             ChaptersKey("b") to null, StackKey("s") to null, SeriesStackKey("Dune") to null, GenresKey to null, CreditsKey to null, NoticeKey("Kotlin") to null, AudibleKey to null,

@@ -1,0 +1,10 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":{"shared":false,"cheers":4,"replies":2,"copies":0,"latest":null},"out":null},
+  {"in":{"shared":true,"cheers":0,"replies":0,"copies":null,"latest":null},"out":"Shared Dec 27."},
+  {"in":{"shared":true,"cheers":0,"replies":0,"copies":0,"latest":null},"out":"Shared Dec 27."},
+  {"in":{"shared":true,"cheers":1,"replies":0,"copies":0,"latest":null},"out":"Shared Dec 27. 1 cheer."},
+  {"in":{"shared":true,"cheers":0,"replies":1,"copies":3,"latest":"Maya"},"out":"Shared Dec 27. 1 reply, and 3 friends saved a copy."},
+  {"in":{"shared":true,"cheers":4,"replies":2,"copies":1,"latest":"Maya Lopez"},"out":"Shared Dec 27. 4 cheers, 2 replies, and Maya saved a copy."},
+  {"in":{"shared":true,"cheers":0,"replies":0,"copies":1,"latest":null},"out":"Shared Dec 27. A saved a copy."},
+  {"in":{"shared":true,"cheers":0,"replies":0,"copies":1200,"latest":"Maya"},"out":"Shared Dec 27. 1,200 friends saved a copy."}
+]}

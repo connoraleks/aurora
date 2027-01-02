@@ -17,13 +17,18 @@ import live.bookworms.app.data.EarnedTrophy
 import live.bookworms.app.data.Reply
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.design.everyTargetIsBigEnough
+import live.bookworms.app.shelves.said
+import live.bookworms.app.shelves.withShares
 import live.bookworms.app.social.SocialPage
 import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.Cheer
+import live.bookworms.rules.CheeredShelf
 import live.bookworms.rules.CheeredTrophy
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.ReceivedCheer
+import live.bookworms.rules.SharedShelf
+import live.bookworms.rules.SpaceBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -84,6 +89,45 @@ class ActivityCardTest : OnPeople() {
         appears("Applause, 2")
         assertEquals(listOf("cheer trophy 6 clap true"), service.asked.filter { it.startsWith("cheer ") })
         page.everyTargetIsBigEnough()
+    }
+
+    private fun shares(change: (SharedShelf) -> SharedShelf = { it }) {
+        val busy = service.itIs
+        service.withShares()
+        service.itIs = busy
+        service.reviewed = emptyList()
+        service.shelfPages = service.shelfPages.map { if (it.id == "cozy") change(it) else it }
+        show()
+    }
+
+    @Test fun `a shelf a friend shared leads to its page, and its replies to them`() {
+        shares()
+        to("shared a shelf").assertExists()
+        to("Cozy for beginners").performScrollTo().performTouchInput { click(Offset(20f, 20f)) }
+        button("1 reply").performScrollTo().performClick()
+        to("No Salt Road?").performScrollTo().performClick()
+        assertEquals(listOf("shelf cozy", "shelf cozy at its replies", "shelf cozy at its replies"), opened)
+        assertTrue(has(hasText("3 books · you've read 1", substring = true)))
+        cheers("Applause, 1").performClick()
+        appears("Applause, 2")
+        assertEquals(listOf("cheer shelf cozy clap true"), service.asked.filter { it.startsWith("cheer ") })
+        page.everyTargetIsBigEnough()
+    }
+
+    @Test fun `it says how many more books there are, and covers a friend's swear words`() {
+        shares { shelf -> shelf.copy(books = List(300) { SharedShelf.Entry(null, SpaceBook("b$it", "Book $it", emptyList())) }, count = 300, replies = listOf(service.said("a1", service.somebody("leo"), "Holy shit, yes"))) }
+        to("shared a shelf").assertExists()
+        assertTrue(page.onAllNodes(hasText("+295"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("its books are named on its page", !has(hasContentDescription("Book 1", substring = true)))
+        assertFalse(has(hasText("shit", substring = true)))
+        assertTrue(has(hasText("Holy s•••, yes", substring = true)))
+    }
+
+    @Test fun `a shelf of yours they cheered leads to it`() {
+        service.cheersGot = listOf(ReceivedCheer(service.somebody("leo"), Cheer.Fire, before(3), shelf = CheeredShelf("rainy", "Rainy days")))
+        show()
+        to("Leo cheered your shelf Rainy days").performClick()
+        assertEquals(listOf("shelf rainy"), opened)
     }
 
     @Test fun `a trophy of yours they cheered leads to it`() {

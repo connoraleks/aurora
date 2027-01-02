@@ -20,7 +20,9 @@ import live.bookworms.app.data.Backend
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.MyShelf
 import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.data.ShelfPlace
 import live.bookworms.app.data.ShelfRow
+import live.bookworms.rules.SharedShelves
 import live.bookworms.rules.ShelfAudience
 import live.bookworms.rules.Words
 
@@ -95,16 +97,20 @@ class MyShelves(
 
     /** False when it can't be asked. */
     private suspend fun ask(): Boolean {
-        reached = false
-        val fresh = try {
-            backend.shelves()
+        try {
+            askNow()
         } catch (_: BackendError) {
             return false
         }
+        return true
+    }
+
+    private suspend fun askNow() {
+        reached = false
+        val fresh = backend.shelves()
         reached = true
         keep(fresh)
         keepCopy().join()
-        return true
     }
 
     /** The shelves this copy stands on. */
@@ -151,6 +157,39 @@ class MyShelves(
         return saving(change, { all -> all.any { it.id == id && it.audience == to.key } }) { backend.changeAudience(id, to.key) }
     }
 
+    /** Whether its books are numbered, in your order. */
+    suspend fun number(id: String, on: Boolean): Outcome {
+        val change = Change("number" to id to on) { all -> all.map { if (it.id == id) it.copy(numbered = on) else it } }
+        return saving(change, { all -> all.any { it.id == id && it.numbered == on } }) { backend.numberShelf(id, on) }
+    }
+
+    /** Copies of somebody's shelf of which nobody could say whether they got made, each with the shelves there were before. */
+    private val uncopied = HashMap<String, Set<String>>()
+
+    /** A shelf of your own with the books of somebody's called [name]. The database names it. [made] gets its id once it's there. */
+    suspend fun copyOf(shelfId: String, name: String, made: (id: String) -> Unit): Outcome = change(Change("copy" to shelfId) { it }) {
+        try {
+            // Without knowing which shelves there were, nobody could tell later which one is the copy.
+            if (saved == null || shelfId in uncopied) askNow()
+            val before = uncopied[shelfId] ?: saved.orEmpty().mapTo(HashSet()) { it.id }
+            fun found() = saved?.find { it.id !in before && isCopy(it.name, name) }?.id
+            val id = found().takeIf { shelfId in uncopied } ?: try {
+                backend.copyShelf(shelfId).also { ask() }
+            } catch (e: BackendError) {
+                if (!e.isUnsure) throw e
+                if (!ask()) uncopied[shelfId] = before
+                found() ?: throw e
+            }
+            uncopied -= shelfId
+            made(id)
+        } catch (e: BackendError) {
+            throw BackendError(e.status, e.code, e.message.orEmpty(), e.forReader ?: SharedShelves.copyError(""))
+        }
+    }
+
+    /** As the database names one: "Cozy", or "Cozy (copy 2)" when you have a Cozy. A long name is cut for that. */
+    private fun isCopy(name: String, of: String) = name.equals(of.trim(), ignoreCase = true) || name.contains(" (copy") && name.startsWith(of.trim().take(51).trim(), ignoreCase = true)
+
     /** Only the shelf goes. Its books stay in your library. */
     suspend fun remove(id: String): Outcome =
         saving(Change("remove" to id) { all -> all.filter { it.id != id } }, { all -> all.none { it.id == id } }) { backend.removeShelf(id) }
@@ -173,8 +212,8 @@ class MyShelves(
     }
 
     /** One that left your library on another device keeps the others off, and the answer doesn't tell it from a shelf that's gone. */
-    private suspend fun putting(id: String, shelfIds: List<String>): List<String> = try {
-        backend.putOnShelf(id, shelfIds)
+    private suspend fun putting(id: String, shelfIds: List<String>, put: suspend (List<String>) -> List<String> = { backend.putOnShelf(id, it) }): List<String> = try {
+        put(shelfIds)
     } catch (e: BackendError) {
         if (e.code != BackendError.GONE || !ask() || saved.orEmpty().none { it.id == id }) throw e
         reload()
@@ -183,25 +222,33 @@ class MyShelves(
         when (left.size) {
             0 -> throw BackendError(e.status, NO_BOOK, "No such copy")
             shelfIds.size -> throw BackendError(e.status, REFUSED, "Neither the shelf nor a copy is gone")
-            else -> backend.putOnShelf(id, left)
+            else -> put(left)
         }
     }
 
-    /** Takes these copies off it. */
-    suspend fun take(shelf: MyShelf, shelfIds: List<String>, tell: Boolean): Outcome {
+    /** Takes these copies off it. A note can [tell] it, in the words [said]. */
+    suspend fun take(shelf: MyShelf, shelfIds: List<String>, tell: Boolean, said: String? = null): Outcome {
         val what = Triple("take", shelf.id, shelfIds.toSet())
         val stood = drawn.value?.find { it.id == shelf.id }?.books.orEmpty()
         val there = shelfIds.filter { it in stood }
         if (there.isEmpty()) return if (waiting.any { it.what == what }) Outcome.Busy else Outcome.Saved
+        /** Unknown when the answer got lost. */
+        var places: List<ShelfPlace>? = null
+        val words = said ?: if (there.size == 1) "Taken off ${shelf.name}" else "Took ${Words.counted(there.size, "book")} off ${shelf.name}"
         return saving(
             Change(what) { all -> all.map { if (it.id == shelf.id) it.copy(books = it.books - there.toSet()) else it } },
             { all -> all.none { it.id == shelf.id && it.books.any(there::contains) } },
-            told = { if (tell) notes.show(if (there.size == 1) "Taken off ${shelf.name}" else "Took ${Words.counted(there.size, "book")} off ${shelf.name}") { back { putBack(shelf, there, stood) } } },
-        ) { backend.takeOffShelf(shelf.id, there) }
+            told = { if (tell) notes.show(words) { back { putBack(shelf, there, stood, places) } } },
+        ) { places = backend.takeOffShelf(shelf.id, there) }
     }
 
-    /** Back where they stood among the others. */
-    private suspend fun putBack(shelf: MyShelf, shelfIds: List<String>, stood: List<String>): Outcome {
+    /** Back where they stood among the others, each with its note when its place is known. */
+    private suspend fun putBack(shelf: MyShelf, shelfIds: List<String>, stood: List<String>, places: List<ShelfPlace>?): Outcome {
+        if (places != null) return saving(
+            Change(Triple("back", shelf.id, shelfIds.toSet())) { all -> all.map { if (it.id == shelf.id) it.copy(books = it.books - stood.toSet() + stood.filter { id -> id in it.books || id in shelfIds }) else it } },
+            { all -> all.any { it.id == shelf.id && it.books.containsAll(shelfIds) } },
+            told = { viewModelScope.launch { load() } },
+        ) { putting(shelf.id, shelfIds) { ids -> backend.putBackOnShelf(shelf.id, places.filter { it.shelfId in ids }) } }
         val back = put(shelf, shelfIds, tell = false)
         if (back != Outcome.Saved) return back
         val now = drawn.value?.find { it.id == shelf.id }?.books.orEmpty()
@@ -272,6 +319,7 @@ class MyShelves(
 
     private fun why(e: BackendError): String = when {
         e.isOffline -> BookActions.OFFLINE
+        e.forReader != null -> e.forReader
         e.code == TAKEN -> "You already have a shelf with that name."
         e.code == BackendError.GONE -> GONE
         e.code == NO_BOOK -> BookActions.GONE

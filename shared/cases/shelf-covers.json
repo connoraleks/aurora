@@ -1,0 +1,8 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":{"count":0,"shown":0},"out":null},
+  {"in":{"count":3,"shown":3},"out":null},
+  {"in":{"count":5,"shown":5},"out":null},
+  {"in":{"count":6,"shown":5},"out":"+1"},
+  {"in":{"count":12,"shown":5},"out":"+7"},
+  {"in":{"count":1234,"shown":5},"out":"+1,229"}
+]}

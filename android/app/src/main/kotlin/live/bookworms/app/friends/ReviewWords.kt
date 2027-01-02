@@ -28,7 +28,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.R
 import live.bookworms.app.data.Cheered
-import live.bookworms.app.data.LastReply
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.TextButton
@@ -82,7 +81,7 @@ internal fun ReviewWords(card: ReviewCard, moves: ReviewMoves, shown: Boolean, s
     if (covered || page) return@Column Given(card, moves)
     val open = { moves.doors.review(card.id, shown) }
     Given(card, moves) { SmallPill(Reviews.replyLabel(card.replies), open, icon = R.drawable.comment) }
-    card.last?.takeIf { card.replies > 0 }?.let { NewestReply(it, moves, open) }
+    card.last?.takeIf { card.replies > 0 }?.let { NewestReply(it.authorName, it.body, moves.covers, open) }
 }
 
 private val Rounded = RoundedCornerShape(14.dp)
@@ -98,12 +97,12 @@ private fun Given(card: ReviewCard, moves: ReviewMoves, more: @Composable () -> 
 
 /** "**Leo** The other one first." on one line, which opens them all. */
 @Composable
-private fun NewestReply(last: LastReply, moves: ReviewMoves, open: () -> Unit) = Box(
+internal fun NewestReply(author: String, words: String, covers: Boolean, open: () -> Unit) = Box(
     Modifier.reaching().clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Show the replies", role = Role.Button, onClick = open).fillMaxWidth().heightIn(min = 48.dp),
     contentAlignment = Alignment.CenterStart,
 ) {
     Text(buildAnnotatedString {
-        withStyle(SpanStyle(color = Theme.colors.ink, fontWeight = FontWeight.SemiBold)) { append(Words.firstName(last.authorName)) }
-        append("  ${WordFilter.shown(last.body, moves.covers).replace('\n', ' ')}")
+        withStyle(SpanStyle(color = Theme.colors.ink, fontWeight = FontWeight.SemiBold)) { append(Words.firstName(author)) }
+        append("  ${WordFilter.shown(words, covers).replace('\n', ' ')}")
     }, Modifier.seen(), color = Theme.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
 }

@@ -3,7 +3,6 @@ package live.bookworms.app.library
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import live.bookworms.app.design.AppSheet
@@ -19,8 +18,6 @@ import live.bookworms.rules.WhoSees
 @Composable
 internal fun ShelfAudienceSheet(shelf: OpenShelf, library: WhoSees?, notes: Notes, close: () -> Unit, save: suspend (ShelfAudience) -> Outcome) {
     val saving = rememberSaving("audience ${shelf.id}")
-    // There's no way yet to send a link from here, so only a shelf that has one can keep it.
-    val linked = remember { shelf.audience == ShelfAudience.Link }
     AppSheet("Who can see “${shelf.name}”?", close = {
         saving.left(notes::show)
         close()
@@ -29,7 +26,6 @@ internal fun ShelfAudienceSheet(shelf: OpenShelf, library: WhoSees?, notes: Note
             GlassPanel(padding = 0.dp) {
                 Column(Modifier.selectableGroup()) {
                     for (each in ShelfAudience.entries) {
-                        if (each == ShelfAudience.Link && !linked) continue
                         if (each != ShelfAudience.entries.first()) RowDivider()
                         RadioRow(if (library == null) each.label else each.said(library), each == shelf.audience, each.hint) { if (each != shelf.audience) saving.run { save(each) } }
                     }

@@ -18,6 +18,7 @@ import live.bookworms.app.R
 import live.bookworms.app.data.Someone
 import live.bookworms.app.design.AppSheet
 import live.bookworms.app.design.CardAction
+import live.bookworms.app.design.Choice
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.GlassPanel
 import live.bookworms.app.design.Hint
@@ -74,7 +75,7 @@ internal fun LazyGridScope.theirBookcase(known: KnownPerson, who: Someone, view:
             line("tools") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val shelf = view.shelf
-                    ShelfPill(shelf?.name ?: all, if (shelf == null) view.books else view.shelves.first { it.id == shelf.id }.books, if (view.shelves.isEmpty()) emptyList() else view.shelfChoices(all, model::openShelf), Modifier.weight(1f))
+                    ShelfPill(shelf?.name ?: all, if (shelf == null) view.books else view.shelves.first { it.id == shelf.id }.books, if (view.shelves.isEmpty()) emptyList() else view.shelfChoices(all, model::openShelf) + listOfNotNull(shelf?.let { Choice("Open this shelf's page", R.drawable.shelves, apart = true) { doors.shelf(it.id) } }), Modifier.weight(1f))
                     val kind = view.kind
                     RoundButton(R.drawable.tune, optionsName(view), options, value = listOfNotNull(kind?.let { "Showing ${it.label}" }, "${view.layout.label}, ${shelf?.order?.label?.lowercase() ?: grouped(view, yours).lowercase()}").joinToString(". "), filled = kind != null)
                 }

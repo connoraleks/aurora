@@ -57,11 +57,14 @@ private val Edge = 40.dp
  * Rows you put in order: drag one by its handle, or tap the handle for the same without dragging.
  * TalkBack has these ways on the row itself too. What's dragged to the edge of what [scroll] shows
  * brings on more. A row says [words], and has [end] beside its handle. A tap on it can [open] what it's
- * about. [moved] hears where one was put, and nothing moves while it isn't [enabled].
+ * about. [moved] hears where one was put, and nothing moves while it isn't [enabled]. The handle's menu
+ * has what can be done with it [also]. Of a long list only the first are [shown], and its end is still
+ * its own. [loose] words have buttons among them and room of their own around them: TalkBack reads them one by one, and moves the row from its handle.
  */
 @Composable
 fun <T : Any> Arranged(
-    ids: () -> List<T>, name: (T) -> String, scroll: ScrollState, arrange: (List<T>) -> Unit, end: @Composable (T) -> Unit = {}, enabled: Boolean = true, open: ((T) -> Unit)? = null, moved: (id: T, at: Int) -> Unit = { _, _ -> }, words: @Composable (at: Int, id: T) -> Unit,
+    ids: () -> List<T>, name: (T) -> String, scroll: ScrollState, arrange: (List<T>) -> Unit, end: @Composable (T) -> Unit = {}, enabled: Boolean = true, open: ((T) -> Unit)? = null, also: (T) -> List<Choice> = { emptyList() }, shown: Int = Int.MAX_VALUE, loose: Boolean = false,
+    moved: (id: T, at: Int) -> Unit = { _, _ -> }, words: @Composable (at: Int, id: T) -> Unit,
 ) {
     val feel = LocalHapticFeedback.current
     val heights = remember { HashMap<T, Int>() }
@@ -79,7 +82,7 @@ fun <T : Any> Arranged(
         val from = order.indexOf(id)
         if (from < 0) return
         var at = from
-        while (at < order.lastIndex && by > height(order[at + 1]) / 2f) {
+        while (at < minOf(order.size, shown) - 1 && by > height(order[at + 1]) / 2f) {
             by -= height(order[at + 1])
             Collections.swap(order, at, ++at)
         }
@@ -98,24 +101,33 @@ fun <T : Any> Arranged(
         val id = dragged ?: return@LaunchedEffect
         while (true) {
             withFrameNanos {}
+            // It went while it was held.
+            if (id !in ids().take(shown)) {
+                dragged = null
+                break
+            }
             val list = place?.takeIf { it.isAttached } ?: continue
             val seen = list.boundsInWindow()
-            val top = list.positionInWindow().y + ids().takeWhile { it != id }.sumOf(::height) + by
-            val over = minOf(0f, top - seen.top - edge) + maxOf(0f, top + height(id) - seen.bottom + edge)
+            val rows = ids().take(shown)
+            val top = list.positionInWindow().y + rows.takeWhile { it != id }.sumOf(::height) + by
+            // Only toward a row it can still pass: what else the page has above and below stays where it is.
+            val above = if (id == rows.first()) 0f else minOf(0f, top - seen.top - edge)
+            val below = if (id == rows.last()) 0f else maxOf(0f, top + height(id) - seen.bottom + edge)
+            val over = above + below
             if (over != 0f) drag(id, scroll.dispatchRawDelta(over.coerceIn(-2 * edge, 2 * edge) / 8))
         }
     }
 
     val order = ids()
     Column(Modifier.onGloballyPositioned { place = it }) {
-        order.forEachIndexed { i, id ->
+        order.take(shown).forEachIndexed { i, id ->
             key(id) {
                 val lifted = dragged == id
                 Column(
                     Modifier.zIndex(if (lifted) 1f else 0f).graphicsLayer { translationY = if (dragged == id) by else 0f }
                         .onSizeChanged { heights[id] = it.height }.then(if (lifted) Modifier.background(Theme.card.surfaceRaised) else Modifier),
                 ) {
-                    if (i > 0) RowDivider(Modifier.padding(horizontal = 16.dp))
+                    if (i > 0) RowDivider(if (loose) Modifier else Modifier.padding(horizontal = 16.dp))
                     val ways = if (!enabled) emptyList() else ways(i, order.lastIndex).map { (says, to) ->
                         Choice(says) {
                             arrange((ids() - id).toMutableList().apply { add(to, id) })
@@ -123,7 +135,11 @@ fun <T : Any> Arranged(
                         }
                     }
                     var from = 0
-                    Movable(name(id), ways, alone = order.size == 1, open?.let { { it(id) } }, { words(i, id) }, { end(id) }, if (!enabled) Modifier else Modifier.pointerInput(id) {
+                    fun letGo() {
+                        dragged = null
+                        ids().indexOf(id).let { if (it != from) put(id, it) }
+                    }
+                    Movable(name(id), ways, also(id), alone = order.size == 1, enabled, loose, open?.let { { it(id) } }, { words(i, id) }, { end(id) }, if (!enabled) Modifier else Modifier.pointerInput(id) {
                         detectVerticalDragGestures(
                             onDragStart = {
                                 by = 0f
@@ -131,10 +147,8 @@ fun <T : Any> Arranged(
                                 from = ids().indexOf(id)
                                 feel.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                             },
-                            onDragEnd = {
-                                dragged = null
-                                ids().indexOf(id).let { if (it != from) put(id, it) }
-                            }, onDragCancel = { dragged = null },
+                            // Where it is when something takes the finger away, it stays.
+                            onDragEnd = ::letGo, onDragCancel = ::letGo,
                         ) { change, distance ->
                             change.consume()
                             drag(id, distance)
@@ -165,24 +179,36 @@ private fun ways(at: Int, last: Int): List<Pair<String, Int>> = listOfNotNull(
 )
 
 @Composable
-private fun Movable(name: String, ways: List<Choice>, alone: Boolean, tap: (() -> Unit)?, words: @Composable () -> Unit, end: @Composable () -> Unit, handle: Modifier) = Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Movable(name: String, ways: List<Choice>, also: List<Choice>, alone: Boolean, enabled: Boolean, loose: Boolean, tap: (() -> Unit)?, words: @Composable () -> Unit, end: @Composable () -> Unit, handle: Modifier) {
+    val beside = @Composable {
+        end()
+        if (!alone || also.isNotEmpty()) Handle(name, ways + also, enabled, handle)
+    }
+    if (loose && Theme.largeText) Column(Modifier.fillMaxWidth()) {
+        words()
+        Row(Modifier.align(Alignment.End)) { beside() }
+    } else Row(Modifier.fillMaxWidth().then(if (loose) Modifier else Modifier.padding(start = 16.dp, end = 4.dp)), verticalAlignment = if (loose) Alignment.Top else Alignment.CenterVertically) {
+        if (loose) Box(Modifier.weight(1f)) { words() }
+        else Box(
+            Modifier.weight(1f).then(if (tap == null) Modifier else Modifier.clickable(onClick = tap)).padding(vertical = 12.dp).semantics(mergeDescendants = true) {
+                customActions = ways.map { way ->
+                    CustomAccessibilityAction(way.label) {
+                        way.pick()
+                        true
+                    }
+                }
+            },
+        ) { words() }
+        beside()
+    }
+}
+
+@Composable
+private fun Handle(name: String, choices: List<Choice>, enabled: Boolean, drag: Modifier) = Box {
     var open by remember { mutableStateOf(false) }
     Box(
-        Modifier.weight(1f).then(if (tap == null) Modifier else Modifier.clickable(onClick = tap)).padding(vertical = 12.dp).semantics(mergeDescendants = true) {
-            customActions = ways.map { way ->
-                CustomAccessibilityAction(way.label) {
-                    way.pick()
-                    true
-                }
-            }
-        },
-    ) { words() }
-    end()
-    if (!alone) Box {
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).clickable(ways.isNotEmpty(), role = Role.Button) { open = true }.then(handle).semantics { contentDescription = "Move $name" },
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.handle), null, Modifier.size(24.dp), tint = Theme.colors.inkMuted) }
-        ChoiceMenu(open, { open = false }, ways)
-    }
+        Modifier.size(48.dp).clip(CircleShape).clickable(enabled, role = Role.Button) { open = true }.then(drag).semantics { contentDescription = "Move $name" },
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(R.drawable.handle), null, Modifier.size(24.dp), tint = Theme.colors.inkMuted) }
+    ChoiceMenu(open, { open = false }, choices)
 }

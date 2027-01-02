@@ -27,6 +27,8 @@ import live.bookworms.rules.Cheer
 import live.bookworms.rules.CheeredLog
 import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.ReceivedCheer
+import live.bookworms.rules.SharedShelf
+import live.bookworms.rules.ShelfViewer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -168,8 +170,9 @@ class ActivityStoreTest {
 
     @Test fun `a part that doesn't come keeps what it had, and the others are fresh`() = opened { store ->
         service.feats = listOf(stamp)
+        service.shelfPages = listOf(cozy)
         store.load(force = true)
-        for ((part, kept) in listOf("friendLogs" to "log-8", "reviewFeed" to "review-r-leo", "quoteSaves" to "quotes-q2", "trophyFeed" to "trophy-5", "cheersReceived" to "cheers-e:77")) {
+        for ((part, kept) in listOf("shelfFeed" to "shelf-cozy", "friendLogs" to "log-8", "reviewFeed" to "review-r-leo", "quoteSaves" to "quotes-q2", "trophyFeed" to "trophy-5", "cheersReceived" to "cheers-e:77")) {
             fails(part, broken)
             store.load(force = true)
             assertTrue(part, kept in store.ids)
@@ -434,5 +437,129 @@ class ActivityStoreTest {
         assertEquals(Outcome.Failed("Couldn't remove that reply. Try again."), store.removeReply("r-ana", "a2"))
         fails("removeReply", lost)
         assertEquals(Outcome.Failed(BookActions.OFFLINE), store.removeReply("r-ana", "a2"))
+    }
+
+    // Shelves
+
+    private val cozy get() = SharedShelf(
+        "cozy", "Cozy for beginners", sharedAt = before(100), owner = person("ana"), viewer = ShelfViewer.Friend, count = 1, books = listOf(SharedShelf.Entry(null, ROADS, suggestedBy = person("leo"))),
+        cheers = listOf(GivenCheer("clap", "leo")), replies = listOf(SharedShelf.Said("a1", person("leo"), "No Emma?", before(50))), canAnswer = true,
+    )
+    private val ActivityStore.shelf get() = feed.value!!.entries.filterIsInstance<FeedEntry.Shelf>().singleOrNull()?.shelf
+    private fun shared(work: suspend CoroutineScope.(ActivityStore) -> Unit) {
+        service.shelfPages = listOf(cozy)
+        opened(work)
+    }
+
+    @Test fun `a shelf a friend shared stands among the rest, and a cheer on it shows at once`() = shared { store ->
+        assertEquals(listOf("cheers-e:77", "review-r-ana", "quotes-q2", "shelf-cozy"), store.ids.take(4))
+        assertEquals(1 to "No Emma?", store.shelf!!.run { replyCount to lastReply?.body })
+        val hold = CompletableDeferred<Unit>()
+        service.before = {
+            if (it.startsWith("cheer ")) {
+                hold.await()
+                throw broken
+            }
+        }
+        store.cheer(Cheered.Shelf("cozy"), Cheer.Fire, give = true)
+        assertEquals(listOf("clap", "fire"), store.shelf!!.cheers.map { it.emoji })
+        hold.complete(Unit)
+        until { store.shelf!!.cheers.size == 1 }
+        assertEquals("Couldn't send that cheer.", notes.now.value?.text)
+    }
+
+    @Test fun `an answer about a shelf from after a cheer decides`() = shared { store ->
+        suspend fun cheered() {
+            store.cheer(Cheered.Shelf("cozy"), Cheer.Fire, give = true)
+            until { service.shelfPages.single().cheers.size == 2 }
+            assertEquals(2, store.shelf!!.cheers.size)
+            service.shelfPages = listOf(cozy)
+        }
+        cheered()
+        store.load(force = true)
+        assertEquals("the feed's", 1, store.shelf!!.cheers.size)
+        cheered()
+        store.shelf("cozy")
+        assertEquals("its page's", 1, store.shelf!!.cheers.size)
+    }
+
+    @Test fun `a shelf goes with its friend, and what a blocked person did on one goes too, out of the copy as well`() = shared { store ->
+        assertEquals(Outcome.Saved, friends.block(person("leo")))
+        assertEquals(listOf(emptyList<GivenCheer>(), null, null), store.shelf!!.run { listOf(cheers, lastReply, books.single().suggestedBy) })
+        until { File(folder.root, "copies").walk().filter { "activity" in it.name && it.extension == "json" }.none { "No Emma?" in it.readText() } }
+        assertEquals(Outcome.Saved, friends.end(person("ana")))
+        assertNull(store.shelf)
+    }
+
+    @Test fun `a copy from before there were shelves still opens`() = runBlocking {
+        store().apply { load() }
+        fun copy() = File(folder.root, "copies").walk().single { "activity" in it.name && it.extension == "json" }
+        until { runCatching { "shelves" in copy().readText() }.getOrDefault(false) }
+        val old = copy().readText().replace(""","shelves":[]""", "")
+        assertFalse("shelves" in old)
+        copy().writeText(old)
+        val again = store()
+        until { again.feed.value != null }
+        assertEquals(whole, again.ids)
+        assertFalse("nobody asked what they shared", again.feed.value!!.whole)
+    }
+
+    @Test fun `last time's shelves show first`() = runBlocking {
+        service.shelfPages = listOf(cozy)
+        store().apply { load() }
+        until { File(folder.root, "copies").walk().any { "activity" in it.name && it.extension == "json" && runCatching { "Cozy" in it.readText() }.getOrDefault(false) } }
+        val again = store()
+        until { again.feed.value != null }
+        assertEquals("No Emma?", again.shelf?.lastReply?.body)
+    }
+
+    @Test fun `opening a shelf brings its row up to date, and takes it away when it's gone`() = shared { store ->
+        service.shelfPages = listOf(cozy.copy(name = "Cozier", replies = cozy.replies + SharedShelf.Said("a2", person("ana"), "It's coming", before(5))))
+        val page = store.shelf("cozy")!!
+        assertEquals(listOf("a1", "a2"), page.shelf.replies.map { it.id })
+        assertEquals(listOf("Cozier", 2, emptyList<SharedShelf.Said>()), store.shelf!!.run { listOf(name, replyCount, replies) })
+        fails("sharedShelf", lost)
+        assertTrue(runCatching { store.shelf("cozy") }.exceptionOrNull() is BackendError)
+        assertEquals("what can't be asked isn't gone", "Cozier", store.shelf!!.name)
+        service.before = {}
+        service.shelfPages = emptyList()
+        assertNull(store.shelf("cozy"))
+        assertNull(store.shelf)
+    }
+
+    @Test fun `a shelf nobody shared is no row`() = shared { store ->
+        service.shelfPages += cozy.copy(id = "quiet", sharedAt = null)
+        assertEquals("quiet", store.shelf("quiet")!!.shelf.id)
+        assertEquals("cozy", store.shelf!!.id)
+    }
+
+    @Test fun `an answer under a shelf goes up once, also when the answer got lost`() = shared { store ->
+        service.after = { if (it.startsWith("answerShelf")) throw lost }
+        assertEquals(Outcome.Saved, store.answerShelf("cozy", "Emma isn't cozy. ", setOf("a1")))
+        assertEquals(listOf("No Emma?", "Emma isn't cozy."), service.shelfPages.single().replies.map { it.body })
+        fails("sharedShelf", lost)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), store.answerShelf("cozy", "Not at all.", setOf("a1")))
+        service.before = {}
+        service.after = {}
+        assertEquals("the page has it by now", Outcome.Saved, store.answerShelf("cozy", "Not at all.", setOf("a1", "said-3")))
+        assertEquals(3, service.shelfPages.single().replies.size)
+    }
+
+    @Test fun `what the database says against a reply under a shelf is said`() = shared { store ->
+        service.refusesShelves = "shelf_reply_rate_limit"
+        assertEquals(Outcome.Failed("You've written a lot of replies today. Try again tomorrow."), store.answerShelf("cozy", "Me too.", emptySet()))
+        service.refusesShelves = null
+        fails("answerShelf", broken)
+        assertEquals(Outcome.Failed("Couldn't post your reply. Try again."), store.answerShelf("cozy", "Me too.", emptySet()))
+    }
+
+    @Test fun `taking a reply under a shelf down, once`() = shared { store ->
+        assertEquals(Outcome.Saved, store.removeShelfReply("cozy", "a1"))
+        assertEquals("gone already is gone", Outcome.Saved, store.removeShelfReply("cozy", "a1"))
+        service.shelfPages = listOf(cozy)
+        fails("removeShelfReply", BackendError(404, BackendError.GONE, ""))
+        assertEquals(Outcome.Failed("Couldn't remove that reply. Try again."), store.removeShelfReply("cozy", "a1"))
+        fails("removeShelfReply", lost)
+        assertEquals(Outcome.Failed(BookActions.OFFLINE), store.removeShelfReply("cozy", "a1"))
     }
 }

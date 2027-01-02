@@ -42,6 +42,9 @@ import live.bookworms.rules.GivenCheer
 import live.bookworms.rules.Person
 import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.Reviews
+import live.bookworms.rules.SharedShelf
+import live.bookworms.rules.SharedShelves
+import live.bookworms.rules.ShelfViewer
 
 /** One line of what friends do, or of who cheered you on. */
 sealed interface FeedEntry {
@@ -69,6 +72,12 @@ sealed interface FeedEntry {
         override val at get() = earned.at
     }
 
+    /** A shelf a friend shared, with its first books. */
+    data class Shelf(val shelf: SharedShelf) : FeedEntry {
+        override val id get() = "shelf-${shelf.id}"
+        override val at get() = shelf.sharedAt.orEmpty()
+    }
+
     data class Cheered(val group: Cheers.Group) : FeedEntry {
         override val id get() = "$CHEERS${group.key}"
         override val at get() = group.latest.at
@@ -93,6 +102,9 @@ private fun List<GivenCheer>.without(blocked: Set<String>) = filter { it.from !i
 /** A review with what's under it, asked for [at] that time (Ticks). */
 class Thread(val card: ReviewCard, val replies: List<Reply>, val at: Long)
 
+/** A shelf's page, asked for [at] that time (Ticks). */
+class ShelfThread(val shelf: SharedShelf, val at: Long)
+
 /**
  * What friends do, for every page, and the only thing that changes it: the feed, Home's two
  * places, and the cheers and answers you give. A cheer shows at once, on every page. A cheer or an
@@ -115,17 +127,19 @@ class ActivityStore(
 
     /** What's kept on the phone. A part is null until it was asked. */
     @Serializable
-    private data class Known(val days: List<Day>? = null, val reviews: List<ReviewCard>? = null, val quotes: List<Saves>? = null, val cheers: List<ReceivedCheer>? = null, val trophies: List<EarnedTrophy>? = null) {
-        val isWhole get() = days != null && reviews != null && quotes != null && cheers != null && trophies != null
+    private data class Known(val days: List<Day>? = null, val reviews: List<ReviewCard>? = null, val quotes: List<Saves>? = null, val cheers: List<ReceivedCheer>? = null, val trophies: List<EarnedTrophy>? = null, val shelves: List<SharedShelf>? = null) {
+        val isWhole get() = days != null && reviews != null && quotes != null && cheers != null && trophies != null && shelves != null
     }
 
     private var known: Known? = null
 
-    /** When its logs, trophies and reviews were asked for, and those reviews that were asked for again since. Before any question for the copy. */
+    /** When its logs, trophies, reviews and shelves were asked for, and those reviews and shelves that were asked for again since. Before any question for the copy. */
     private var logsAt = 0L
     private var trophiesAt = 0L
     private var reviewsAt = 0L
+    private var shelvesAt = 0L
     private val asked = HashMap<String, Long>()
+    private val shelvesAsked = HashMap<String, Long>()
 
     private var trouble: Old? = null
     private var kept: Known? = null
@@ -206,13 +220,18 @@ class ActivityStore(
             val quotes = part { backend.quoteSaves(ids) }
             val trophies = part { backend.trophyFeed(ids) }
             val got = part { backend.cheersReceived(HISTORY_DAYS, HISTORY) }
+            val shelves = part { backend.shelfFeed(ids) }
             val before = known ?: Known()
-            val fresh = Known(logs?.rows?.let(::days) ?: before.days, reviews.await() ?: before.reviews, quotes.await()?.let(::saves) ?: before.quotes, got.await() ?: before.cheers, trophies.await() ?: before.trophies)
+            val fresh = Known(logs?.rows?.let(::days) ?: before.days, reviews.await() ?: before.reviews, quotes.await()?.let(::saves) ?: before.quotes, got.await() ?: before.cheers, trophies.await() ?: before.trophies, shelves.await() ?: before.shelves)
             logs?.takeIf { it.rows != null }?.let { logsAt = it.at }
             if (trophies.await() != null) trophiesAt = at
             if (reviews.await() != null) {
                 reviewsAt = at
                 asked.clear()
+            }
+            if (shelves.await() != null) {
+                shelvesAt = at
+                shelvesAsked.clear()
             }
             known = fresh
             if (trouble == null) loadedAt = now()
@@ -268,6 +287,7 @@ class ActivityStore(
             quotes?.filter { it.last.user.id in yours },
             cheers?.filter { it.from.id !in blocked },
             trophies?.filter { it.user.id in yours }?.map { it.copy(cheers = it.cheers.without(blocked)) },
+            shelves?.filter { it.owner.id in yours }?.map { it.without(blocked) },
         )
     }
 
@@ -288,6 +308,7 @@ class ActivityStore(
             cards.map(FeedEntry::Review) +
             shown.quotes.orEmpty().map { (last, count) -> FeedEntry.Quotes(last.user, last.book, count, last.at, "quotes-${last.id}") } +
             shown.trophies.orEmpty().map { FeedEntry.Trophy(it.copy(cheers = laid.value.over(Cheered.Trophy(it.id), it.cheers, trophiesAt))) } +
+            shown.shelves.orEmpty().map { FeedEntry.Shelf(it.copy(cheers = laid.value.over(Cheered.Shelf(it.id), it.cheers, shelvesAsked[it.id] ?: shelvesAt))) } +
             Cheers.group(shown.cheers.orEmpty()).map(FeedEntry::Cheered)
         drawn.value = Feed(entries.sortedByDescending { Days.instant(it.at) }, trouble, shown.isWhole)
     }
@@ -367,12 +388,35 @@ class ActivityStore(
     }
 
     /** Yours, or anybody's under your review. */
-    suspend fun removeReply(copyId: String, id: String): Outcome = viewModelScope.outlasting(notes) {
+    suspend fun removeReply(copyId: String, id: String): Outcome = take(id, { thread(copyId)?.replies.orEmpty().map { it.id } }) { backend.removeReply(id) }
+
+    /** A shelf's page. Null when it's gone. The feed knows it too then. Fails with a [BackendError]. */
+    suspend fun shelf(id: String): ShelfThread? {
+        val at = Ticks.next()
+        val fresh = backend.sharedShelf(id)
+        val row = fresh?.takeIf { it.viewer == ShelfViewer.Friend }?.row()
+        known = known?.let { all -> all.copy(shelves = all.shelves?.mapNotNull { if (it.id == id) row else it }) }
+        shelvesAsked[id] = at
+        draw()
+        return fresh?.let { ShelfThread(it, at) }
+    }
+
+    /** As [answer], under a shelf. */
+    suspend fun answerShelf(id: String, words: String, known: Set<String>): Outcome {
+        val said = words.trim()
+        val mine = suspend { orNull { shelf(id)?.shelf?.replies.orEmpty().filter { it.author.id == userId }.associate { it.id to it.body } } }
+        return viewModelScope.outlasting(notes) { once.say("shelf $id", said, known, mine, { it.forReader ?: SharedShelves.replyError("").unlessOffline(it) }) { backend.answerShelf(id, said) } }
+    }
+
+    /** Yours, or anybody's under your shelf. */
+    suspend fun removeShelfReply(shelfId: String, id: String): Outcome = take(id, { shelf(shelfId)?.shelf?.replies.orEmpty().map { it.id } }) { backend.removeShelfReply(id) }
+
+    private suspend fun take(id: String, left: suspend () -> List<String>, remove: suspend () -> Unit): Outcome = viewModelScope.outlasting(notes) {
         try {
-            backend.removeReply(id)
+            remove()
             Outcome.Saved
         } catch (e: BackendError) {
-            val gone = (e.isUnsure || e.code == BackendError.GONE) && orNull { thread(copyId)?.replies.orEmpty().none { it.id == id } } == true
+            val gone = (e.isUnsure || e.code == BackendError.GONE) && orNull { id !in left() } == true
             if (gone) Outcome.Saved else Outcome.Failed("Couldn't remove that reply. Try again.".unlessOffline(e))
         }
     }

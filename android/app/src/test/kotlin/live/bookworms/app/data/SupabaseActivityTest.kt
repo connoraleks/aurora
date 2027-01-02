@@ -11,6 +11,7 @@ import live.bookworms.app.auth.TestKeys
 import live.bookworms.rules.Cheer
 import live.bookworms.rules.CheeredCopy
 import live.bookworms.rules.CheeredLog
+import live.bookworms.rules.CheeredShelf
 import live.bookworms.rules.CheeredTrophy
 import live.bookworms.rules.FriendBook
 import live.bookworms.rules.GivenCheer
@@ -106,7 +107,7 @@ class SupabaseActivityTest {
         assertTrue(service.asked("/rest/v1/").isEmpty())
     }
 
-    @Test fun `the cheers you got, without those for something Android doesn't show yet`() = runBlocking {
+    @Test fun `the cheers you got, without those for something that's gone`() = runBlocking {
         val backend = signedIn()
         fun cheer(emoji: String = "fire", from: String = who("ana"), what: String) = """{"id":1,"emoji":"$emoji","created_at":"$at","from":$from,"event":null,"achievement":null,"copy":null,"shelf":null}""".replace(""""${what.substringBefore(":").trim('"')}":null""", what)
         service.answer(
@@ -117,6 +118,8 @@ class SupabaseActivityTest {
                 cheer(what = """"copy":{"id":"c2","rating":null,"review":null,"book":null}"""),
                 cheer(what = """"achievement":{"id":5,"key":"critic","level":2}"""),
                 cheer(what = """"shelf":{"id":"s1","name":"Favorites"}"""),
+                // On a shelf that was deleted or taken back.
+                cheer(what = """"shelf":null"""),
                 cheer(from = "null", what = """"event":{"id":7,"percent":62.5,"book":$emmaRow}"""),
                 cheer(emoji = "whale", what = """"event":{"id":7,"percent":62.5,"book":$emmaRow}"""),
             ).toString(),
@@ -127,6 +130,7 @@ class SupabaseActivityTest {
                 ReceivedCheer(person("ana"), Cheer.Fire, at, copy = CheeredCopy("c1", ReviewPart.Rating, emma)),
                 ReceivedCheer(person("ana"), Cheer.Fire, at, copy = CheeredCopy("c2", ReviewPart.Finish, null)),
                 ReceivedCheer(person("ana"), Cheer.Fire, at, trophy = CheeredTrophy(5, "critic")),
+                ReceivedCheer(person("ana"), Cheer.Fire, at, shelf = CheeredShelf("s1", "Favorites")),
             ),
             backend.cheersReceived(days = 30, limit = 60),
         )

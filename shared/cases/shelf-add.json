@@ -1,0 +1,9 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":null,"out":[null,"They're all in your library already."]},
+  {"in":-1,"out":[null,"They're all in your library already."]},
+  {"in":0,"out":[null,"They're all in your library already."]},
+  {"in":1,"out":["Add 1 to Want to read","Added 1 book to Want to read."]},
+  {"in":2,"out":["Add 2 to Want to read","Added 2 books to Want to read."]},
+  {"in":4,"out":["Add 4 to Want to read","Added 4 books to Want to read."]},
+  {"in":1234,"out":["Add 1,234 to Want to read","Added 1,234 books to Want to read."]}
+]}

@@ -54,7 +54,7 @@ class GuestbookTest : OnPeople() {
     private val photos by lazy { AuthorPhotos(service) }
     private var name = "ana_reads"
     private val model by lazy { PersonModel(service, store, copies, ME, name, { ZoneOffset.UTC }) { time } }
-    private val ways = PersonDoors(book = {}, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, trophies = {}, person = { opened += "person $it" }, club = { opened += "club $it" })
+    private val ways = PersonDoors(book = {}, stack = { _, _, _ -> }, numbers = {}, finished = { _, _ -> }, author = {}, trophies = {}, person = { opened += "person $it" }, club = { opened += "club $it" }, shelf = {})
     private val plate = Bookplate(PlateFrame.Round, PlateInk.Navy, PlateMotif.Cat)
 
     private fun note(id: String, words: String, by: String?, minutes: Long = 60, plate: Bookplate? = null) =
@@ -117,10 +117,12 @@ class GuestbookTest : OnPeople() {
         nowhere(hasText("No notes yet. Be the first."))
     }
 
-    @Test fun `it stops at 280 letters`() {
+    @Test fun `more than 280 letters are pointed out, and none is cut`() {
         show()
         write("a".repeat(300))
-        to("280/280")
+        to("300/280")
+        assertTrue(has(hasText("That's 300 characters. This can have 280.")))
+        to("Post note").assertIsNotEnabled()
     }
 
     @Test fun `without a connection the words stay, and twice at once is one note`() {
