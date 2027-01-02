@@ -34,14 +34,19 @@ data class Notification(
     internal val isFriends: Boolean get() = kind in FRIENDS
 
     /** "now", "5m", "2h", "3d", "4w" */
-    fun age(now: Instant): String {
+    fun age(now: Instant): String = aged(now) { n, unit -> "$n${unit.first()}" }
+
+    /** The same in words: "now", "5 minutes ago" */
+    fun ago(now: Instant): String = aged(now) { n, unit -> "${Words.counted(n.toInt(), unit)} ago" }
+
+    private fun aged(now: Instant, say: (Long, String) -> String): String {
         val ago = MeetingTimes.moment(updatedAt)?.let { Duration.between(it, now) } ?: return "now"
         return when {
             ago.toMinutes() < 1 -> "now"
-            ago.toHours() < 1 -> "${ago.toMinutes()}m"
-            ago.toDays() < 1 -> "${ago.toHours()}h"
-            ago.toDays() < 7 -> "${ago.toDays()}d"
-            else -> "${ago.toDays() / 7}w"
+            ago.toHours() < 1 -> say(ago.toMinutes(), "minute")
+            ago.toDays() < 1 -> say(ago.toHours(), "hour")
+            ago.toDays() < 7 -> say(ago.toDays(), "day")
+            else -> say(ago.toDays() / 7, "week")
         }
     }
 

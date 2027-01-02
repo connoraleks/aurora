@@ -158,4 +158,10 @@ class NotificationsTest {
         const val SUBJECT = "d2d2d2d2-2222-4222-8222-222222222222"
         val NOW: Instant = Instant.parse("2026-12-31T12:00:00Z")
     }
+
+    @Test fun `how long ago in words`() {
+        val at = Instant.parse("2026-12-31T12:00:00Z")
+        fun ago(minutes: Long) = Notification("n", "cheer", null, null, null, "", at.minusSeconds(minutes * 60).toString(), null).ago(at)
+        assertEquals(listOf("now", "1 minute ago", "59 minutes ago", "1 hour ago", "23 hours ago", "1 day ago", "6 days ago", "1 week ago", "5 weeks ago"), listOf(0L, 1, 59, 60, 23 * 60 + 59, 1440, 1440 * 6, 1440 * 7, 1440 * 41).map(::ago))
+    }
 }

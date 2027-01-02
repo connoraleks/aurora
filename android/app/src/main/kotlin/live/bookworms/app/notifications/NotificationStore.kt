@@ -80,7 +80,8 @@ class NotificationStore(
     private var writing: Job? = null
 
     private val fromLastTime = viewModelScope.launch {
-        copies.read(userId, COPY, ListSerializer(Notification.serializer()))?.let {
+        // An empty one would say that there's nothing before it was asked.
+        copies.read(userId, COPY, ListSerializer(Notification.serializer()))?.ifEmpty { null }?.let {
             if (known == null) {
                 known = it
                 kept = it

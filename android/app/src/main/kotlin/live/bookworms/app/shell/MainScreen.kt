@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import live.bookworms.app.BuildConfig
 import live.bookworms.app.author.AuthorModel
 import live.bookworms.app.author.AuthorScreen
 import live.bookworms.app.awards.AwardModel
@@ -127,6 +129,7 @@ import live.bookworms.app.design.NO_BROWSER
 import live.bookworms.app.design.PictureFile
 import live.bookworms.app.design.keepPicture
 import live.bookworms.app.design.keptAsText
+import live.bookworms.app.design.openInBrowser
 import live.bookworms.app.design.openLink
 import live.bookworms.app.design.page
 import live.bookworms.app.discover.DiscoverModel
@@ -230,6 +233,7 @@ import live.bookworms.app.news.UpdateModel
 import live.bookworms.app.news.WhatsNewPage
 import live.bookworms.app.news.newsDoor
 import live.bookworms.app.notifications.NotificationStore
+import live.bookworms.app.notifications.NotificationsPage
 import live.bookworms.app.pick.PickVoteModel
 import live.bookworms.app.pick.PickVotePage
 import live.bookworms.app.search.ComicSheet
@@ -278,6 +282,7 @@ import live.bookworms.app.timer.TimerBar
 import live.bookworms.app.timer.TimerModel
 import live.bookworms.app.usage.CountScreen
 import live.bookworms.app.usage.LocalCounts
+import live.bookworms.rules.AppPlace
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.IconSize
@@ -361,6 +366,13 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         }, library = places::tagged),
         shelf = { id, atReplies -> places.open(ShelfKey(id, atReplies)) },
     ) }
+    val toNews = remember(places, library) { { place: AppPlace ->
+        when (place) {
+            AppPlace.Lending -> people.lending.yours()
+            AppPlace.Reports -> if (!context.openInBrowser("${BuildConfig.WEBSITE}/reports".toUri())) actions.notes.show(NO_BROWSER)
+            else -> places.open(place, you.me.value?.username)
+        }
+    } }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
         finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) }, shelf = { places.open(ShelfKey(it)) },
@@ -594,6 +606,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                                 privacy = { places.open(PrivacyKey) }, goals = { places.open(GoalsKey) }, stats = { places.open(StatsKey) },
                                 themeBook = { dressing = Dressing.Book }, trophyMoves, open = { PublicPagePanel(settings) }, change = { if (it == null) places.open(CustomizeKey) else stepping = it },
                             ),
+                            land = places.landing?.takeIf { it.username == own }?.panel, landed = places::landed,
                             back = null,
                         )
                     }
@@ -613,6 +626,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     SettingsKey, PrivacyKey -> SettingsPage(settings, profile, pictured, finish, yours, themes.shown.collectAsStateWithLifecycle().value.let { ThemeChoices.name(it.look.theme, it.theme) }, { now().toLocalDate() }, SettingsDoors(places::open, signOut, get, makeItYours) { dressing = Dressing.Top }, league, update, atPrivacy = opened == PrivacyKey) { places.back() }
                     CustomizeKey -> CustomizePage(parts, { stepping = it }) { places.back() }
                     NewsKey -> WhatsNewPage(news, { places.newsDoor(it, makeItYours) }) { places.back() }
+                    NotificationsKey -> NotificationsPage(waiting, covers, instant, toNews) { places.back() }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
                     AcknowledgementsKey -> AcknowledgementsPage(actions.notes::show, places::open) { places.back() }

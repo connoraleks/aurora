@@ -117,6 +117,15 @@ class NotificationStoreTest {
         assertNull(store.now.value.old)
     }
 
+    @Test fun `that there was nothing last time isn't shown before it's asked`() = runBlocking {
+        service.notifications = emptyList()
+        store().load()
+        fails("notifications", lost)
+        val store = store().apply { load() }
+        assertNull(store.now.value.rows)
+        assertEquals(Old.Offline, store.now.value.old)
+    }
+
     @Test fun `one of the two that fails leaves the other`() = opened { store ->
         service.notifications = service.notifications.drop(1)
         fails("badges", broken)

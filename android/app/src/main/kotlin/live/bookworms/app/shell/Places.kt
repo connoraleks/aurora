@@ -17,6 +17,7 @@ import live.bookworms.app.data.MoreLike
 import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.library.Layout
 import live.bookworms.app.social.SocialPart
+import live.bookworms.rules.AppPlace
 import live.bookworms.rules.Author
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.ComicSeries
@@ -158,6 +159,11 @@ data object CustomizeKey : OpenedPage
 @Serializable
 @SerialName("news")
 data object NewsKey : OpenedPage
+
+/** What's new for you, and what was. */
+@Serializable
+@SerialName("notifications")
+data object NotificationsKey : OpenedPage
 
 /** Your favorite genres, from your settings. */
 @Serializable
@@ -334,6 +340,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         SettingsKey, PrivacyKey -> Screen.Settings
         CustomizeKey -> Screen.CustomizePage
         NewsKey -> Screen.WhatsNew
+        NotificationsKey -> Screen.Notifications
         AcknowledgementsKey -> Screen.Acknowledgements
         PickVoteKey -> Screen.HelpMePick
         is PeopleKey -> Screen.People
@@ -444,6 +451,14 @@ class Places {
         landing = Landing(username, panel)
     }
 
+    /** The same for your own, which is a tab. */
+    private fun landOnYours(you: String, panel: Panel) {
+        tab = Tab.You
+        from = null
+        toFirstPage(tab)
+        landing = Landing(you, panel)
+    }
+
     fun landed() {
         landing = null
     }
@@ -457,20 +472,44 @@ class Places {
             tab = Tab.Home
             from = null
         }
-        open(
-            when (link) {
-                is WebLink.Book -> BookKey(link.id)
-                is WebLink.Person -> PersonKey(link.username)
-                WebLink.Audible -> AudibleKey
-                is WebLink.ClubGoal -> ClubGoalKey(link.clubId, link.year)
-                WebLink.Goals -> ClubGoalsKey
-                is WebLink.Shelf -> ShelfKey(link.id, link.replies)
-                is WebLink.Join -> {
-                    join(link.code)
-                    return
-                }
-            },
-        )
+        to(link)
+    }
+
+    /** Its page, over what's open. */
+    private fun to(link: WebLink) = when (link) {
+        is WebLink.Book -> open(BookKey(link.id))
+        is WebLink.Person -> open(PersonKey(link.username))
+        WebLink.Audible -> open(AudibleKey)
+        is WebLink.ClubGoal -> open(ClubGoalKey(link.clubId, link.year))
+        WebLink.Goals -> open(ClubGoalsKey)
+        is WebLink.Shelf -> open(ShelfKey(link.id, link.replies))
+        is WebLink.Join -> join(link.code)
+    }
+
+    /**
+     * To what's new in the app at a [place]: over what's open, so Back leads there again, or to
+     * the part of Social that shows it. [you]: your username, whose page is a tab.
+     */
+    fun open(place: AppPlace, you: String? = null) = when (place) {
+        is AppPlace.Linked -> to(place.link)
+        is AppPlace.Guestbook -> if (place.username == you) landOnYours(you, Panel.Guestbook) else land(place.username, Panel.Guestbook)
+        AppPlace.Friends -> friends()
+        AppPlace.Cheers -> cheers()
+        AppPlace.Clubs -> clubs()
+        AppPlace.League -> open(LeagueKey())
+        AppPlace.Borrowing -> open(LendingKey)
+        AppPlace.Lending -> tagged()
+        is AppPlace.BuddyRead -> open(BuddyReadKey(place.id))
+        is AppPlace.Review -> open(ReviewKey(place.copy))
+        is AppPlace.Club -> open(ClubKey(place.id))
+        is AppPlace.Discussion -> open(DiscussionKey(place.clubId, place.clubBookId))
+        is AppPlace.Meetings -> open(ClubMeetingsKey(place.clubId))
+        is AppPlace.Meeting -> open(MeetingKey(place.clubId, place.id))
+        is AppPlace.Vote -> open(VoteKey(place.clubId))
+        is AppPlace.Polls -> open(PollsKey(place.clubId))
+        is AppPlace.Library -> open(LibraryKey(place.clubId))
+        // The website's own page.
+        AppPlace.Reports -> {}
     }
 
     /** Your own page is the You tab's first. Whoever sent you a link to it didn't say it was yours. */

@@ -10,6 +10,7 @@ import live.bookworms.app.shell.Tab.Search
 import live.bookworms.app.shell.Tab.Social
 import live.bookworms.app.shell.Tab.You
 import live.bookworms.app.social.SocialPart
+import live.bookworms.rules.AppPlace
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.NumbersChart
 import live.bookworms.rules.Panel
@@ -439,6 +440,58 @@ class PlacesTest {
         assertEquals(first(Social), places.stack(Social).toList())
         assertFalse("nothing of it was open", places.leaveClub("tide"))
         assertEquals("they come back", first(Home) + stay, reopened().apply { restore("ana") }.stack(Home).toList())
+    }
+
+    @Test fun `what's new leads to its page, and Back to the list`() {
+        val club = "c"
+        val pages = mapOf<AppPlace, List<NavKey>>(
+            AppPlace.Linked(WebLink.Book("b2")) to listOf(BookKey("b2")),
+            AppPlace.Linked(WebLink.Person("ana_reads")) to listOf(PersonKey("ana_reads")),
+            AppPlace.Linked(WebLink.Shelf("s1", replies = true)) to listOf(ShelfKey("s1", atReplies = true)),
+            AppPlace.Linked(WebLink.ClubGoal(club, 2026)) to listOf(ClubGoalKey(club, 2026)),
+            AppPlace.Linked(WebLink.Goals) to listOf(ClubGoalsKey),
+            AppPlace.League to listOf(LeagueKey()),
+            AppPlace.Borrowing to listOf(LendingKey),
+            AppPlace.BuddyRead("r1") to listOf(BuddyReadKey("r1")),
+            AppPlace.Review("u1") to listOf(ReviewKey("u1")),
+            AppPlace.Club(club) to listOf(ClubKey(club)),
+            AppPlace.Discussion(club, "cb") to listOf(DiscussionKey(club, "cb")),
+            AppPlace.Meetings(club) to listOf(ClubMeetingsKey(club)),
+            AppPlace.Meeting(club, "m1") to listOf(MeetingKey(club, "m1")),
+            AppPlace.Vote(club) to listOf(VoteKey(club)),
+            AppPlace.Polls(club) to listOf(PollsKey(club)),
+            AppPlace.Library(club) to listOf(LibraryKey(club)),
+            AppPlace.Guestbook("ana_reads") to listOf(PersonKey("ana_reads")),
+        )
+        for ((place, opened) in pages) {
+            val places = Places().apply { select(Tab.Search); open(NotificationsKey) }
+            places.open(place)
+            assertEquals("$place", listOf(FirstPage(Tab.Search), NotificationsKey) + opened, places.stack(Tab.Search).toList())
+            places.back()
+            assertEquals(NotificationsKey, places.stack(places.tab).last())
+        }
+    }
+
+    @Test fun `what's new among friends or clubs leads to Social, out from under the list`() {
+        for ((place, part) in listOf(AppPlace.Friends to SocialPart.Friends, AppPlace.Cheers to SocialPart.Friends, AppPlace.Clubs to SocialPart.Clubs)) {
+            val places = Places().apply { select(Tab.Social); open(NotificationsKey) }
+            places.open(place)
+            assertEquals(Tab.Social to part, places.tab to places.social)
+            assertEquals(listOf<NavKey>(FirstPage(Tab.Social)), places.stack(Tab.Social).toList())
+            assertEquals(place == AppPlace.Cheers, places.cheering)
+        }
+        // On another tab the list stays for when you come back to it.
+        val places = Places().apply { open(NotificationsKey) }
+        places.open(AppPlace.Friends)
+        assertEquals(NotificationsKey, places.stack(Tab.Home).last())
+    }
+
+    @Test fun `your own guestbook is on your tab`() {
+        val places = Places().apply { open(NotificationsKey) }
+        places.open(AppPlace.Guestbook("sam"), you = "sam")
+        assertEquals(Tab.You, places.tab)
+        assertEquals(listOf<NavKey>(FirstPage(Tab.You)), places.stack(Tab.You).toList())
+        assertEquals(Landing("sam", Panel.Guestbook), places.landing)
     }
 
     @Test fun `their page opens at a panel, once`() {

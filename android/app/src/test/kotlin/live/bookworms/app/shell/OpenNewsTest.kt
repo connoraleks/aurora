@@ -1,22 +1,31 @@
 package live.bookworms.app.shell
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
 import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.data.FakeBackend
+import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.ME
 import live.bookworms.app.data.Me
 import live.bookworms.app.data.Session
 import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.BookWormsTheme
 import live.bookworms.app.friends.NOON
+import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withActivity
 import live.bookworms.app.friends.withPeople
+import live.bookworms.app.library.row
 import live.bookworms.app.notifications.news
 import live.bookworms.app.notifications.withNews
 import org.junit.Assert.assertEquals
@@ -24,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** What's new for you, in the whole app: what it brings along, and where it leads. */
@@ -63,5 +73,52 @@ class OpenNewsTest {
         service.notifications = service.notifications + news("n-new", "club_join", """{"actor_ids":["leo"]}""", club = "tide")
         comesBack()
         until { "myClubs" in service.asked }
+    }
+
+    private fun line(words: String) = page.onNode(hasClickAction() and hasContentDescription(words, substring = true) and !hasContentDescription("Mark read", substring = true))
+    private fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick)
+    private fun theList() = page.runOnIdle { places.open(NotificationsKey) }
+
+    @Test fun `somebody's page opens over the list, and Back leads there again`() {
+        show()
+        theList()
+        appears("Earlier")
+        line("Leo Park accepted").press()
+        appears("@leo_reads")
+        page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
+        appears("Earlier")
+    }
+
+    @Test fun `a request leads to Social, where it's answered`() {
+        show()
+        theList()
+        appears("Earlier")
+        line("Mia Chen").press()
+        until { places.tab == Tab.Social }
+        appears("Accept")
+    }
+
+    @Test fun `a note in your guestbook leads to your own page, at the guestbook`() {
+        service.guestbooks = mapOf(ME to listOf(GuestbookNote("n1", "Nice shelf.", before(12), service.somebody("ana"), null)))
+        service.books = List(40) { row("Book $it", "finished") }
+        service.notifications = listOf(news("n-book", "guestbook", """{"actor_ids":["ana"],"actor_name":"Ana Reyes","profile_username":"sam","snippet":"Nice shelf."}"""))
+        show()
+        theList()
+        appears("New")
+        line("guestbook").press()
+        until { places.tab == Tab.You }
+        appears("Nice shelf.")
+        until { places.landing == null }
+        page.onNode(hasText("Nice shelf.")).assertIsDisplayed()
+    }
+
+    @Test fun `what readers reported is on the website`() {
+        service.notifications = listOf(news("n-report", "report", "{}"))
+        show()
+        theList()
+        appears("New")
+        page.onAllNodes(hasClickAction() and hasContentDescription("New: ", substring = true)).onFirst().press()
+        page.waitForIdle()
+        assertEquals("https://bookworms.live/reports", shadowOf(page.activity).nextStartedActivity?.dataString)
     }
 }
