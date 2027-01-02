@@ -67,10 +67,12 @@ class BellTest {
         show()
         for (tab in Tab.entries) {
             if (tab != places.tab) go(tab)
-            until { has(called("Notifications, 5 unread")) && has(called("Settings")) }
-            val (bell, gear) = listOf("Notifications, 5 unread", "Settings").map { page.onNode(called(it)).assertIsDisplayed().getUnclippedBoundsInRoot() }
+            // Who asks to be your friend is on Social's page, so after that it isn't new.
+            val name = if (tab.ordinal < Tab.Social.ordinal) "Notifications, 5 unread" else "Notifications, 4 unread"
+            until { has(called(name)) && has(called("Settings")) }
+            val (bell, gear) = listOf(name, "Settings").map { page.onNode(called(it)).assertIsDisplayed().getUnclippedBoundsInRoot() }
             assertTrue("$tab", bell.right <= gear.left && bell.top == gear.top)
-            page.onNode(called("Notifications, 5 unread")).press()
+            page.onNode(called(name)).press()
             page.waitForIdle()
             assertEquals(NotificationsKey, places.stack(tab).last())
             page.runOnIdle { places.back() }

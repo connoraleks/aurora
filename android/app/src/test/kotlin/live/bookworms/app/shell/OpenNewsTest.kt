@@ -14,6 +14,8 @@ import androidx.lifecycle.Lifecycle
 import java.time.LocalDateTime
 import java.time.ZoneId
 import live.bookworms.app.clubs.withClubs
+import live.bookworms.app.clubs.withTalk
+import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.FakeBackend
 import live.bookworms.app.data.GuestbookNote
 import live.bookworms.app.data.ME
@@ -28,7 +30,10 @@ import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.row
 import live.bookworms.app.notifications.news
 import live.bookworms.app.notifications.withNews
+import live.bookworms.app.social.SocialPart
+import live.bookworms.rules.Seen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,7 +47,7 @@ import org.robolectric.annotation.Config
 class OpenNewsTest {
     @get:Rule val page = createAndroidComposeRule<ComponentActivity>()
 
-    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }.withPeople().withClubs().withActivity().withNews()
+    private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).apply { me = Me("Sam Reed", "sam") }.withPeople().withClubs().withTalk().withActivity().withNews()
     private val places = Places()
     private var time = NOON
 
@@ -110,6 +115,51 @@ class OpenNewsTest {
         appears("Nice shelf.")
         until { places.landing == null }
         page.onNode(hasText("Nice shelf.")).assertIsDisplayed()
+    }
+
+    // What you came to see needn't be read in the list as well
+
+    private fun seen() = service.asked.filter { it.startsWith("markSeen") }
+
+    @Test fun `a page marks what's new about it as read`() {
+        val pages = mapOf<OpenedPage, Seen>(
+            ClubKey("tide") to Seen.Club("tide"), DiscussionKey("tide", "cb-salt") to Seen.Discussion("cb-salt"), LeagueKey() to Seen.Friends, LendingKey to Seen.Friends,
+        )
+        show()
+        for ((key, what) in pages) {
+            page.runOnIdle { service.asked.clear(); places.open(key) }
+            until { seen().isNotEmpty() }
+            assertEquals("$key", listOf("markSeen $what"), seen())
+        }
+    }
+
+    @Test fun `Social does with your friends' part, and not with your clubs`() {
+        show()
+        page.runOnIdle { places.turn(SocialPart.Clubs); places.select(Tab.Social) }
+        appears("Clubs, 2 new")
+        assertEquals(emptyList<String>(), seen())
+        page.runOnIdle { places.turn(SocialPart.Friends) }
+        until { seen() == listOf("markSeen ${Seen.Friends}") }
+    }
+
+    @Test fun `what came in while the app was away is read too when it's back`() {
+        show()
+        page.runOnIdle { places.open(ClubKey("tide")) }
+        until { seen().isNotEmpty() }
+        service.notifications = service.notifications + news("n-new", "club_join", """{"actor_ids":["leo"]}""", club = "tide")
+        comesBack()
+        until { seen().isNotEmpty() }
+        assertTrue(service.notifications.single { it.id == "n-new" }.readAt != null)
+    }
+
+    @Test fun `what couldn't be shown stays new`() {
+        service.before = { if (it.startsWith("club ") || it.startsWith("discussion") || it.startsWith("friendsLending") || it == "duels") throw BackendError(500, "XX000", "no") }
+        show()
+        for (key in listOf<OpenedPage>(ClubKey("tide"), DiscussionKey("tide", "cb-salt"), LeagueKey(), LendingKey)) {
+            page.runOnIdle { places.open(key) }
+            page.waitForIdle()
+        }
+        assertEquals(emptyList<String>(), seen())
     }
 
     @Test fun `what readers reported is on the website`() {
