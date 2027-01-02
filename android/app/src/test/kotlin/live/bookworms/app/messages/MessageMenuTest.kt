@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -95,6 +94,13 @@ class MessageMenuTest : OnChat() {
         assertEquals(reactions + listOf("Reply", "Copy", "Report"), menu("Covered by another"))
     }
 
+    @Test fun `a cover somebody put on their own words stays, also for who runs the club`() {
+        chats.said += "chat-tide" to listOf(line(1, 2).copy(book = SALT_BOOK, percent = 12.0))
+        show("chat-tide")
+        appears("Line 1")
+        assertEquals(reactions + listOf("Reply", "Copy", "Hide from the club", "Report"), menu("Line 1"))
+    }
+
     @Test fun `what an admin hid of yours can't be changed`() {
         chats.said += "chat-tide" to listOf(ChatMessage("t-9", "$NOON", author = chats.said.getValue("chat-tide")[1].author, body = "Well", hidden = true))
         show("chat-tide")
@@ -130,7 +136,8 @@ class MessageMenuTest : OnChat() {
     @Test fun `a finger that stays opens it too`() {
         show()
         appears("Yes, at the usual place")
-        message("Yes, at the usual place").performTouchInput { longClick() }
+        message("Yes, at the usual place").performTouchInput { down(center) }
+        page.mainClock.advanceTimeBy(1_000)
         assertTrue("Reply" in offered())
     }
 
