@@ -27,6 +27,9 @@ sealed interface WebLink {
         private val HOSTS = setOf("bookworms.live", "www.bookworms.live")
         private val ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
+        /** The id that is in a link, or null when it isn't one. */
+        internal fun idOf(text: String): String? = text.lowercase().takeIf(ID::matches)
+
         /** As the website makes them. */
         private val USERNAME = Regex("[a-z0-9_]{3,24}")
 
@@ -40,12 +43,12 @@ sealed interface WebLink {
             if (link.scheme != "https" || link.host?.lowercase() !in HOSTS) return null
             val parts = link.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }
             return when (parts.firstOrNull()) {
-                "books" -> parts.getOrNull(1)?.lowercase()?.takeIf(ID::matches)?.let(::Book)
+                "books" -> parts.getOrNull(1)?.let(::idOf)?.let(::Book)
                 "people" -> parts.getOrNull(1)?.takeIf { parts.size == 2 && USERNAME.matches(it) }?.let(::Person)
                 "join" -> parts.getOrNull(1)?.takeIf { parts.size == 2 && InviteCodes.isWhole(it) }?.let { Join(InviteCodes.normalize(it)) }
                 "goal" -> Goals.takeIf { parts.size == 1 }
-                "clubs" -> parts.getOrNull(1)?.lowercase()?.takeIf { parts.size == 3 && ID.matches(it) && parts[2] == "goal" }?.let { ClubGoal(it, live.bookworms.rules.ClubGoal.yearOf(link.asked("year"))) }
-                "shelves" -> parts.getOrNull(1)?.lowercase()?.takeIf { parts.size == 2 && ID.matches(it) }?.let { Shelf(it, replies = link.rawFragment == "replies") }
+                "clubs" -> parts.getOrNull(1)?.takeIf { parts.size == 3 && parts[2] == "goal" }?.let(::idOf)?.let { ClubGoal(it, live.bookworms.rules.ClubGoal.yearOf(link.asked("year"))) }
+                "shelves" -> parts.getOrNull(1)?.takeIf { parts.size == 2 }?.let(::idOf)?.let { Shelf(it, replies = link.rawFragment == "replies") }
                 "audible" -> Audible.takeIf { parts.size == 1 }
                 else -> null
             }
