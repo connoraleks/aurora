@@ -1,5 +1,11 @@
 package live.bookworms.app.data
 
+import live.bookworms.rules.ClubPastBooks
+import live.bookworms.rules.ReadWhen
+
+/** One of the library that a club read before it came here. */
+data class PastBook(val bookId: String, val read: ReadWhen)
+
 /** What a club reads, for who looks after it. A change that isn't yours to make is [ClubCareBackend.NOT_YOURS]. Days are as the database writes them. */
 interface ClubBooksBackend {
     /** It's what the club reads now, to be finished [finishBy] that day, and the one before it is finished. Nothing happens to one it reads already. */
@@ -17,4 +23,16 @@ interface ClubBooksBackend {
 
     /** Null also when the club has no such book anymore. */
     suspend fun clubFinishDay(clubBookId: String): String?
+
+    /** Puts these of the library on the shelf of what it read, at most [ClubPastBooks.AT_ONCE], and tells nobody. One the club has in any edition stays as it is, but one that's up next moves over. So asking twice is harmless. */
+    suspend fun addPastBooks(clubId: String, books: List<PastBook>)
+
+    /** When it read one it finished. */
+    suspend fun setReadWhen(clubId: String, clubBookId: String, read: ReadWhen)
+
+    /** One it finished is its favorite, in place of the one before. Or [on] no longer. */
+    suspend fun setFavorite(clubBookId: String, on: Boolean)
+
+    /** Takes one off that it finished, with its discussion. */
+    suspend fun removeFinished(clubId: String, clubBookId: String)
 }

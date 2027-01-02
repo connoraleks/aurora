@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import live.bookworms.app.auth.TestKeys
+import live.bookworms.rules.ReadWhen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -74,6 +75,45 @@ class SupabaseClubBooksTest {
         for (way in listOf("PATCH", "DELETE")) service.answer("$way /rest/v1/club_books", "[]")
         assertEquals("no row is a no", ClubCareBackend.NOT_YOURS, failure { backend.finishClubBook("c1", "cb1") }.code)
         assertEquals(ClubCareBackend.NOT_YOURS, failure { backend.dropClubBook("c1", "cb2") }.code)
+    }
+
+    @Test fun `adds past books, with when the club read them`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/add_past_club_books", "2")
+        backend.addPastBooks("c1", listOf(PastBook("b1", ReadWhen(2024, 3)), PastBook("b2", ReadWhen(1998)), PastBook("b3", ReadWhen())))
+        assertEquals(
+            json("""{"p_club":"c1","p_books":[{"book_id":"b1","year":2024,"month":3},{"book_id":"b2","year":1998,"month":null},{"book_id":"b3","year":null,"month":null}]}"""),
+            json(one("rpc/add_past_club_books").body),
+        )
+        service.answer("rpc/add_past_club_books", """{"code":"42501","message":"only club admins can add past books"}""", 403)
+        assertEquals(ClubCareBackend.NOT_YOURS, failure { backend.addPastBooks("c1", listOf(PastBook("b1", ReadWhen()))) }.code)
+    }
+
+    @Test fun `says when it read one it finished, and that nobody remembers`() = runBlocking {
+        val backend = signedIn()
+        service.answer("PATCH /rest/v1/club_books", """[{"id":"cb1"}]""")
+        backend.setReadWhen("c1", "cb1", ReadWhen(2024, 3))
+        val asked = one("PATCH /rest/v1/club_books")
+        assertEquals(json("""{"read_year":2024,"read_month":3}"""), json(asked.body))
+        assertEquals(listOf("eq.cb1", "eq.c1", "eq.finished"), listOf("id", "club_id", "status").map(asked::param))
+        backend.setReadWhen("c1", "cb1", ReadWhen())
+        assertEquals("left out it would change nothing", json("""{"read_year":null,"read_month":null}"""), json(service.asked("PATCH /rest/v1/club_books").last().body))
+        service.answer("PATCH /rest/v1/club_books", "[]")
+        assertEquals("no row is a no", ClubCareBackend.NOT_YOURS, failure { backend.setReadWhen("c1", "cb1", ReadWhen(2024)) }.code)
+    }
+
+    @Test fun `picks its favorite, and takes one off that it finished`() = runBlocking {
+        val backend = signedIn()
+        service.answer("rpc/set_club_favorite", "", 204)
+        backend.setFavorite("cb1", true)
+        backend.setFavorite("cb1", false)
+        assertEquals(listOf("""{"p_club_book":"cb1","p_on":true}""", """{"p_club_book":"cb1","p_on":false}""").map(::json), service.asked("rpc/set_club_favorite").map { json(it.body) })
+        service.answer("DELETE /rest/v1/club_books", """[{"id":"cb1"}]""")
+        backend.removeFinished("c1", "cb1")
+        val asked = one("DELETE /rest/v1/club_books")
+        assertEquals("only one it finished", listOf("eq.cb1", "eq.c1", "eq.finished"), listOf("id", "club_id", "status").map(asked::param))
+        service.answer("DELETE /rest/v1/club_books", "[]")
+        assertEquals(ClubCareBackend.NOT_YOURS, failure { backend.removeFinished("c1", "cb1") }.code)
     }
 
     @Test fun `picks the one it reads now`() = runBlocking {

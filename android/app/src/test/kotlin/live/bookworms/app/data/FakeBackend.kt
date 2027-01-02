@@ -31,6 +31,7 @@ import live.bookworms.rules.BookGift
 import live.bookworms.rules.BookPerson
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.BookSpeed
+import live.bookworms.rules.BookTitles
 import live.bookworms.rules.BookVote
 import live.bookworms.rules.Bookplate
 import live.bookworms.rules.Borrowing
@@ -104,6 +105,7 @@ import live.bookworms.rules.ProfileSpace
 import live.bookworms.rules.Quest
 import live.bookworms.rules.QuickRead
 import live.bookworms.rules.Race
+import live.bookworms.rules.ReadWhen
 import live.bookworms.rules.ReaderNumbers
 import live.bookworms.rules.ReceivedCheer
 import live.bookworms.rules.ReportReason
@@ -1835,6 +1837,36 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun setClubFinishDay(clubBookId: String, day: String?) = changing("setClubFinishDay $clubBookId $day") {
         changesBooks(clubOf(clubBookId)) { club -> club.copy(books = club.books.map { if (it.id == clubBookId) it.copy(finishBy = day) else it }) }
     }
+
+    override suspend fun addPastBooks(clubId: String, books: List<PastBook>) = changing("addPastBooks $clubId " + books.joinToString { "${it.bookId} ${it.read.text() ?: "-"}" }) {
+        changesBooks(clubId) { club ->
+            books.fold(club) { now, (id, read) ->
+                val book = bookOf(id)
+                val same = { has: ClubBook -> has.book.id == id || BookTitles.key(has.book.title) == BookTitles.key(book.title) }
+                val waits = now.upNext.find(same)
+                if (waits == null && (now.books + now.finished).any(same)) now else now.copy(
+                    books = now.books - setOfNotNull(waits),
+                    finished = (now.finished + (waits?.copy(finishBy = null) ?: ClubBook("cb-$id", book, current = false)).copy(read = read))
+                        .sortedWith(compareByDescending(nullsFirst<Int>()) { it.read.year }),
+                )
+            }
+        }
+    }
+
+    private fun changesFinished(clubId: String, id: String, change: (ClubBook) -> ClubBook?) = changesBooks(clubId) { club ->
+        if (club.finished.none { it.id == id }) throw yours
+        club.copy(finished = club.finished.mapNotNull { if (it.id == id) change(it) else it })
+    }
+
+    override suspend fun setReadWhen(clubId: String, clubBookId: String, read: ReadWhen) = changing("setReadWhen $clubId $clubBookId ${read.text() ?: "-"}") { changesFinished(clubId, clubBookId) { it.copy(read = read) } }
+
+    override suspend fun setFavorite(clubBookId: String, on: Boolean) = changing("setFavorite $clubBookId $on") {
+        val club = clubOf(clubBookId)
+        changesFinished(club, clubBookId) { it.copy(favorite = on) }
+        if (on) changesClub(club) { now -> now.copy(finished = now.finished.map { it.copy(favorite = it.id == clubBookId) }) }
+    }
+
+    override suspend fun removeFinished(clubId: String, clubBookId: String) = changing("removeFinished $clubId $clubBookId") { changesFinished(clubId, clubBookId) { null } }
 
     override suspend fun clubFinishDay(clubBookId: String): String? {
         ask("clubFinishDay $clubBookId")

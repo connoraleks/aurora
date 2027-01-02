@@ -9,6 +9,7 @@ import live.bookworms.rules.ClubRoom
 import live.bookworms.rules.ClubShowing
 import live.bookworms.rules.Person
 import live.bookworms.rules.Race
+import live.bookworms.rules.ReadWhen
 import live.bookworms.rules.RoomLook
 import live.bookworms.rules.SpaceBook
 import live.bookworms.rules.Superlatives
@@ -61,7 +62,7 @@ data class ClubMember(val userId: String, val role: ClubRole, val joinedAt: Stri
 
 /** A book a club reads now, next, or has read, by the [id] it has there. */
 @Serializable
-data class ClubBook(val id: String, val book: SpaceBook, val current: Boolean, val startedAt: String? = null, val finishBy: String? = null, val favorite: Boolean = false)
+data class ClubBook(val id: String, val book: SpaceBook, val current: Boolean, val startedAt: String? = null, val finishBy: String? = null, val favorite: Boolean = false, /** When it was finished, as far as anyone remembers. */ val read: ReadWhen = ReadWhen())
 
 /** A club's own page. */
 @Serializable
