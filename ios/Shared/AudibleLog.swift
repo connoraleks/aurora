@@ -10,6 +10,10 @@ enum AudibleLog {
     /// A book on the shelf marked reading, with what's known about its audiobook.
     struct Book: Equatable {
         var id: UUID
+        var title: String
+        var authors: [String]
+        /// "Book 6 · Dungeon Crawler Carl", or the series' name.
+        var series: String? = nil
         var percent: Double
         /// The listener's own audiobook length, remembered from earlier logs.
         var totalSeconds: Int?
@@ -77,24 +81,31 @@ enum AudibleLog {
         return (r, nil)
     }
 
+    /// A book the screenshot may belong to, and where it would put you in it.
+    struct Choice: Equatable {
+        var id: UUID
+        var place: Place
+    }
+
     enum Outcome: Equatable {
         /// Not an audiobook player: say nothing.
         case notPlayer
         /// A player, but none of the books you're reading could be placed from it.
         case cantPlace(chapter: String?)
-        /// More than one book fits equally well.
-        case unsure([UUID])
+        /// Not sure which book it is: ask, likeliest first.
+        case which([Choice])
         /// Already logged there (within a tenth of a percent).
         case alreadyThere(UUID, Place)
-        /// Earlier than your last log, with other books that could have been meant: not saved,
-        /// so a stray screenshot can't move the wrong book back.
+        /// Earlier than your last log: ask before moving back, which may be a stray screenshot or
+        /// a chapter you want to hear again.
         case wentBack(UUID, Place)
         case log(UUID, Place)
     }
 
-    /// Which book the screenshot belongs to, and what to do with it. Books whose chapter list
-    /// names the chapter on screen come first, then audiobooks, then the one the place is a
-    /// small step forward from.
+    /// Which book the screenshot belongs to, and what to do with it (Connor, 2027-01-02: save when
+    /// sure, with an Undo; ask when not). Sure means its numbers fit exactly one book you're
+    /// reading, or else it names exactly one. A chapter's name never decides: most audiobooks
+    /// have a "Chapter 2".
     static func decide(text: String, books: [Book]) -> Outcome {
         var anyPlayer = false
         var chapterSeen: String?
@@ -110,27 +121,68 @@ enum AudibleLog {
         guard anyPlayer || !fits.isEmpty else { return .notPlayer }
         guard !fits.isEmpty else { return .cantPlace(chapter: chapterSeen) }
 
+        let byNumbers = fits.filter { numbers(text, in: $0.book) == .fit }
+        if byNumbers.count == 1 { return settle(byNumbers[0].place, in: byNumbers[0].book) }
+        let byTitle = (byNumbers.isEmpty ? fits : byNumbers).filter {
+            TitleOnScreen.names(title: $0.book.title, authors: $0.book.authors, series: $0.book.series, in: text)
+        }
+        if byTitle.count == 1 { return settle(byTitle[0].place, in: byTitle[0].book) }
+        // The only book you're reading, with nothing on the screen that says it's another.
+        if books.count == 1, let only = fits.first, only.book.isAudiobook, numbers(text, in: only.book) == .unknown {
+            return settle(only.place, in: only.book)
+        }
+
         func step(_ f: (book: Book, place: Place, named: Bool)) -> Double { f.place.percent - f.book.percent }
         func forward(_ f: (book: Book, place: Place, named: Bool)) -> Bool { step(f) >= -1 && step(f) <= 25 }
+        func likely(_ f: (book: Book, place: Place, named: Bool)) -> Bool {
+            byNumbers.contains { $0.book.id == f.book.id } || byTitle.contains { $0.book.id == f.book.id }
+        }
         let ranked = fits.sorted { a, b in
+            if likely(a) != likely(b) { return likely(a) }
             if a.named != b.named { return a.named }
             if a.book.isAudiobook != b.book.isAudiobook { return a.book.isAudiobook }
             if forward(a) != forward(b) { return forward(a) }
             return abs(step(a)) < abs(step(b))
         }
-        let best = ranked[0]
-        if ranked.count > 1 {
-            let next = ranked[1]
-            if next.named == best.named, next.book.isAudiobook == best.book.isAudiobook,
-               forward(next) == forward(best), abs(abs(step(next)) - abs(step(best))) < 2
-            {
-                return .unsure(ranked.prefix { $0.named == best.named && $0.book.isAudiobook == best.book.isAudiobook }.map(\.book.id))
-            }
+        return .which(ranked.map { Choice(id: $0.book.id, place: $0.place) })
+    }
+
+    /// What to do with a place once its book is known, found or picked from "Which book?".
+    static func settle(_ place: Place, in book: Book) -> Outcome {
+        let step = place.percent - book.percent
+        if abs(step) < 0.1 { return .alreadyThere(book.id, place) }
+        return step < -1 ? .wentBack(book.id, place) : .log(book.id, place)
+    }
+
+    // MARK: - The numbers
+
+    enum Numbers: Equatable { case fit, dontFit, unknown }
+
+    /// Whether the screen's times belong to this book. Time played plus time left is the chapter's
+    /// length, and the book's time left says how far from the end the chapter is. Together with
+    /// the chapter's number that is as good as a fingerprint: over 787 audiobooks (2027-01-02), a
+    /// chapter fits another given book about once in 10,000. `unknown` when the screen doesn't
+    /// show all three times or the book's chapters have none.
+    static func numbers(_ text: String, in book: Book) -> Numbers {
+        let r = PlayerScreenshot.read(text, chapters: book.chapters)
+        guard let played = r.chapterElapsed, let left = r.chapterLeft, let bookLeft = r.bookLeft,
+              let total = book.audioSeconds, book.chapters.contains(where: { $0.audioStart != nil && $0.audioEnd != nil })
+        else { return .unknown }
+        let keys = PlayerScreenshot.chapterKeys(text)
+        let speed = r.speed ?? 1
+        let fits = book.chapters.contains { c in
+            guard let start = c.audioStart, let end = c.audioEnd else { return false }
+            // The name is left out of it when the screen shows none we can read, or one in words.
+            guard keys.isEmpty || keys.contains(Chapters.key(c.title)) else { return false }
+            return abs(end - start - played - left) <= 3
+                // Shown to the minute, and divided by the speed (the chapter's own times aren't).
+                && abs(Double(total - start - played) - Double(bookLeft) * speed) <= 120 * max(1, speed)
         }
-        let delta = step(best)
-        if abs(delta) < 0.1 { return .alreadyThere(best.book.id, best.place) }
-        if delta < -1 && fits.count > 1 { return .wentBack(best.book.id, best.place) }
-        return .log(best.book.id, best.place)
+        if fits { return .fit }
+        // When the ebook's list names chapters otherwise than the audiobook, some have no times,
+        // and the chapter on screen may be one of those.
+        let knowsIt = book.chapters.contains { $0.audioStart != nil && keys.contains(Chapters.key($0.title)) }
+        return knowsIt || book.chapters.allSatisfy({ $0.audioStart != nil }) ? .dontFit : .unknown
     }
 
     /// The line the notification shows, like "Chapter 52 · 75%". Percent rounds down, as everywhere.

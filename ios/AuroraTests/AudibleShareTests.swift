@@ -15,7 +15,9 @@ final class AudibleShareTests: XCTestCase {
         audioSeconds: 36000
     )
     // Audible's player as Vision reads it: chapter, time in, time left in the book, chapter time left.
-    private let player = "9:41\n≡: Chapter 2\n10:00 5h 0m left -30:00\n1.0×"
+    private let player = "9:41\n≡: Chapter 2\n1:06:40 5h 0m left -3:20:00\n1.0×"
+    // The same player in a chapter that is nobody's length.
+    private let stranger = "9:41\n≡: Chapter 2\n10:00 5h 0m left -30:00\n1.0×"
 
     /// What the app writes to the snapshot for this book (WidgetSync.chapterMarks).
     private var marks: [WidgetSnapshot.ChapterMark] { marks(of: lists) }
@@ -27,7 +29,7 @@ final class AudibleShareTests: XCTestCase {
     }
 
     private func book(_ title: String, percent: Double, format: String = "audiobook", chapters: Bool = true) -> WidgetSnapshot.Book {
-        var b = WidgetSnapshot.Book(id: UUID(), bookId: UUID(), title: title, authors: [], percent: percent,
+        var b = WidgetSnapshot.Book(id: UUID(), bookId: UUID(), title: title, authors: ["Some Author"], percent: percent,
                                     remaining: "5h left", finishText: nil, coverFile: nil)
         b.format = format
         b.pageCount = 400
@@ -126,6 +128,64 @@ final class AudibleShareTests: XCTestCase {
         XCTAssertNil(snapshot.reading.first?.remaining)
         // Listening today counts toward the streak.
         XCTAssertEqual(snapshot.streak?.current, 1)
+    }
+
+    private func snapshot(_ books: WidgetSnapshot.Book...) -> WidgetSnapshot {
+        WidgetSnapshot(reading: books, goal: nil, streak: nil, updatedAt: .distantPast)
+    }
+
+    func testWhenNotSureItAsksWhichBook() {
+        let a = book("Stoner", percent: 45), b = book("Golden Son", percent: 48)
+        guard case .which(let choices) = AudibleShare.plan(text: stranger, snapshot: snapshot(a, b)) else {
+            return XCTFail("expected a question")
+        }
+        XCTAssertEqual(Set(choices.map(\.id)), [a.id, b.id])
+    }
+
+    func testTheTitleOnTheScreenSettlesIt() {
+        let a = book("Stoner", percent: 45), b = book("Golden Son", percent: 48)
+        guard case .log(let id, _) = AudibleShare.plan(text: "GOLDEN SON\n" + stranger, snapshot: snapshot(a, b)) else {
+            return XCTFail("expected a log")
+        }
+        XCTAssertEqual(id, b.id)
+    }
+
+    func testAnEarlierPlaceIsAskedAboutWithItsTwoPercents() {
+        let listening = book("Stoner", percent: 80.6)
+        guard case .earlier(let id, let place) = AudibleShare.plan(text: player, snapshot: snapshot(listening)) else {
+            return XCTFail("expected a question")
+        }
+        XCTAssertEqual(id, listening.id)
+        XCTAssertEqual(AudibleShare.earlier(place, at: 80.6), "This is Chapter 2 · 50%. You're at 80%.")
+        XCTAssertEqual(AudibleShare.keep(80.6), "Keep 80%")
+    }
+
+    func testABookYouPickIsSavedOrAskedAbout() {
+        let ahead = book("Stoner", percent: 80), behind = book("Golden Son", percent: 10)
+        let place = AudibleLog.Place(percent: 50, positionSeconds: nil, totalSeconds: nil, chapter: "Chapter 2", byChapter: false)
+        let now = snapshot(ahead, behind)
+        XCTAssertEqual(AudibleShare.picked(.init(id: behind.id, place: place), snapshot: now), .log(entryId: behind.id, place: place))
+        XCTAssertEqual(AudibleShare.picked(.init(id: ahead.id, place: place), snapshot: now), .earlier(entryId: ahead.id, place: place))
+    }
+
+    func testASavedScreenshotCanBeUndone() {
+        let other = book("Other", percent: 10, chapters: false), listening = book("Listening", percent: 45)
+        let before = snapshot(other, listening)
+        var now = before
+        let place = AudibleLog.Place(percent: 50, positionSeconds: 18000, totalSeconds: 36000, chapter: "Chapter 2", byChapter: false)
+        let log = AudibleShare.apply(place, to: listening.id, in: &now)
+        XCTAssertEqual(now.lastLog?.logId, log?.id)
+        XCTAssertEqual(now.lastLog?.at, log?.createdAt, "found on the server by this time")
+        XCTAssertEqual(now.lastLog?.text, "Logged 50%")
+        XCTAssertNotNil(WidgetActions.undo(log!.id, in: &now))
+        XCTAssertEqual(now.reading, before.reading)
+        XCTAssertEqual(now.streak, before.streak)
+    }
+
+    func testTheUndoneMessageSaysWhereYouAre() {
+        let result = AudibleShare.undone(title: "Stoner", percent: 33.9, entryId: UUID())
+        XCTAssertEqual(result.kind, .alreadyThere)
+        XCTAssertEqual(result.message, "Undone. You're at 33%.")
     }
 
     func testTheSavedMessageSaysWhenItsWaitingForTheApp() {
