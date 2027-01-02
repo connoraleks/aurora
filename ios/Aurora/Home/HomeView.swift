@@ -473,13 +473,11 @@ struct HomeView: View {
     }
     // The button that sets the goal is at its card's foot, and the card gets shorter: back up to its title.
     .onChange(of: goalJustSet) { _, goal in
-        if goal != nil { Motion.run { page.scrollTo(Self.goalCardID) } }
+        if goal != nil { Motion.run { page.scrollTo(GoalPromptCard.titleID) } }
     }
     }
     .boxed()
     }
-
-    private static let goalCardID = "goal-card"
 
     /// Home with Continue reading first. The usual order with every main card showing keeps
     /// the layouts tuned for it; your own arrangement pairs the book with the card you put
@@ -641,7 +639,6 @@ struct HomeView: View {
                         (goalJustSet, pickedGoal) = (nil, nil)
                     }
                 }
-                .id(Self.goalCardID)
             }
         }
         .boxed()

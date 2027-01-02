@@ -21,6 +21,9 @@ struct GoalPromptCard: View {
     let onOtherUnit: () -> Void
     let onClose: () -> Void
 
+    /// Where Home scrolls back to once the goal is set.
+    static let titleID = "goal-card-title"
+
     @State private var isSaving = false
     @State private var failed = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -43,6 +46,7 @@ struct GoalPromptCard: View {
             .padding(.horizontal, 20)
             .padding(.top, 20)
             .padding(.bottom, 14)
+            .id(Self.titleID)
             GoalShelfView(books: books, spots: isPicking ? nil : GoalShelf.spots(books: books, finished: finished, percent: startsLater ? nil : book?.percent))
             Group {
                 if isPicking { picking } else { done }
@@ -144,7 +148,7 @@ struct GoalPromptCard: View {
 
     private var picks: some View {
         let offered = GoalShelf.picks(year: year, lastYear: lastYear)
-        let columns = typeSize >= .xxLarge ? 2 : offered.count
+        let columns = typeSize.isAccessibilitySize ? 1 : typeSize >= .xxLarge ? 2 : offered.count
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
             ForEach(offered) { offer in
                 let isOn = offer.books == books
@@ -202,15 +206,24 @@ struct GoalPromptCard: View {
             Text(GoalShelf.next(books: books, finished: finished, book: book, startsLater: startsLater))
                 .font(.body).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                Text(rate).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                Spacer(minLength: 0)
-                quiet("Change", color: Theme.accent) { Motion.run { picked = books } }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    rateLine
+                    Spacer(minLength: 0)
+                    change
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    rateLine
+                    change
+                }
             }
             // The button's tap area reaches into the card's padding, not past its words.
             .padding(.bottom, -10)
         }
     }
+
+    private var rateLine: some View { Text(rate).font(.subheadline).foregroundStyle(Theme.inkMuted) }
+    private var change: some View { quiet("Change", color: Theme.accent) { Motion.run { picked = books } } }
 }
 
 /// A yearly goal as a walnut shelf, from one edge of its card to the other, one book for each
