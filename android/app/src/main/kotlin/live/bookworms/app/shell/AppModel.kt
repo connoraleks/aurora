@@ -23,6 +23,7 @@ import live.bookworms.app.data.SavedCopies
 import live.bookworms.app.data.Session
 import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.push.Alerts
+import live.bookworms.app.push.TappedAlert
 import live.bookworms.rules.WebLink
 
 /** Who is in the app, for as long as they are. Their screens' models live in it, and go with it. */
@@ -99,10 +100,18 @@ class AppModel(
         return true
     }
 
+    /** To what a tapped [alert] is about, once the person it was for is in. */
+    fun follow(alert: TappedAlert) {
+        kept[ALERT] = arrayOf(alert.reader, alert.kind, alert.path)
+        lead()
+    }
+
     /** To what waits, if you're far enough in to see it. */
     private fun lead() {
-        if ((now.value as? Phase.SignedIn)?.needsSetup != false) return
+        val (account, needsSetup) = now.value as? Phase.SignedIn ?: return
+        if (needsSetup) return
         kept.remove<String>(LINK)?.let(WebLink::of)?.let(places::follow)
+        kept.remove<Array<String?>>(ALERT)?.let { (reader, kind, path) -> if (reader == account.userId) places.tapped = TappedAlert(kind.orEmpty(), path, reader) }
     }
 
     private suspend fun leave() {
@@ -160,6 +169,7 @@ class AppModel(
     private companion object {
         const val PLACES = "places"
         const val LINK = "link"
+        const val ALERT = "alert"
         const val SET_UP = "onboarded"
     }
 }

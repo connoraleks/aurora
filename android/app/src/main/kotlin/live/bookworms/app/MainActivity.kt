@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import live.bookworms.app.auth.AuthModel
 import live.bookworms.app.design.openInBrowser
+import live.bookworms.app.push.TappedAlert
 import live.bookworms.app.shell.AppModel
 import live.bookworms.app.shell.Phase
 
@@ -64,8 +65,9 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** The browser comes back with a link to aurora://auth-callback. Any other is one somebody tapped, to a page of ours. */
+    /** A tapped alert leads to what it's about. The browser comes back with a link to aurora://auth-callback. Any other is one somebody tapped, to a page of ours. */
     private fun follow(intent: Intent) {
+        TappedAlert.of(intent)?.let(model::follow)
         val link = intent.data ?: return
         when {
             link.scheme == "aurora" -> auth.returned(link)

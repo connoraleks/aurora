@@ -1,13 +1,17 @@
 package live.bookworms.app.push
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.content.edit
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -17,7 +21,11 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.NotificationsBackend
+import live.bookworms.rules.Alert
 import live.bookworms.rules.PushAsk
+
+/** This phone's alerts, or null where there are none to ask about: a test, or a picture. */
+val LocalAlerts = staticCompositionLocalOf<Alerts?> { null }
 
 /** What Android's own settings say. */
 interface PhoneSays {
@@ -56,6 +64,7 @@ class Alerts(
     private val backend: () -> NotificationsBackend,
     private val scope: CoroutineScope,
     private val version: String,
+    private val tray: AlertTray,
     private val clock: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
@@ -65,8 +74,16 @@ class Alerts(
     private val card = MutableStateFlow(remembered())
     val ask: StateFlow<PushAsk> = card.asStateFlow()
 
+    private val came = MutableSharedFlow<Alert>(extraBufferCapacity = 8)
+
+    /** What just arrived for whoever is in. */
+    val news: SharedFlow<Alert> = came.asSharedFlow()
+
     private val turn = Mutex()
-    private var reader: String? = null
+
+    // Google's side brings its alerts on a thread of its own.
+    @Volatile private var reader: String? = null
+    @Volatile private var inFront: String? = null
 
     /** The address on its way to the database. It can be there though nobody said so. */
     private var trying: String? = null
@@ -99,6 +116,7 @@ class Alerts(
 
     fun entered(userId: String) {
         reader = userId
+        if (listed().let { it != null && it.first != userId }) forget()
         look()
     }
 
@@ -127,12 +145,31 @@ class Alerts(
         settle()
     }
 
-    /** Something came for nobody here. */
-    fun unwanted() {
-        if (whose() != null) return
-        told.edit { putBoolean(HANG_UP, true) }
-        settle()
+    /** Google brought something. It's only shown to whom it's for. */
+    fun arrived(data: Map<String, String>) {
+        val (who, address) = whose() ?: run {
+            // It can still come for somebody who left while the phone was offline. Google then says that it's gone.
+            told.edit { putBoolean(HANG_UP, true) }
+            return settle()
+        }
+        val alert = Alert.of(data, who, address) ?: return
+        if (phone.allows && (inFront == null || alert.conversation != inFront)) tray.show(alert, who)
+        came.tryEmit(alert)
     }
+
+    /** This chat is the page in front of them: what's said in it needs no alert. */
+    fun opens(conversation: String) {
+        inFront = conversation
+        tray.readChat(conversation)
+    }
+
+    fun closes(conversation: String) {
+        if (inFront == conversation) inFront = null
+    }
+
+    /** Read in the app, and when. */
+    fun read(news: Map<String, Instant>) = tray.read(news)
+    fun readAll() = tray.readAll()
 
     private fun settle() {
         scope.launch { turn.withLock { quietly { catchUp() } } }
@@ -145,7 +182,7 @@ class Alerts(
             val list = listed()
             if (who == null || now.value != AlertState.On) {
                 if (who != null && list != null) {
-                    if (list.first == who) backend().unregisterPhone(list.second)
+                    backend().unregisterPhone(list.second)
                     forget()
                 }
                 if (told.getBoolean(HANG_UP, false)) {
@@ -154,7 +191,6 @@ class Alerts(
                 }
                 if (who == reader) return else continue
             }
-            if (list != null && list.first != who) forget()
             if (said?.first == who) return
             val address = line.address()
             if (who != reader) continue
@@ -191,7 +227,9 @@ class Alerts(
         return (told.getString(READER, null) ?: return null) to (told.getString(ADDRESS, null) ?: return null)
     }
 
+    /** It's nobody's phone now, and nothing of theirs stays in its shade. */
     private fun forget() {
+        tray.clear()
         val any = listed() != null || trying != null
         said = null
         trying = null
@@ -210,6 +248,7 @@ class Alerts(
             val on = phone.allows && (phone.mustAsk || told.getBoolean(ANSWER, false))
             // Switched on in Android's settings is an answer too, so off again there isn't a question anymore.
             if (on && !asked) told.edit { putBoolean(ANSWER, true) }
+            if (on) tray.channels()
             when {
                 on -> AlertState.On
                 !asked && (phone.mustAsk || phone.allows) -> AlertState.NotAsked

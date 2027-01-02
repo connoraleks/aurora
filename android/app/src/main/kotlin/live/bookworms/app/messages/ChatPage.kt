@@ -72,6 +72,7 @@ import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.WhenSlow
+import live.bookworms.app.push.LocalAlerts
 import live.bookworms.app.shell.FootedPage
 import live.bookworms.app.shell.PageTitle
 import live.bookworms.rules.AppPlace
@@ -96,10 +97,16 @@ fun ChatPage(model: ChatModel, me: String, shelf: ShelfModel, doors: ChatDoors, 
     val life = LocalLifecycleOwner.current
     // What you typed comes back after Android closed the app.
     rememberSaveable(model.id, saver = Saver({ it.kept() }, { kept -> model.also { it.back(kept) } })) { model.also { it.back(null) } }
+    val alerts = LocalAlerts.current
     LaunchedEffect(model, life) {
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            alerts?.opens(model.id)
             launch { model.newest.collect { if (it != null) model.read() } }
-            model.watch()
+            try {
+                model.watch()
+            } finally {
+                alerts?.closes(model.id)
+            }
         }
     }
     val chat = shown.conversation

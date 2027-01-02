@@ -33,10 +33,11 @@ class AlertsTest {
     private val service = FakeBackend()
     private val line = PretendLine()
     private val says = PretendSays()
-    private val told = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("alerts", Context.MODE_PRIVATE)
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val told = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
     private var clock = Instant.parse("2027-01-02T12:00:00Z")
 
-    private fun TestScope.alerts(says: PhoneSays = this@AlertsTest.says) = Alerts(line, says, told, { service }, backgroundScope, "0.1 (1)", { clock }, { ZoneId.of("UTC") }).also { runCurrent() }
+    private fun TestScope.alerts(says: PhoneSays = this@AlertsTest.says) = Alerts(line, says, told, { service }, backgroundScope, "0.1 (1)", AlertTray(context), { clock }, { ZoneId.of("UTC") }).also { runCurrent() }
     private fun phones() = service.asked.filter { "Phone" in it }
     private fun asked() = phones().also { service.asked.clear() }
 
@@ -284,10 +285,10 @@ class AlertsTest {
 
     @Test fun `what comes for nobody is called off at Google`() = runTest {
         val alerts = alerts()
-        alerts.unwanted()
+        alerts.arrived(emptyMap())
         runCurrent()
         assertEquals(listOf("hangUp"), line.asked)
-        on().unwanted()
+        on().arrived(emptyMap())
         runCurrent()
         assertEquals(emptyList<String>(), line.asked)
     }

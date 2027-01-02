@@ -1,6 +1,9 @@
 package live.bookworms.app.shell
 
+import android.app.NotificationManager
+import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,8 +14,12 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import live.bookworms.app.clubs.withClubs
 import live.bookworms.app.clubs.withTalk
 import live.bookworms.app.data.BackendError
@@ -30,7 +37,13 @@ import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.row
 import live.bookworms.app.notifications.news
 import live.bookworms.app.notifications.withNews
+import live.bookworms.app.push.AlertTray
+import live.bookworms.app.push.Alerts
+import live.bookworms.app.push.LocalAlerts
+import live.bookworms.app.push.PretendLine
+import live.bookworms.app.push.PretendSays
 import live.bookworms.app.social.SocialPart
+import live.bookworms.rules.Alert
 import live.bookworms.rules.Seen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,8 +64,20 @@ class OpenNewsTest {
     private val places = Places()
     private var time = NOON
 
+    // What Google brings to the phone
+    private val tray = AlertTray(ApplicationProvider.getApplicationContext())
+    private val line = PretendLine()
+    private val alerts by lazy {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        Alerts(line, PretendSays(allows = true), context.getSharedPreferences("alerts", Context.MODE_PRIVATE), { service }, CoroutineScope(Dispatchers.Main), "0.1 (1)", tray)
+    }
+    private val shade = ApplicationProvider.getApplicationContext<Context>().getSystemService(NotificationManager::class.java)
+
+    private fun arrives(id: String, kind: String, path: String, group: String = id) =
+        alerts.arrived(mapOf("id" to id, "title" to "Something new", "kind" to kind, "group" to group, "href" to path, "reader" to Alert.mark(ME, line.number)))
+
     private fun show() {
-        page.setContent { BookWormsTheme { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), places, { LocalDateTime.ofInstant(time, ZoneId.systemDefault()) }) { } } }
+        page.setContent { CompositionLocalProvider(LocalAlerts provides alerts) { BookWormsTheme { MainScreen(service, copiesHere(), Account(ME, "sam@example.com"), places, { LocalDateTime.ofInstant(time, ZoneId.systemDefault()) }) { } } } }
         page.waitForIdle()
     }
 
@@ -160,6 +185,55 @@ class OpenNewsTest {
             page.waitForIdle()
         }
         assertEquals(emptyList<String>(), seen())
+    }
+
+    private fun registered() {
+        shadowOf(shade).setNotificationsEnabled(true)
+        page.runOnIdle { alerts.entered(ME) }
+        until { alerts.whose() != null }
+    }
+
+    @Test fun `an alert that arrives brings its news along`() {
+        show()
+        registered()
+        until { "badges" in service.asked }
+        service.notifications = service.notifications + news("n-new", "club_join", """{"actor_ids":["leo"]}""", club = "tide")
+        page.runOnIdle { service.asked.clear(); arrives("n-new", "club_join", "/clubs") }
+        until { "badges" in service.asked && "myClubs" in service.asked }
+        assertEquals(1, shade.activeNotifications.size)
+    }
+
+    @Test fun `what's read in the app leaves the phone's shade`() {
+        time = Instant.now().plusSeconds(5)
+        show()
+        registered()
+        theList()
+        appears("New")
+        page.runOnIdle {
+            arrives("n-reply", "reply", "/clubs")
+            arrives("n-cheer", "cheer", "/friends")
+            arrives("older", "club_join", "/clubs")
+            arrives("m", "message", "/messages/$CHAT", "chat:$CHAT")
+        }
+        assertEquals(4, shade.activeNotifications.size)
+        page.waitForIdle()
+        page.onAllNodes(hasContentDescription("Mark read: ", substring = true)).onFirst().press()
+        until { "n-reply" !in shade.activeNotifications.map { it.tag } }
+        assertEquals(3, shade.activeNotifications.size)
+        page.onNode(hasText("Mark all read")).press()
+        until { shade.activeNotifications.map { it.tag } == listOf("chat:$CHAT") }
+        page.runOnIdle { places.chat(CHAT) }
+        until { shade.activeNotifications.isEmpty() }
+        page.runOnIdle { arrives("m", "message", "/messages/$CHAT", "chat:$CHAT") }
+        assertEquals("the chat in front of you", 0, shade.activeNotifications.size)
+        page.runOnIdle { places.back() }
+        page.waitForIdle()
+        page.runOnIdle { arrives("m", "message", "/messages/$CHAT", "chat:$CHAT") }
+        assertEquals(1, shade.activeNotifications.size)
+    }
+
+    private companion object {
+        const val CHAT = "44444444-4444-4444-8444-444444444444"
     }
 
     @Test fun `what readers reported is on the website`() {

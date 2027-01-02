@@ -21,6 +21,7 @@ import live.bookworms.app.data.Session
 import live.bookworms.app.data.SupabaseBackend
 import live.bookworms.app.design.AppThemeStore
 import live.bookworms.app.news.ThisPhone
+import live.bookworms.app.push.AlertTray
 import live.bookworms.app.push.Alerts
 import live.bookworms.app.push.FirebaseLine
 import live.bookworms.app.push.PushLine
@@ -69,7 +70,7 @@ open class BookWorms : Application() {
 
     /** Whether alerts come to this phone, and for whom. */
     val alerts by lazy {
-        Alerts(pushLine(), ThisPhoneSays(this), getSharedPreferences("alerts", MODE_PRIVATE), { backend }, scope, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        Alerts(pushLine(), ThisPhoneSays(this), getSharedPreferences("alerts", MODE_PRIVATE), { backend }, scope, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", AlertTray(this))
     }
 
     override fun onCreate() {

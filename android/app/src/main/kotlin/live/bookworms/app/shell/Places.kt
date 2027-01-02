@@ -16,6 +16,7 @@ import live.bookworms.app.data.BookDetails
 import live.bookworms.app.data.MoreLike
 import live.bookworms.app.friends.NumbersReader
 import live.bookworms.app.library.Layout
+import live.bookworms.app.push.TappedAlert
 import live.bookworms.app.social.SocialPart
 import live.bookworms.rules.AppPlace
 import live.bookworms.rules.Author
@@ -529,6 +530,9 @@ class Places {
         is WebLink.Shelf -> open(ShelfKey(link.id, link.replies))
         is WebLink.Join -> join(link.code)
     }
+
+    /** An alert that was tapped, until somebody led the way to what it's about. */
+    var tapped by mutableStateOf<TappedAlert?>(null)
 
     /**
      * To what's new in the app at a [place]: over what's open, so Back leads there again, or to
