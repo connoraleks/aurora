@@ -7,11 +7,16 @@ import java.time.ZoneOffset
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import live.bookworms.app.MainNow
@@ -300,6 +305,31 @@ class PersonModelTest {
         assertFalse(early)
         assertNotNull(model.view.value)
         assertTrue(model.settled.value)
+    }
+
+    @Test fun `it isn't settled by what it knew a moment ago`() {
+        // As on a phone, who gives way waits for the main thread's next turn, and everybody else goes on at once.
+        val turns = ArrayDeque<Runnable>()
+        Dispatchers.setMain(object : CoroutineDispatcher() {
+            override fun isDispatchNeeded(context: CoroutineContext) = false
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                turns += block
+            }
+        })
+        fun takeTurns() {
+            while (turns.isNotEmpty()) turns.removeFirst().run()
+        }
+        val later = StandardTestDispatcher()
+        val model = model(later)
+        takeTurns()
+        model.asks()
+        takeTurns()
+        val early = model.settled.value
+        later.scheduler.runCurrent()
+        takeTurns()
+        assertFalse(early)
+        assertTrue(model.settled.value)
+        assertNotNull(model.view.value)
     }
 
     @Test fun `it's settled too when nothing could be asked`() {
