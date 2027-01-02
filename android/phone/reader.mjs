@@ -1,11 +1,11 @@
-// Makes forty-four readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes forty-six readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
 // stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
 // one asks another to be friends, one is that one's friend and a stranger to the first, one makes a page of
 // their own that a friend looks at, one is about to earn their first achievement, one starts a club and one
 // joins it, two talk about a book one is further along in, two meet about one, two vote and want to read the same, two pick their club's next book, two share its library, two read toward its goal, one shares what their
-// club votes on with another, two compete, one sends another a book and a note, two read a book together, one lends another a book, and one shares a shelf with a friend. Prints what the tests are told, as Gradle properties.
+// club votes on with another, two compete, one sends another a book and a note, two read a book together, one lends another a book, one shares a shelf with a friend, and one would give a friend a book. Prints what the tests are told, as Gradle properties.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -334,12 +334,18 @@ const [fog] = await add("collections", { user_id: gathering.id, name: "Lamps in 
 await add("collection_books", onTheShelf.map((copy, i) => ({ collection_id: fog.id, user_book_id: copy.id, position: i + 1 })));
 await add("friendships", { requester_id: gathering.id, addressee_id: visiting.id, status: "accepted", responded_at: new Date().toISOString() });
 
+// The names GiveBookPathTest looks for: friends, one of whom wants a book that's sold in print (e2e/outside-world.mjs).
+const giving = await signUp("Rosalind Ames");
+const wishing = await signUp("Hollis Crewe");
+await addCopies(wishing.id, await addBooks(wishing.id, [{ title: "The Kite Maker", authors: ["Wren Aldous"], page_count: 280, open_library_id: "OL900004W" }]), { "The Kite Maker": { status: "want_to_read" } });
+await add("friendships", { requester_id: giving.id, addressee_id: wishing.id, status: "accepted", responded_at: new Date().toISOString() });
+
 // Everybody has every achievement already and has seen it, or the card for a new one would lie over what a test
 // looks at. Two have yet to get their first: it's what their tests are about.
 const stamps = await ask("/rest/v1/achievements?select=key,thresholds,yearly", "GET");
 const year = new Date().getFullYear();
 const seen_at = "2026-01-01T12:00:00Z";
-for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling, sharing, following, racing, chasing, sending, receiving, pacing, keeping, lending, borrowing, gathering, visiting]) {
+for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling, sharing, following, racing, chasing, sending, receiving, pacing, keeping, lending, borrowing, gathering, visiting, giving, wishing]) {
   const has = [stacking, earning].includes(who) ? stamps.filter((stamp) => stamp.key !== "bookworm") : stamps;
   await add("user_achievements", has.flatMap(({ key, thresholds, yearly }) =>
     (yearly ? [year - 1, year, year + 1] : thresholds.map((_, i) => i + 1)).map((level) => ({ user_id: who.id, key, level, earned_at: seen_at, seen_at, backfilled: true }))));
@@ -390,5 +396,7 @@ const args = {
   borrowingEmail: borrowing.email, borrowingPassword: borrowing.password, borrowingUserId: borrowing.id,
   gatheringEmail: gathering.email, gatheringPassword: gathering.password, gatheringUserId: gathering.id,
   visitingEmail: visiting.email, visitingPassword: visiting.password, visitingUserId: visiting.id,
+  givingEmail: giving.email, givingPassword: giving.password, givingUserId: giving.id,
+  wishingEmail: wishing.email, wishingPassword: wishing.password, wishingUserId: wishing.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

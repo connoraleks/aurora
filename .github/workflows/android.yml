@@ -169,7 +169,7 @@ jobs:
         env:
           SKIP_BUILD: 1
           PHONE: ${{ matrix.phone }}
-          FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.DiscussionPathTest
+          FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.DiscussionPathTest,live.bookworms.phone.GiveBookPathTest
           SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest,live.bookworms.phone.TrophiesPathTest
           THIRD: live.bookworms.phone.BuddyReadPathTest,live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.SharedShelfPathTest
           FOURTH: live.bookworms.phone.ClubsPathTest,live.bookworms.phone.LeaguePathTest
