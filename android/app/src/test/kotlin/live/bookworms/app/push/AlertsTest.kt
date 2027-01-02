@@ -243,6 +243,20 @@ class AlertsTest {
         assertNull(alerts.whose())
     }
 
+    @Test fun `nobody gets what one who left was still being put on the list for`() = runTest {
+        val alerts = alerts()
+        says.allows = true
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("registerPhone")) answer.await() }
+        alerts.entered(ME)
+        runCurrent()
+        alerts.left()
+        answer.complete(Unit)
+        runCurrent()
+        assertNull(alerts.whose())
+        assertEquals("hangUp", line.asked.last())
+    }
+
     @Test fun `the service ends the sign-in, and somebody else comes in`() = runTest {
         val alerts = on()
         alerts.left()

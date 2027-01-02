@@ -531,8 +531,18 @@ class Places {
         is WebLink.Join -> join(link.code)
     }
 
-    /** An alert that was tapped, until somebody led the way to what it's about. */
+    /** An alert that was tapped, until the way was led to what it's about. */
     var tapped by mutableStateOf<TappedAlert?>(null)
+        private set
+
+    fun follow(alert: TappedAlert) {
+        led = true
+        tapped = alert
+    }
+
+    fun answered() {
+        tapped = null
+    }
 
     /**
      * To what's new in the app at a [place]: over what's open, so Back leads there again, or to

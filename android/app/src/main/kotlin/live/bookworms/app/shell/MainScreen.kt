@@ -391,7 +391,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     } }
     LaunchedEffect(places.tapped) {
         val (kind, path) = places.tapped ?: return@LaunchedEffect
-        places.tapped = null
+        places.answered()
         // Somewhere this version doesn't know, or nowhere: it's in the list all the same.
         AppPlace.ofAlert(kind, path)?.let(toNews) ?: places.open(NotificationsKey)
     }

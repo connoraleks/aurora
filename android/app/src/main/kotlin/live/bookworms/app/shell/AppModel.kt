@@ -111,7 +111,7 @@ class AppModel(
         val (account, needsSetup) = now.value as? Phase.SignedIn ?: return
         if (needsSetup) return
         kept.remove<String>(LINK)?.let(WebLink::of)?.let(places::follow)
-        kept.remove<Array<String?>>(ALERT)?.let { (reader, kind, path) -> if (reader == account.userId) places.tapped = TappedAlert(kind.orEmpty(), path, reader) }
+        kept.remove<Array<String?>>(ALERT)?.let { (reader, kind, path) -> if (reader == account.userId) places.follow(TappedAlert(kind.orEmpty(), path, reader)) }
     }
 
     private suspend fun leave() {

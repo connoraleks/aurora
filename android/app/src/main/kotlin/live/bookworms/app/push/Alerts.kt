@@ -92,7 +92,7 @@ class Alerts(
     private var said: Pair<String, String>? = null
 
     /** Whose alerts this phone gets, and under which address. Also when the app was only woken up for one. */
-    fun whose(): Pair<String, String>? = listed()?.takeIf { (who) -> reader.let { it == null || it == who } }
+    fun whose(): Pair<String, String>? = listed()
 
     // Asking
 

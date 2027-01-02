@@ -29,6 +29,7 @@ import live.bookworms.app.friends.before
 import live.bookworms.app.friends.withPeople
 import live.bookworms.app.library.row
 import live.bookworms.app.news.ThisPhone
+import live.bookworms.app.push.TappedAlert
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
@@ -123,6 +124,19 @@ class MakingOpensTest {
         quiet()
         assertFalse("not later either", there(FIRST))
         assertFalse("and What's new neither", there("All of your look in one place."))
+    }
+
+    @Test fun `it doesn't come after an alert that led to another tab`() {
+        val slow = CompletableDeferred<Unit>()
+        service.before = { if (it == "hadMakeItYours") slow.await() }
+        show()
+        appears("CONTINUE READING")
+        page.runOnUiThread { places.follow(TappedAlert("friend_request", "/friends", ME)) }
+        until { places.tab == Tab.Social }
+        slow.complete(Unit)
+        quiet()
+        assertFalse(there(FIRST))
+        assertFalse(service.madeItYours)
     }
 
     @Test fun `it doesn't come after a link whose page is closed again already`() {
