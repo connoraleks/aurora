@@ -170,14 +170,14 @@ jobs:
           SKIP_BUILD: 1
           PHONE: ${{ matrix.phone }}
           FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.DiscussionPathTest,live.bookworms.phone.GiveBookPathTest
-          SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest,live.bookworms.phone.TrophiesPathTest
-          THIRD: live.bookworms.phone.BuddyReadPathTest,live.bookworms.phone.ChatPathTest,live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.SharedShelfPathTest
+          SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest,live.bookworms.phone.SharedShelfPathTest,live.bookworms.phone.TrophiesPathTest
+          THIRD: live.bookworms.phone.BuddyReadPathTest,live.bookworms.phone.ChatPathTest,live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest
           FOURTH: live.bookworms.phone.ClubsPathTest,live.bookworms.phone.LeaguePathTest
           FIFTH: live.bookworms.phone.ClubGoalPathTest,live.bookworms.phone.ClubRoomPathTest,live.bookworms.phone.LendingPathTest,live.bookworms.phone.NotesPathTest
-          SIXTH: live.bookworms.phone.ClubLibraryPathTest,live.bookworms.phone.MeetingsPathTest
+          SIXTH: live.bookworms.phone.AlertsPathTest,live.bookworms.phone.ClubLibraryPathTest,live.bookworms.phone.MeetingsPathTest
           SEVENTH: live.bookworms.phone.FindPathTest,live.bookworms.phone.VotePathTest
           NINTH: live.bookworms.phone.NotificationsPathTest,live.bookworms.phone.PastBooksPathTest,live.bookworms.phone.QuotesPathTest,live.bookworms.phone.SharePathTest,live.bookworms.phone.StacksPathTest
-          TENTH: live.bookworms.phone.AlertsPathTest,live.bookworms.phone.ShowingPathTest,live.bookworms.phone.YourPagePathTest
+          TENTH: live.bookworms.phone.ShowingPathTest,live.bookworms.phone.YourPagePathTest
         run: |
           case "$PHONE" in
             first) these="class=$FIRST" ;;
