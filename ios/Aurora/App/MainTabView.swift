@@ -145,7 +145,7 @@ struct MainTabView: View {
         // notification settings, then a time-zone save) and the profanity setting, and on
         // a fresh install showed ~35 s late. The filter applies when rows draw and starts on,
         // so the list can load before it.
-        .task { await notifications.refresh() }
+        .task { await notifications.refreshIfStale() }
         .task { await notifications.loadProfanitySetting() }
         .task { await push.attach(api: api) }
         .onChange(of: push.received) { _, _ in Task { await notifications.refresh() } }
@@ -176,7 +176,7 @@ struct MainTabView: View {
         }
         .environment(\.auroraAPI, api)
         // New achievements are stamped on screen moments after what earned them (AchievementCenter).
-        .achievementUnlocks(api: api, trigger: shelf.version, unread: notifications.badges.unread)
+        .achievementUnlocks(api: api, trigger: shelf.version, unread: notifications.known?.unread)
         // Make it yours once, or What's new after an update (its list comes from the website).
         .opensAtStart(api: api) { makeItYours = .byItself }
         // "A newer version is out" on Home and in Settings (checked again when the app comes back),
@@ -208,10 +208,10 @@ struct MainTabView: View {
                     // Logs made from a widget while the app couldn't save them.
                     await WidgetActions.flush()
                     // A timer started, paused or stopped on the website (or the Lock Screen).
-                    await readingTimer.refresh()
+                    await readingTimer.refreshIfStale()
                     await shelf.load()
                 }
-                Task { await notifications.refresh() }
+                Task { await notifications.refreshIfStale() }
                 Task { await AppUpdateCheck.shared.refresh() }
             }
         }

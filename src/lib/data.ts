@@ -568,8 +568,9 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
 
   // Everything that only needs the book's id goes in one round trip. Only the series
   // neighbours (which need the book's series id) wait for a second one.
-  const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe, collectsRow] = await Promise.all([
-    supabase.from("books").select(BOOK_PAGE_COLUMNS).eq("id", bookId).maybeSingle(),
+  const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe] = await Promise.all([
+    // With the entry this one was joined into.
+    supabase.from("books").select(`${BOOK_PAGE_COLUMNS}, merged_into`).eq("id", bookId).maybeSingle(),
     supabase
       .from("user_books")
       .select(`${SHELF_COPY_COLUMNS}, own_genre, own_series_name, own_series_position`)
@@ -605,8 +606,6 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .limit(50),
     // Who added a book isn't readable; only whether it was you.
     supabase.rpc("book_added_by_me", { p_book: bookId }),
-    // A trade's single issues, and the entry this one was joined into.
-    supabase.from("books").select("collects_metron_ids, collects_label, gcd_id, merged_into").eq("id", bookId).maybeSingle(),
   ]);
   if (!bookRow.data) return null;
   type BookExtras = {
@@ -614,24 +613,21 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     comic_kind: ComicKind | null;
     issue_number: string | null;
     metron_series_id: string | null;
+    collects_metron_ids: string[] | null;
+    collects_label: string | null;
+    gcd_id: string | null;
+    merged_into: string | null;
   };
-  const { series_slug, comic_kind, issue_number, metron_series_id, ...book } = bookRow.data as unknown as BookRow & BookExtras;
+  const { series_slug, comic_kind, issue_number, metron_series_id, collects_metron_ids, collects_label, gcd_id, merged_into, ...book } =
+    bookRow.data as unknown as BookRow & BookExtras;
 
-  const trade = collectsRow.error
-    ? null
-    : (collectsRow.data as {
-        collects_metron_ids: string[] | null;
-        collects_label: string | null;
-        gcd_id: string | null;
-        merged_into?: string | null;
-      } | null);
   // The label alone when Metron didn't know the issues (nothing to count as read then).
-  const collects: CollectsProgress | null = trade?.collects_label
+  const collects: CollectsProgress | null = collects_label
     ? {
-        ...(trade.collects_metron_ids?.length
-          ? await collectsProgress(supabase, viewer.id, trade.collects_metron_ids, trade.collects_label)
-          : { label: trade.collects_label, total: 0, read: 0 }),
-        gcdId: trade.gcd_id ?? null,
+        ...(collects_metron_ids?.length
+          ? await collectsProgress(supabase, viewer.id, collects_metron_ids, collects_label)
+          : { label: collects_label, total: 0, read: 0 }),
+        gcdId: gcd_id,
       }
     : null;
   const comic: BookComic | null = comic_kind
@@ -696,7 +692,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     comic,
     collects,
     series,
-    mergedInto: trade?.merged_into ?? null,
+    mergedInto: merged_into,
   };
 }
 

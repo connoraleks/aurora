@@ -114,7 +114,9 @@ struct ClubsView: View {
         }
         .onChange(of: joining) { _, open in if !open { inviteCode = "" } }
         // A club invite just arrived (or was withdrawn): show it without a pull to refresh.
-        .onChange(of: notifications?.badges.clubsTotal) { _, _ in Task { await loadInvites() } }
+        .onChange(of: notifications?.known?.clubsTotal) { old, new in
+            if Freshness.markChanged(from: old, to: new) { Task { await loadInvites() } }
+        }
     }
 
     /// Laid out like a book's page (BookPageLayout), as on the website: the header, invites
@@ -244,7 +246,7 @@ struct ClubsView: View {
     }
 
     private func reloadIfStale() async {
-        if Freshness.needsReload(lastLoaded: data.lastLoaded) { await load() }
+        await data.loads.runIfStale(since: { data.lastLoaded }) { await fetch() }
     }
 
     /// Loads everything again, once more if it is already on its way.

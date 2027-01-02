@@ -29,6 +29,8 @@ final class ReadingTimerStore {
     }
 
     @ObservationIgnored private var api: AuroraAPI?
+    @ObservationIgnored private let loads = SoloLoad()
+    @ObservationIgnored private var lastLoaded: Date?
 
     /// Connects the store to the signed-in account and reads the timer.
     func attach(api: AuroraAPI) async {
@@ -38,7 +40,12 @@ final class ReadingTimerStore {
     }
 
     /// Reads the timer from the account (it may have been started, paused or stopped on the website).
-    func refresh() async {
+    func refresh() async { await loads.run { await self.fetch() } }
+
+    /// As the app opens or comes to the front.
+    func refreshIfStale() async { await loads.runIfStale(since: { lastLoaded }) { await self.fetch() } }
+
+    private func fetch() async {
         guard let api else { return }
         do {
             if let found = try await api.readingTimer() {
@@ -49,6 +56,7 @@ final class ReadingTimerStore {
             } else {
                 timer = nil
             }
+            lastLoaded = .now
             syncActivity()
         } catch {
             // Offline, or the table isn't deployed yet: keep what's showing.
@@ -119,6 +127,7 @@ final class ReadingTimerStore {
     func reset() {
         timer = nil
         api = nil
+        lastLoaded = nil
         syncActivity()
     }
 

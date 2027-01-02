@@ -31,7 +31,7 @@ struct PastBooksSheet: View {
         let book: BookCandidate
         var when = ClubPastBooks.When()
         /// Any edition of a book is the same one here.
-        var id: String { ClubRoom.titleKey(book.title) }
+        var id: String { ClubPastBooks.key(book.title, book.authors) }
     }
 
     var body: some View {
@@ -80,10 +80,10 @@ struct PastBooksSheet: View {
     }
 
     @ViewBuilder private func row(_ book: BookCandidate) -> some View {
-        if let there = place(of: book.title) {
+        if let there = place(of: book) {
             PickRow(title: book.title, authors: book.authors, coverURL: book.coverUrl, detail: book.publishedYear.map(String.init), action: there)
-        } else if isPicked(book.title) {
-            PickRow(book, action: ClubPastBooks.taken, label: "\(ClubPastBooks.unpick) \(book.title)", on: true) { leaveOut(book.title) }
+        } else if isPicked(book) {
+            PickRow(book, action: ClubPastBooks.taken, label: "\(ClubPastBooks.unpick) \(book.title)", on: true) { leaveOut(book) }
         } else {
             PickRow(book, action: ClubPastBooks.pick) {
                 // Ready for the next one.
@@ -93,16 +93,16 @@ struct PastBooksSheet: View {
     }
 
     /// Where the club has a book already, in any edition.
-    private func place(of title: String) -> String? {
-        let key = ClubRoom.titleKey(title)
-        if let current, ClubRoom.titleKey(current.title) == key { return ClubPastBooks.reading }
-        return finished.contains { ClubRoom.titleKey($0.title) == key } ? ClubPastBooks.onShelf : nil
+    private func place(of book: BookCandidate) -> String? {
+        let key = Picked(book: book).id
+        if let current, ClubPastBooks.key(current.title, current.authors) == key { return ClubPastBooks.reading }
+        return finished.contains { ClubPastBooks.key($0.title, $0.authors) == key } ? ClubPastBooks.onShelf : nil
     }
 
-    private func isPicked(_ title: String) -> Bool { picked.contains { $0.id == ClubRoom.titleKey(title) } }
+    private func isPicked(_ book: BookCandidate) -> Bool { picked.contains { $0.id == Picked(book: book).id } }
 
     @discardableResult private func pick(_ book: BookCandidate) -> Bool {
-        guard !isPicked(book.title) else { return true }
+        guard !isPicked(book) else { return true }
         guard picked.count < ClubPastBooks.atOnce else {
             error = FormError(ClubPastBooks.tooMany)
             return false
@@ -113,9 +113,9 @@ struct PastBooksSheet: View {
         return true
     }
 
-    private func leaveOut(_ title: String) {
+    private func leaveOut(_ book: BookCandidate) {
         error = nil
-        Motion.run { picked.removeAll { $0.id == ClubRoom.titleKey(title) } }
+        Motion.run { picked.removeAll { $0.id == Picked(book: book).id } }
     }
 
     // MARK: Picked
@@ -128,7 +128,7 @@ struct PastBooksSheet: View {
                 ForEach($picked) { $one in
                     VStack(alignment: .leading, spacing: 4) {
                         PickRow(title: one.book.title, authors: one.book.authors, coverURL: one.book.coverUrl, action: ClubPastBooks.unpick) {
-                            leaveOut(one.book.title)
+                            leaveOut(one.book)
                         }
                         ReadWhenMenus(title: one.book.title, when: $one.when, today: today)
                             // In line with the title.
@@ -162,7 +162,7 @@ struct PastBooksSheet: View {
 
     // MARK: Ideas
 
-    private var left: [ClubRoom.Shared] { ideas.filter { !isPicked($0.book.title) } }
+    private var left: [ClubRoom.Shared] { ideas.filter { !isPicked(BookCandidate($0.book)) } }
 
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 6) {

@@ -69,6 +69,8 @@ struct ComicReaderView: View, ReaderScreen {
         .onChange(of: foldPosture) { _, _ in pageAreaChanged(nil) }
         .modifier(ReaderStageLayers(screen: self))
         .onReaderPage(isDark: true)
+        // The clock and the battery too, white over the black.
+        .preferredColorScheme(.dark)
         .persistentSystemOverlays(stage.showsChrome || stage.cover != nil ? .automatic : .hidden)
         .task { await model.load() }
         .task { await model.presence.keep() }
@@ -84,6 +86,8 @@ struct ComicReaderView: View, ReaderScreen {
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsSettings) { ComicSettingsSheet(model: model) }
         .sheet(isPresented: $showsContents) { ComicContentsSheet(model: model, isPresented: $showsContents) }
+        // As in the book reader: the sheets are over a dark page.
+        .environment(\.readerDepth, 1)
     }
 
     @ViewBuilder private var pages: some View {

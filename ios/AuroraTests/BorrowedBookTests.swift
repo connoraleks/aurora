@@ -35,7 +35,7 @@ final class BorrowedBookTests: XCTestCase {
     /// As when the app starts, or somebody else signs in.
     private func startAgain(as reader: UUID? = nil) async {
         places?.disconnect(reader: me)
-        let lending = BookLendingStore(cloud: sample, defaults: defaults, pace: .init(beat: .milliseconds(20), patience: .seconds(5), silence: 0.2))
+        let lending = BookLendingStore(cloud: sample, defaults: defaults, pace: .init(beat: .milliseconds(20), ownBeat: .milliseconds(20), patience: .seconds(5), silence: 0.2))
         places = BookPlaces(cloud: CloudLibrary(defaults: defaults), servers: HomeServerStore(records: PlaceRecords("servers", signIns: MemorySignIns(), folder: folder)),
                             dropbox: DropboxStore(key: nil, records: PlaceRecords("dropbox", signIns: MemorySignIns(), folder: folder)),
                             lending: lending, defaults: defaults)

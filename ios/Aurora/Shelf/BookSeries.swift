@@ -39,18 +39,17 @@ struct SeriesSibling: Decodable, Identifiable, Equatable {
     enum CodingKeys: String, CodingKey { case id, title, seriesPosition = "series_position" }
 }
 
+/// Where a book is in its series, and the series' other books.
+struct BookSeries: Equatable {
+    let info: BookSeriesInfo
+    let siblings: [SeriesSibling]
+}
+
 extension AuroraAPI {
-    func bookSeries(_ bookId: UUID) async throws -> (BookSeriesInfo, [SeriesSibling])? {
-        let rows: [BookSeriesInfo] = try await client
-            .from("books")
-            .select(Reads.bookPageColumns)
-            .eq("id", value: bookId.uuidString)
-            .limit(1)
-            .execute()
-            .value
-        guard let info = rows.first, info.label != nil else { return nil }
-        guard let seriesId = info.hardcoverSeriesId else { return (info, []) }
-        let siblings: [SeriesSibling] = try await client
+    /// The other books of its series in the catalog.
+    func seriesSiblings(_ info: BookSeriesInfo, of bookId: UUID) async -> [SeriesSibling] {
+        guard info.label != nil, let seriesId = info.hardcoverSeriesId else { return [] }
+        let siblings: [SeriesSibling]? = try? await client
             .from("books")
             .select("id, title, series_position")
             .eq("hardcover_series_id", value: seriesId.value)
@@ -59,37 +58,31 @@ extension AuroraAPI {
             .limit(12)
             .execute()
             .value
-        return (info, siblings)
+        return siblings ?? []
     }
 }
 
 /// "Book 3 of 9 in …", a Hardcover link, and the other books of the series in the catalog.
 /// Shows nothing for books that aren't part of a known series.
 struct SeriesLineView: View {
-    let api: AuroraAPI
-    let bookId: UUID
-    /// Centered under a title, or leading inside a card.
-    var alignment: HorizontalAlignment = .center
-    @State private var info: BookSeriesInfo?
-    @State private var siblings: [SeriesSibling] = []
+    let series: BookSeries?
 
     var body: some View {
-        VStack(alignment: alignment, spacing: 8) {
-            if let info, let label = info.label {
+        VStack(alignment: .leading, spacing: 8) {
+            if let series, let label = series.info.label {
                 HStack(spacing: 6) {
                     Text(label)
-                    if let url = info.hardcoverURL {
+                    if let url = series.info.hardcoverURL {
                         Text("·")
                         Link("Hardcover", destination: url).underline()
                     }
                 }
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
-                .multilineTextAlignment(alignment == .leading ? .leading : .center)
-                if !siblings.isEmpty {
+                if !series.siblings.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(siblings) { book in
+                            ForEach(series.siblings) { book in
                                 NavigationLink(value: BookRoute(bookId: book.id)) {
                                     Chip(text: Self.siblingLabel(book))
                                 }
@@ -99,12 +92,6 @@ struct SeriesLineView: View {
                         .padding(.horizontal, 4)
                     }
                 }
-            }
-        }
-        .task(id: bookId) {
-            if let found = try? await api.bookSeries(bookId) {
-                info = found.0
-                siblings = found.1
             }
         }
     }

@@ -106,7 +106,7 @@ final class ComicReaderModel {
     var preferences = ComicPreferences.load() {
         didSet {
             preferences.save()
-            UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            keepAwakeIfNeeded()
             relayout()
         }
     }
@@ -121,6 +121,7 @@ final class ComicReaderModel {
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let sessions: SessionLog
     @ObservationIgnored private let syncer: ProgressSyncer?
+    @ObservationIgnored private let awake = KeepAwake()
     /// "Reading now" for friends.
     @ObservationIgnored let presence: ReadingPresence
     @ObservationIgnored private var reading: ReadingSession?
@@ -240,7 +241,7 @@ final class ComicReaderModel {
             nextUp = ComicRun.next(after: book, in: library.books)
             loadState = .ready(document)
             updateTimeLeft()
-            UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            keepAwakeIfNeeded()
             if !isPlaceKnown {
                 Task { if let late = await place.place() { offer(late, unopened: unopened) } }
             }
@@ -435,7 +436,10 @@ final class ComicReaderModel {
         guard shown != page, shown >= 0, shown < max(1, pageCount) else { return }
         page = shown
         let now = Date()
-        if !isBookClosed { touchSession(at: now) }
+        if !isBookClosed {
+            touchSession(at: now)
+            keepAwakeIfNeeded()
+        }
         // A peek elsewhere in the comic isn't saved or synced until the reader settles in
         // there, as in the book reader; closing the comic returns them to their place.
         let isReading = browsing.record(
@@ -503,14 +507,16 @@ final class ComicReaderModel {
         PlaceSync.shared.closing()
         let sitting = endSession()
         presence.end()
-        UIApplication.shared.isIdleTimerDisabled = false
+        awake.update(nil)
         return sitting
     }
 
     func resume() {
-        if case .ready = loadState { UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake }
+        if case .ready = loadState { keepAwakeIfNeeded() }
         presence.ping()
     }
+
+    private func keepAwakeIfNeeded() { awake.update(preferences.keepAwake ? .reading : nil) }
 
     private func touchSession(at now: Date) {
         if let current = reading, now.timeIntervalSince(lastActivity) > Self.sessionIdleGap {

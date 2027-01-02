@@ -32,6 +32,7 @@ struct BookDetailView: View {
     @State private var model = BookPageModel()
     @State private var events: [ProgressEvent] = []
     @State private var comic: BookComic?
+    @State private var series: BookSeries?
     /// For a trade: the single issues it collects and how many were read that way.
     @State private var collects: CollectsProgress?
     @State private var backdrop: UIImage?
@@ -184,9 +185,7 @@ struct BookDetailView: View {
                 catalogBook = try? await api.book(bookId)
                 catalogLoaded = true
             }
-            comic = try? await api.comicDetails(bookId: bookId)
-            // Trades from comic search and from the Books tab alike; never a single issue.
-            if comic?.kind != .issue { collects = await api.comicCollects(bookId: bookId) }
+            await loadFacts(bookId)
             if let image = deviceCover {
                 backdrop = image
             } else if let url = pageBook?.coverURL {
@@ -950,11 +949,11 @@ struct BookDetailView: View {
     @ViewBuilder
     private func aboutCard(_ book: PageBook) -> some View {
         if let details = model.details, details.hasAbout || model.ratings?.isEmpty == false {
-            BookAboutCard(api: api, bookId: book.id, details: details, ratings: model.ratings, collects: collects, readersOpen: $readersOpen)
+            BookAboutCard(details: details, ratings: model.ratings, series: series, collects: collects, readersOpen: $readersOpen)
         } else {
             // No description or ratings to show: the series (and a trade's issues) still get their line.
             VStack(alignment: .leading, spacing: 8) {
-                SeriesLineView(api: api, bookId: book.id, alignment: .leading)
+                SeriesLineView(series: series)
                 if let collects { CollectsLine(collects: collects) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1210,8 +1209,20 @@ struct BookDetailView: View {
 
     private func reloadComic(_ entry: ShelfEntry) async {
         await shelf.refresh()
-        comic = try? await api.comicDetails(bookId: entry.bookId)
-        if comic?.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
+        await loadFacts(entry.bookId)
+    }
+
+    /// Its series, and what kind of comic it is.
+    private func loadFacts(_ bookId: UUID) async {
+        let facts = try? await api.bookFacts(bookId)
+        var found = facts?.comic
+        if found != nil { found?.addedByMe = await api.bookAddedByMe(bookId: bookId) }
+        comic = found
+        guard let facts else { return }
+        async let siblings = api.seriesSiblings(facts.series, of: bookId)
+        // Trades from comic search and from the Books tab alike; never a single issue.
+        if comic?.kind != .issue { collects = await api.comicCollects(facts.collected) }
+        series = BookSeries(info: facts.series, siblings: await siblings)
     }
 
     /// Shows the new status at once; if it doesn't save, the last saved one comes back (also

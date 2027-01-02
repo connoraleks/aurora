@@ -92,6 +92,7 @@ final class ReaderModel {
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let sessions: SessionLog
     @ObservationIgnored private let syncer: ProgressSyncer?
+    @ObservationIgnored private let awake = KeepAwake()
     @ObservationIgnored private let api: AuroraAPI?
     /// "Reading now" for friends.
     @ObservationIgnored var presence: ReadingPresence
@@ -282,7 +283,10 @@ final class ReaderModel {
         if let progress = session?.progress { percent = progress.percent(at: position) }
         chapter = chapterTitle(for: position) ?? chapter
         updatePages(info, at: position)
-        if !isBookClosed { touchSession(at: now) }
+        if !isBookClosed {
+            touchSession(at: now)
+            if moved { keepAwakeIfNeeded() }
+        }
 
         // A peek elsewhere in the book (contents, a link) isn't saved or synced until the
         // reader settles in there; closing the book returns them to their place.
@@ -487,7 +491,7 @@ final class ReaderModel {
         save()
         recaps.pause()
         leavePresence()
-        UIApplication.shared.isIdleTimerDisabled = false
+        awake.update(nil)
         // Closed on its cover, the book kept no sitting: the narrator is being heard, so it does now.
         isBookClosed = false
         return true
@@ -589,7 +593,7 @@ final class ReaderModel {
         let sitting = endSession()
         leavePresence()
         recaps.pause()
-        UIApplication.shared.isIdleTimerDisabled = false
+        awake.update(nil)
         return sitting
     }
 
@@ -600,9 +604,10 @@ final class ReaderModel {
         library.handOver(from: bookId)
     }
 
-    /// The screen stays on while the setting says so, or while reading along with an audiobook.
+    /// The screen stays on while the setting says so and pages turn, or while reading along with an
+    /// audiobook.
     private func keepAwakeIfNeeded() {
-        UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake || readAlong.keepsScreenOn
+        awake.update(readAlong.keepsScreenOn ? .narrator : preferences.keepAwake ? .reading : nil)
     }
 
     /// Resumes keep-awake when the app comes back to the foreground.

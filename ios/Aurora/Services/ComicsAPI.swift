@@ -70,19 +70,8 @@ extension AuroraAPI {
     /// trade came from comic search (Metron) or the Books tab (the website links those through
     /// the Grand Comics Database). Nil for anything else.
     /// When Metron didn't know the issues there's only the label, and nothing to count.
-    func comicCollects(bookId: UUID) async -> CollectsProgress? {
-        struct Row: Decodable {
-            let collects_metron_ids: [String]?
-            let collects_label: String?
-            let gcd_id: String?
-        }
-        let found: Row? = try? await client.from("books")
-            .select("collects_metron_ids, collects_label, gcd_id")
-            .eq("id", value: bookId.uuidString)
-            .single()
-            .execute()
-            .value
-        guard let row = found, let label = row.collects_label, !label.isEmpty else { return nil }
+    func comicCollects(_ row: BookFacts.Collected) async -> CollectsProgress? {
+        guard let label = row.collects_label, !label.isEmpty else { return nil }
         let ids = row.collects_metron_ids ?? []
         guard !ids.isEmpty, let me = try? await currentUserId() else {
             return CollectsProgress(label: label, total: ids.count, read: 0, gcdId: row.gcd_id)
@@ -100,8 +89,7 @@ extension AuroraAPI {
 
     /// Marks every issue of the book's series up to `through` read (as past reads).
     func catchUpComics(bookId: UUID, through: Double, finishedOn day: String?) async throws -> Int {
-        let comic = try await comicDetails(bookId: bookId)
-        guard let comic, let seriesId = comic.metronSeriesId, let name = comic.seriesName else {
+        guard let comic = try await bookFacts(bookId)?.comic, let seriesId = comic.metronSeriesId, let name = comic.seriesName else {
             throw SocialError.message("This comic isn't linked to a series.")
         }
         struct Request: Encodable {
@@ -143,27 +131,20 @@ extension AuroraAPI {
         return added
     }
 
-    /// A catalog book's comic details, or nil for a prose book (or before the comics migration).
-    func comicDetails(bookId: UUID) async throws -> BookComic? {
-        async let rows = comicRows(bookId: bookId)
-        async let mine = bookAddedByMe(bookId: bookId)
-        guard var row = await rows.first, row.comicKind != nil else { return nil }
-        row.addedByMe = await mine
-        return row
-    }
-
-    private func comicRows(bookId: UUID) async -> [BookComic] {
-        (try? await client
+    /// A catalog book's series, comic details and what it collects, in one ask.
+    func bookFacts(_ bookId: UUID) async throws -> BookFacts? {
+        let rows: [BookFacts] = try await client
             .from("books")
             .select(Reads.bookPageColumns)
             .eq("id", value: bookId.uuidString)
             .limit(1)
             .execute()
-            .value) ?? []
+            .value
+        return rows.first
     }
 
     /// Whether the signed-in reader added this book. Who added it isn't for other readers to see.
-    private func bookAddedByMe(bookId: UUID) async -> Bool {
+    func bookAddedByMe(bookId: UUID) async -> Bool {
         struct Params: Encodable { let p_book: UUID }
         let mine: Bool? = try? await client.rpc("book_added_by_me", params: Params(p_book: bookId)).execute().value
         return mine ?? false
@@ -180,6 +161,28 @@ extension AuroraAPI {
         } catch {
             throw SocialError.message("Someone already set what kind of book this is.")
         }
+    }
+}
+
+/// What a book's page reads from the catalog's row: each part picks its own columns from it.
+struct BookFacts: Decodable {
+    let series: BookSeriesInfo
+    /// Nil for a prose book.
+    let comic: BookComic?
+    let collected: Collected
+
+    /// The single issues a trade holds.
+    struct Collected: Decodable {
+        let collects_metron_ids: [String]?
+        let collects_label: String?
+        let gcd_id: String?
+    }
+
+    init(from decoder: Decoder) throws {
+        series = try BookSeriesInfo(from: decoder)
+        let comic = try BookComic(from: decoder)
+        self.comic = comic.comicKind == nil ? nil : comic
+        collected = try Collected(from: decoder)
     }
 }
 

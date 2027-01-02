@@ -11,7 +11,7 @@ Book files never pass through us. The rules are ours and the storage is the owne
 |---|---|
 | Our database (`20270405000200_book_file_lending.sql`, `20270405000400_one_copy_each.sql`) | Knows which books are shared with which club, who has one open or offline, and the address of each in its owner's iCloud. Gives that address only with a copy. |
 | The owner's iPhone (`BookLendingStore`, `CloudShares`) | Puts a copy in their own iCloud, and takes it out once nothing is shared from it. |
-| The borrower's iPhone (`OpenCopy`, `RemoteFile`) | Asks for a copy, reads the book from there, says every ten seconds that it is still open, and closes when told to. |
+| The borrower's iPhone (`OpenCopy`, `RemoteFile`) | Asks for a copy, reads the book from there, says every ten seconds (twenty for your own copy) that it is still open, and closes when told to. |
 | The website | Shows and manages all of it. It has no reader, and sharing starts on the iPhone. |
 
 ## How many copies there are

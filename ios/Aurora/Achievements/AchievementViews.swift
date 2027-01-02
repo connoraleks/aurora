@@ -377,14 +377,15 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
     /// Checks again when this changes (the shelf reloaded after logging progress).
     let trigger: Trigger
     /// Unread notifications: a cheer or a reply that arrives may have earned one too.
-    let unread: Int
+    /// Nil until the counts have arrived.
+    let unread: Int?
     private var center = AchievementCenter.shared
     private var finish = FinishMoment.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(api: AuroraAPI, trigger: Trigger, unread: Int) {
+    init(api: AuroraAPI, trigger: Trigger, unread: Int?) {
         self.api = api
         self.trigger = trigger
         self.unread = unread
@@ -493,7 +494,7 @@ private extension Array {
 }
 
 extension View {
-    func achievementUnlocks<T: Equatable>(api: AuroraAPI, trigger: T, unread: Int) -> some View {
+    func achievementUnlocks<T: Equatable>(api: AuroraAPI, trigger: T, unread: Int?) -> some View {
         modifier(AchievementUnlockOverlay(api: api, trigger: trigger, unread: unread))
     }
 }
