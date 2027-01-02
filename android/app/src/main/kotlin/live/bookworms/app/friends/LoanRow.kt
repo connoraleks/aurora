@@ -38,9 +38,10 @@ internal fun rememberLoanMoves(store: LendingStore, today: String): LoanMoves {
 
 /** "I gave it back" and, near the day, "Two more weeks" (ReturnButtons on the iPhone). */
 @Composable
-internal fun ReturnPills(loan: Borrowing, moves: LoanMoves) = Pills {
+internal fun ReturnPills(loan: Borrowing, moves: LoanMoves, more: @Composable () -> Unit = {}) = Pills {
     SmallPill("I gave it back", { moves.back(loan.id) }, says = "I gave it back: ${loan.book.title}", enabled = !moves.busy)
     if (Lending.moreTime(loan, moves.today)) SmallPill("Two more weeks", { moves.longer(loan.id) }, says = "Two more weeks: ${loan.book.title}", enabled = !moves.busy)
+    more()
 }
 
 /** A friend who asked for a book of yours, or a book that should go back soon (LoanInboxRow on the iPhone). Its cover leads to your copy. */

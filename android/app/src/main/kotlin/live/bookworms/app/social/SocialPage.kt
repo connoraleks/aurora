@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -24,7 +25,6 @@ import live.bookworms.app.book.BookPageLayout
 import live.bookworms.app.clubs.ClubsHere
 import live.bookworms.app.clubs.clubsPart
 import live.bookworms.app.clubs.now
-import live.bookworms.app.design.Hint
 import live.bookworms.app.design.Segments
 import live.bookworms.app.design.Theme
 import live.bookworms.app.friends.ActivityStore
@@ -42,6 +42,9 @@ import live.bookworms.app.friends.friendsPart
 import live.bookworms.app.friends.moment
 import live.bookworms.app.friends.rememberSentMoves
 import live.bookworms.app.library.Adding
+import live.bookworms.app.messages.ChatsStore
+import live.bookworms.app.messages.NewMessageSheet
+import live.bookworms.app.messages.chatsPart
 import live.bookworms.app.shell.LongPage
 import live.bookworms.app.shell.TabTitle
 import live.bookworms.rules.Badges
@@ -49,9 +52,9 @@ import live.bookworms.rules.Badges
 /** The three parts of Social. */
 enum class SocialPart { Friends, Clubs, Messages }
 
-/** Your friends, your clubs and your messages behind one switch (SocialView on the iPhone). [covers]: swear words are covered. [cheers]: you came for the newest cheer you got, and once it's found, [cheered]. [badges]: how much is new in each part. The [league]'s page is a [board] away. What friends sent you is in [notes], what you read together in [buddies], what you'd lend each other in [loans], and a book of it gets to yours by [adding]. */
+/** Your friends, your clubs and your messages behind one switch (SocialView on the iPhone). [covers]: swear words are covered. [cheers]: you came for the newest cheer you got, and once it's found, [cheered]. [badges]: how much is new in each part. The [league]'s page is a [board] away. What friends sent you is in [notes], what you read together in [buddies], what you'd lend each other in [loans], and a book of it gets to yours by [adding]. Your chats are in [messages]. */
 @Composable
-fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityStore, friends: FriendStore, doors: PeopleDoors, covers: Boolean, clubs: ClubsHere, league: LeagueStore, board: () -> Unit, notes: NotesStore, buddies: BuddyStore, loans: LendingStore, adding: Adding, toTop: Int = 0, now: () -> Instant = Instant::now, cheers: Boolean = false, cheered: () -> Unit = {}, badges: Badges = Badges()) {
+fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityStore, friends: FriendStore, doors: PeopleDoors, covers: Boolean, clubs: ClubsHere, league: LeagueStore, board: () -> Unit, notes: NotesStore, buddies: BuddyStore, loans: LendingStore, adding: Adding, messages: ChatsStore, toTop: Int = 0, now: () -> Instant = Instant::now, cheers: Boolean = false, cheered: () -> Unit = {}, badges: Badges = Badges()) {
     val list = rememberLazyListState()
     val seen = remember { toTop }
     LaunchedEffect(toTop) { if (toTop != seen) list.animateScrollToItem(0) }
@@ -77,6 +80,11 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
     }
     var lit by remember { mutableStateOf<String?>(null) }
     if (part == SocialPart.Clubs) Shown { clubs.load() }
+    if (part == SocialPart.Messages) Shown { messages.watch() }
+    val chats by messages.shown.collectAsStateWithLifecycle()
+    /** You're picking whom to write to. */
+    var writing by rememberSaveable { mutableStateOf(false) }
+    if (writing) NewMessageSheet(friends, doors.messages.write, { turn(SocialPart.Friends) }) { writing = false }
     if (part == SocialPart.Friends) {
         Shown { activity.load() }
         Shown { league.load() }
@@ -110,7 +118,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
         LongPage(null, list = list, again = when (part) {
             SocialPart.Friends -> again
             SocialPart.Clubs -> clubsNow.again
-            SocialPart.Messages -> null
+            SocialPart.Messages -> messages::load
         }) { width ->
             item("head") {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -120,7 +128,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
                             // What's new among friends is on the page that's open.
                             SocialPart.Friends -> if (part == it) 0 else badges.friends
                             SocialPart.Clubs -> badges.inClubs
-                            SocialPart.Messages -> 0
+                            SocialPart.Messages -> badges.messages
                         }
                     }, pick = turn)
                 }
@@ -134,7 +142,7 @@ fun SocialPage(part: SocialPart, turn: (SocialPart) -> Unit, activity: ActivityS
                     }
                 })
                 SocialPart.Clubs -> clubsPart(clubsNow, beside)
-                SocialPart.Messages -> item("messages") { Hint("Your messages will be here.") }
+                SocialPart.Messages -> chatsPart(messages, activity.userId, chats, covers, at, doors.messages.chat) { writing = true }
             }
         }
     }

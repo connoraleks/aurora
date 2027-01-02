@@ -174,6 +174,9 @@ object SharedShelves {
 
     fun copiedFrom(from: SharedShelf.CopiedFrom): String = from.owner?.let { "Saved from ${Words.firstName(it.displayName)}'s shelf" } ?: "Saved from a friend's shelf"
 
+    /** What a friend you send it to gets. */
+    fun message(name: String, address: String): String = "My shelf \"$name\": $address"
+
     // What the database refuses, by the name in its [message]
 
     fun shareError(message: String?): String = when {

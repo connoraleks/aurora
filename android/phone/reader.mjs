@@ -1,4 +1,4 @@
-// Makes fifty readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
+// Makes fifty-two readers on the local Supabase for the phone tests (android/phone-test.sh). One comes back
 // to a picture, the Rainy window theme and a book on each shelf, one reads on in a book with pages and
 // chapters and an audiobook, one has a series to keep in order, one makes a shelf of their own, one makes
 // stacks and has finished enough for a keepsake, one moves books by dragging, one sets goals, one changes their settings and deletes their account, one has no books yet,
@@ -356,12 +356,20 @@ await addCopies(telling.id, await addBooks(telling.id, [{ title: "The Salt Alman
 await addCopies(hearing.id, await addBooks(hearing.id, [{ title: "The Copper Tide", authors: ["Jory Penhale"], page_count: 200 }]), { "The Copper Tide": midway });
 await add("friendships", { requester_id: telling.id, addressee_id: hearing.id, status: "accepted", responded_at: new Date().toISOString() });
 
+// The names ChatPathTest looks for: friends who read the same book, one of them further along.
+const writing = await signUp("Ronan Vey");
+const answering = await signUp("Sabine Holloway");
+const signal = await addBooks(writing.id, [{ title: "The Night Signal", authors: ["Edda Brook"], page_count: 200 }]);
+await addCopies(writing.id, signal, { "The Night Signal": midway });
+await addCopies(answering.id, signal, { "The Night Signal": { ...midway, progress_percent: 60 } });
+await add("friendships", { requester_id: writing.id, addressee_id: answering.id, status: "accepted", responded_at: new Date().toISOString() });
+
 // Everybody has every achievement already and has seen it, or the card for a new one would lie over what a test
 // looks at. Two have yet to get their first: it's what their tests are about.
 const stamps = await ask("/rest/v1/achievements?select=key,thresholds,yearly", "GET");
 const year = new Date().getFullYear();
 const seen_at = "2026-01-01T12:00:00Z";
-for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling, sharing, following, racing, chasing, sending, receiving, pacing, keeping, lending, borrowing, gathering, visiting, giving, wishing, remembering, listening, telling, hearing]) {
+for (const who of [back, booked, shelving, stacking, arranging, dragging, aiming, settling, finding, asking, asked, stranger, dressing, watching, earning, making, starting, joining, leading, trailing, hosting, coming, deciding, voting, running, ranking, adding, opening, counting, helping, furnishing, calling, sharing, following, racing, chasing, sending, receiving, pacing, keeping, lending, borrowing, gathering, visiting, giving, wishing, remembering, listening, telling, hearing, writing, answering]) {
   const has = [stacking, earning].includes(who) ? stamps.filter((stamp) => stamp.key !== "bookworm") : stamps;
   await add("user_achievements", has.flatMap(({ key, thresholds, yearly }) =>
     (yearly ? [year - 1, year, year + 1] : thresholds.map((_, i) => i + 1)).map((level) => ({ user_id: who.id, key, level, earned_at: seen_at, seen_at, backfilled: true }))));
@@ -418,5 +426,7 @@ const args = {
   listeningEmail: listening.email, listeningPassword: listening.password, listeningUserId: listening.id,
   tellingEmail: telling.email, tellingPassword: telling.password, tellingUserId: telling.id,
   hearingEmail: hearing.email, hearingPassword: hearing.password, hearingUserId: hearing.id,
+  writingEmail: writing.email, writingPassword: writing.password, writingUserId: writing.id,
+  answeringEmail: answering.email, answeringPassword: answering.password, answeringUserId: answering.id,
 };
 console.log(Object.entries(args).map(([name, value]) => `-Pandroid.testInstrumentationRunnerArguments.${name}=${value}`).join(" "));

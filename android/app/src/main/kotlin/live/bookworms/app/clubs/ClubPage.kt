@@ -43,9 +43,11 @@ import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.search.yours
 import live.bookworms.app.shell.InSight
 import live.bookworms.app.shell.SubPage
+import live.bookworms.rules.Chat
 import live.bookworms.rules.ClubPlace
 import live.bookworms.rules.ClubTab
 import live.bookworms.rules.ClubTabs
+import live.bookworms.rules.ClubWords
 
 /** What a page about a club has to go by. [mine] is your copy of the book it's on, and [places] is where everyone is in that, you as your library says it. */
 internal class AtClub(val known: KnownClub, val books: List<ShelfRow>?, val mine: ShelfRow?, val places: List<ClubPlace>?, /** The color of the book, for a club without one. */ val light: GlowArt?)
@@ -88,10 +90,10 @@ internal fun WithYourCopies(books: List<ShelfRow>?, page: @Composable () -> Unit
  * A club's page (ClubView on the iPhone): its name under the books it read, and three tabs that stay
  * in sight. Reading has its book, everyone's place in that and what waits for you, Shelf what it read
  * together, and Members them and what they earned. All of it is in the club's own color, or without
- * one lit by the book. Your own place is your library's to say.
+ * one lit by the book. Your own place is your library's to say. [covers]: swear words are covered.
  */
 @Composable
-fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, back: () -> Unit) {
+fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf: ShelfModel, me: String, doors: ClubDoors, now: () -> Instant = Instant::now, covers: Boolean = true, back: () -> Unit) {
     val starting = rememberSaving("start the club's book")
     val zone = ZoneId.systemDefault()
     val today = now().atZone(zone).toLocalDate().toString()
@@ -124,7 +126,7 @@ fun ClubPage(model: ClubModel, reads: ClubReads, meetings: MeetingsModel, shelf:
                         tab = it
                     }
                     when (tab) {
-                        ClubTab.Reading -> ReadingTab(at, club, me, coming, today, zone, own, next.busy, doors, { meeting, answer -> meetings.answer(meeting.id, answer) }, { book, day -> next.run { reads.start(book, club.current?.id, day) } }) { dating = it.id }
+                        ClubTab.Reading -> ReadingTab(at, club, me, coming, today, zone, known.numbers.chat?.chat?.takeIf(model::shows)?.let { chat -> ClubWords.chat(chat.last?.let { Chat.preview(chat, me, covers, zone) }) }, own, next.busy, doors, { meeting, answer -> meetings.answer(meeting.id, answer) }, { book, day -> next.run { reads.start(book, club.current?.id, day) } }) { dating = it.id }
                         ClubTab.Shelf -> ShelfTab(club, known, me, today, zone, doors)
                         ClubTab.Members -> MembersTab(at, club, board, me, doors)
                     }
@@ -147,4 +149,4 @@ internal fun NoClub(known: KnownClub, again: () -> Unit) = when {
 }
 
 /** What waits for you on Reading, as far as that's known. */
-private fun KnownClub.waits(club: Club) = ClubTabs.readingWaits(numbers.vote?.open?.yours == true, (fresh[club.current?.id] ?: 0) + club.newOnFinished(fresh), reports)
+private fun KnownClub.waits(club: Club) = ClubTabs.readingWaits(numbers.vote?.open?.yours == true, (fresh[club.current?.id] ?: 0) + club.newOnFinished(fresh), reports, numbers.chat?.chat?.waits ?: 0)

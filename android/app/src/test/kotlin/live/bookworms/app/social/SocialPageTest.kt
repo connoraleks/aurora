@@ -61,7 +61,7 @@ class SocialPageTest : OnPeople() {
         service.withClubs()
     }
 
-    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, between, buddies, loans, adding, now = { time }, cheers = cheers, cheered = { cheers = false }) }
+    private fun show() = shows { SocialPage(part, { part = it }, activity, store, doors, covers = true, clubs, league, { opened += "league" }, between, buddies, loans, adding, messages, now = { time }, cheers = cheers, cheered = { cheers = false }) }
     private fun league(title: String) = page.onNode(hasClickAction() and hasText(title))
     private fun SemanticsNodeInteraction.place() = getUnclippedBoundsInRoot()
     private fun later(work: suspend () -> Unit) = page.runOnIdle { page.activity.lifecycleScope.launch { work() } }
@@ -74,7 +74,7 @@ class SocialPageTest : OnPeople() {
         page.onNode(isSelectable() and hasText("Clubs")).performClick()
         appears("Tidewater")
         page.onNode(isSelectable() and hasText("Messages")).performClick()
-        page.onNodeWithText("Your messages will be here.").assertIsDisplayed()
+        page.onNode(isHeading() and hasText("Messages")).assertIsDisplayed()
         page.onNode(isSelectable() and hasText("Friends")).performClick()
         appears("See all 2")
     }
@@ -93,17 +93,17 @@ class SocialPageTest : OnPeople() {
         assertEquals(listOf("person ana_reads", "people", "find people"), opened)
     }
 
-    @Test fun `holding a friend offers their page, the book they're in and their guestbook`() {
+    @Test fun `holding a friend offers their page, a message, the book they're in and their guestbook`() {
         show()
         appears("18 min")
-        for (choice in listOf("View profile", "View book", "Sign guestbook")) {
+        for (choice in listOf("View profile", "Message", "View book", "Sign guestbook")) {
             called("Leo Park, reading Emma for 18 min").performSemanticsAction(SemanticsActions.OnLongClick)
             pick(choice)
         }
-        assertEquals(listOf("person leo_reads", "book emma", "guestbook leo_reads"), opened)
+        assertEquals(listOf("person leo_reads", "write to leo", "book emma", "guestbook leo_reads"), opened)
     }
 
-    @Test fun `a friend nothing is known of has only a page`() {
+    @Test fun `a friend nothing is known of has no book to go to`() {
         service.readers = emptyList()
         service.friendsLogs = emptyList()
         service.around = emptyMap()

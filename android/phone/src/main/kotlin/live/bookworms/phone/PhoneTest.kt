@@ -72,7 +72,8 @@ abstract class PhoneTest {
     protected fun signOut() {
         phone.tap(By.desc("Settings"), Direction.UP)
         phone.sees("Profile")
-        phone.tap("Sign out")
+        phone.toTheEnd()
+        phone.tap(phone.button("Sign out"), Direction.UP)
         phone.sees("Sign out of Book Worms?")
         phone.tap(By.clickable(true).hasDescendant(By.text("Sign out")).hasAncestor(By.hasDescendant(By.text("Cancel"))))
         phone.sees("Welcome in")

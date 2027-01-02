@@ -42,9 +42,9 @@ internal suspend fun reported(send: suspend () -> Unit): Outcome = try {
     Outcome.Failed("Couldn't send the report. Try again.")
 }
 
-/** Tells the people who run Book Worms what's wrong with something (ReportSheet on the iPhone). */
+/** Tells the people who run Book Worms what's wrong with something (ReportSheet on the iPhone). Its [note] says who else sees it, and what of it. */
 @Composable
-fun ReportSheet(title: String, send: suspend (ReportReason, String) -> Outcome, close: () -> Unit) {
+fun ReportSheet(title: String, send: suspend (ReportReason, String) -> Outcome, note: String? = null, close: () -> Unit) {
     var reason by rememberSaveable { mutableStateOf<ReportReason?>(null) }
     val details = rememberTextFieldState()
     var sent by rememberSaveable { mutableStateOf(false) }
@@ -76,6 +76,7 @@ fun ReportSheet(title: String, send: suspend (ReportReason, String) -> Outcome, 
             FormPart(wrong = (saving.answer as? Outcome.Failed)?.words) {
                 GlassField(details, "Anything else we should know? (optional)", lines = 6, keyboard = KeyboardOptions(KeyboardCapitalization.Sentences))
                 PillButton("Send report", { reason?.let { why -> saving.run { send(why, details.text.toString()) } } }, Modifier.fillMaxWidth(), enabled = reason != null, working = saving.busy)
+                if (note != null) Text(note, color = Theme.colors.inkMuted, style = Theme.footnote)
             }
         }
     }

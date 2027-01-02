@@ -47,6 +47,7 @@ internal fun Places.newsDoor(to: String, making: () -> Unit): (() -> Unit)? = wh
     "search" -> ({ select(Tab.Search) })
     "friends" -> ::friends
     "clubs" -> ::clubs
+    "messages" -> ::messages
     "stats" -> ({ open(StatsKey) })
     "goals" -> ({ open(GoalsKey) })
     "league" -> ({ open(LeagueKey()) })

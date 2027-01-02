@@ -51,7 +51,7 @@ abstract class OnShelf : OnPeople() {
         }
         shows {
             CompositionLocalProvider(LocalBookMenu provides menu, LocalPageRoom provides PaddingValues(start = 20.dp, end = 20.dp, bottom = 100.dp)) {
-                ShelfPage(model(id), activity, mine, library, Pickers(yourBooks, finder, adding, service), covers, doors, atReplies, { time }) { opened += "back" }
+                ShelfPage(model(id), activity, mine, library, Pickers(yourBooks, finder, adding, service), store, covers, doors, atReplies, { time }) { opened += "back" }
             }
         }
     }

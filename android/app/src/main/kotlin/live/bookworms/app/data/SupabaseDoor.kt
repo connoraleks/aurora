@@ -38,7 +38,7 @@ import live.bookworms.app.auth.SealedVerifier
  * wrong, and how rows are read. [folder] holds the sealed sign-in. [fault] hears the kind and code
  * of what's broken, and of nothing else that goes wrong.
  */
-internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, engine: HttpClientEngine, followsTheApp: Boolean, private val fault: (type: String, code: String) -> Unit) {
+internal class SupabaseDoor(private val url: String, private val key: String, folder: File, keys: Keys, private val engine: HttpClientEngine, followsTheApp: Boolean, private val fault: (type: String, code: String) -> Unit) {
     val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     val saved = SealedSession(SealedFile(File(folder, "session"), keys))
     val verifier = SealedVerifier(SealedFile(File(folder, "browser"), keys))
@@ -108,6 +108,13 @@ internal class SupabaseDoor(url: String, key: String, folder: File, keys: Keys, 
      */
     suspend fun settled() {
         withTimeoutOrNull(5.seconds) { client.auth.awaitInitialization() }
+    }
+
+    /** A live connection for whoever is signed in, or null for nobody. It ends with their sign-in. */
+    suspend fun line(): Line? {
+        settled()
+        val me = client.auth.currentSessionOrNull()?.user?.id ?: return null
+        return SupabaseLine(url, key, engine, me) { client.auth.currentSessionOrNull()?.takeIf { it.user?.id == me }?.accessToken }
     }
 
     /** Asks as the person signed in, once that is known. */

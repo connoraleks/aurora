@@ -10,8 +10,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$PATH:${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK}/platform-tools"
 
-# As in e2e/run.sh: only the parts the app talks to, with every migration.
-npx supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor,realtime >/dev/null
+# As in e2e/run.sh, and what tells the app of a new message: only the parts the app talks to, with every migration.
+npx supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor >/dev/null
 npx supabase migration up >/dev/null
 # These are the same on every machine and open nothing but this local copy.
 eval "$(npx supabase status --output env 2>/dev/null | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY)=')"

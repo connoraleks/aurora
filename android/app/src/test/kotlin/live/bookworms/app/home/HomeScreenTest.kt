@@ -71,6 +71,7 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.ShelfModelTest
 import live.bookworms.app.library.row
+import live.bookworms.app.messages.MessageDoors
 import live.bookworms.app.shell.LocalPageRoom
 import live.bookworms.app.stats.someStats
 import live.bookworms.rules.ClubRole
@@ -141,7 +142,7 @@ class HomeScreenTest {
             BookWormsTheme {
                 CompositionLocalProvider(LocalPageRoom provides PaddingValues(horizontal = 20.dp)) {
                     HomeScreen(
-                        shelf, me, home, actions, service::chapters, start, yearGoals(service, shelf, copies, notes), { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }, {}, LendingDoors({}, {}, {}, {}), { _, _ -> }), {}, LeagueStore(service, friends, ME, notes) { NOON }, {}) { NOON }, ClubsHere(clubs, shelf, ClubDoors({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}) { Outcome.Saved }), CardClubs(service, ME), almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
+                        shelf, me, home, actions, service::chapters, start, yearGoals(service, shelf, copies, notes), { finds++ }, { imports++ }, { stats++ }, { goals++ }, HomeFriends(activity, PeopleDoors({}, {}, { people += if (it) "find" else "all" }, { _, _ -> }, {}, { _, _ -> }, {}, LendingDoors({}, {}, {}, {}), { _, _ -> }, MessageDoors({}, {})), {}, LeagueStore(service, friends, ME, notes) { NOON }, {}) { NOON }, ClubsHere(clubs, shelf, ClubDoors({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, { _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }) { Outcome.Saved }), CardClubs(service, ME), almost, trophies::add, toTop.intValue, { LocalDateTime.of(2026, 12, 29, 9, 0) },
                         next = { NextReadCard(next, SuggestionDoors(opened::add, {}, {}) {}, { more++ }, { asks++ }, it) }, open = opened::add,
                     )
                 }

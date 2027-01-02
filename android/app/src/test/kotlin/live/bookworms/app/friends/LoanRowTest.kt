@@ -31,7 +31,7 @@ class LoanRowTest : OnPeople() {
         service.withLending().askedYou = emptyList()
     }
 
-    private fun show() = shows { SocialPage(SocialPart.Friends, {}, activity, store, doors, true, clubs, league, {}, between, buddies, loans, adding, now = { time }) }
+    private fun show() = shows { SocialPage(SocialPart.Friends, {}, activity, store, doors, true, clubs, league, {}, between, buddies, loans, adding, messages, now = { time }) }
     private fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick)
     private fun later(work: suspend () -> Unit) = page.runOnIdle { page.activity.lifecycleScope.launch { work() } }
     private fun returns(becomes: (Borrowing) -> Borrowing) { service.borrowing = service.borrowing.map { if (it.lent) becomes(it) else it } }

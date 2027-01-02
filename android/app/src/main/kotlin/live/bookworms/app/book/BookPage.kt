@@ -108,6 +108,7 @@ import live.bookworms.rules.FinishTimes
 import live.bookworms.rules.FoundBook
 import live.bookworms.rules.Lending
 import live.bookworms.rules.Moment
+import live.bookworms.rules.Person
 import live.bookworms.rules.WebLinks
 
 /** What lies over a book's page. */
@@ -179,7 +180,7 @@ fun BookPage(model: BookModel, actions: BookActions, adding: Adding, timer: Time
         yours.borrowing?.let { Lending.onPage(model.bookId, it) },
         // With one of them here, the others aren't offered.
         theirs[model.bookId]?.copies?.takeIf { all -> all.isNotEmpty() && all.none { it.withMe } }?.let { Offers(it, crowd.lending.today(), crowd.doors.lending.copy) },
-        unheard = yours.borrowing == null && yours.old != null, rememberLoanMoves(crowd.lending.store, crowd.lending.today()),
+        unheard = yours.borrowing == null && yours.old != null, rememberLoanMoves(crowd.lending.store, crowd.lending.today()), crowd.doors.messages.write,
     )
     val noteMoves = rememberNoteMoves(crowd.notes, crowd.activity.userId, crowd.doors.person)
     val buddyMoves = rememberBuddyMoves(crowd.buddies, crowd.activity.userId, crowd.now(), crowd.doors.buddyRead)
@@ -313,7 +314,7 @@ private val BAR = 56.dp
 private class YourPeople(val rows: PeopleRows?, val moves: ReviewMoves, val report: (userId: String) -> Unit, val share: () -> Unit, val recommend: () -> Unit, val ways: ClubWays)
 
 /** The friend's copy you have of the book, the ones you could ask for, whether that couldn't be asked, and what can be done. */
-private class Loans(val here: Borrowing?, val offers: Offers?, val unheard: Boolean, val moves: LoanMoves)
+private class Loans(val here: Borrowing?, val offers: Offers?, val unheard: Boolean, val moves: LoanMoves, val write: (Person) -> Unit)
 
 /** The cards, one under the other or beside each other. */
 @Composable
@@ -370,7 +371,7 @@ private fun Cards(
                 pace = yours?.rows?.let { FinishTimes.pace(it.times, yours.moves.me) },
             )
         } ?: add()
-        loans.here?.let { BorrowedCard(it, loans.moves) }
+        loans.here?.let { BorrowedCard(it, loans.moves, loans.write) }
         if (state.failed || loans.unheard) Unloaded(state.loading, again)
     }
     // Once you've begun it, that's a row of "More".

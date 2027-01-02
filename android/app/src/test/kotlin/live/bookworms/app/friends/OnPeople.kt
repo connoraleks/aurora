@@ -32,6 +32,8 @@ import live.bookworms.app.library.Notes
 import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.ShelfLooks
 import live.bookworms.app.library.ShelfModel
+import live.bookworms.app.messages.ChatsStore
+import live.bookworms.app.messages.MessageDoors
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -56,11 +58,14 @@ abstract class OnPeople {
     protected val between by lazy { NotesStore(service, store, notes, yourBooks.savedChanges) { time } }
     protected val buddies by lazy { BuddyStore(service, store, ME, notes, yourBooks.savedChanges) { time } }
     protected val loans by lazy { LendingStore(service, store, notes, yourBooks.savedChanges, yourBooks::refresh) { time } }
+    /** How often what waits was counted again. */
+    protected var waitsCounted = 0
+    protected val messages by lazy { ChatsStore(service, store, copies, ME, notes) { waitsCounted++ } }
     protected val looks by lazy { ShelfLooks(service, copies, ME, notes) }
     protected val trophies by lazy { Trophies(service, notes) }
     protected val moves by lazy { TrophyMoves(trophies, looks, notes::show) }
     protected val opened = mutableListOf<String>()
-    protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" }, guestbook = { opened += "guestbook $it" }, trophy = { who, key -> opened += "trophy ${who?.id ?: "yours"} $key" }, buddyRead = { opened += "buddy read $it" }, lending = LendingDoors({ opened += "friends' lending" }, { opened += "borrow $it" }, { opened += "your lending" }, { opened += "library" }), shelf = { id, replies -> opened += "shelf $id${if (replies) " at its replies" else ""}" })
+    protected val doors = PeopleDoors(person = { opened += "person $it" }, book = { opened += "book $it" }, people = { opened += if (it) "find people" else "people" }, review = { id, shown -> opened += "review $id${if (shown) " shown" else ""}" }, guestbook = { opened += "guestbook $it" }, trophy = { who, key -> opened += "trophy ${who?.id ?: "yours"} $key" }, buddyRead = { opened += "buddy read $it" }, lending = LendingDoors({ opened += "friends' lending" }, { opened += "borrow $it" }, { opened += "your lending" }, { opened += "library" }), shelf = { id, replies -> opened += "shelf $id${if (replies) " at its replies" else ""}" }, messages = MessageDoors({ opened += "chat $it" }, { opened += "write to ${it.id}" }))
     protected val yourClubs by lazy { ClubStore(service, copies, ME, notes) { time } }
     protected val yourBooks by lazy { ShelfModel(service, copies, ME) }
 
@@ -70,7 +75,7 @@ abstract class OnPeople {
     protected var started: Outcome = Outcome.Saved
     protected val clubDoors = ClubDoors(
         club = { opened += "club $it" }, people = { opened += "people of $it" }, book = { opened += "book $it" }, person = { opened += "person $it" }, all = { opened += "clubs" }, start = { opened += "start" }, join = { opened += "join" }, invite = { opened += "invite to $it" }, settings = { opened += "settings of $it" }, reports = { opened += "reports of $it" },
-        books = { opened += "books of $it" }, choose = { club, now -> opened += "choose for $club ${if (now) "now" else "next"}" }, past = { opened += "past books of $it" }, talk = { club, book -> opened += "talk of $club about $book" }, meetings = { opened += "meetings of $it" }, meeting = { club, meeting -> opened += "meeting $meeting of $club" }, wishlists = { opened += "wishlists of $it" }, polls = { opened += "polls of $it" }, vote = { opened += "vote of $it" }, library = { opened += "library of $it" }, goal = { opened += "goal of $it" }, decorate = { opened += "decorate $it" }, card = { opened += "card of $it" }, switches = { opened += "switches of $it" },
+        books = { opened += "books of $it" }, choose = { club, now -> opened += "choose for $club ${if (now) "now" else "next"}" }, past = { opened += "past books of $it" }, talk = { club, book -> opened += "talk of $club about $book" }, meetings = { opened += "meetings of $it" }, meeting = { club, meeting -> opened += "meeting $meeting of $club" }, wishlists = { opened += "wishlists of $it" }, polls = { opened += "polls of $it" }, vote = { opened += "vote of $it" }, library = { opened += "library of $it" }, goal = { opened += "goal of $it" }, chat = { club, chat -> opened += "chat of $club${chat?.let { ", $it" } ?: ", unknown"}" }, decorate = { opened += "decorate $it" }, card = { opened += "card of $it" }, switches = { opened += "switches of $it" },
         read = {
             opened += "read ${it.id}"
             started

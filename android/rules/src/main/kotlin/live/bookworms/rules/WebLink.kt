@@ -28,7 +28,7 @@ sealed interface WebLink {
         private val ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
         /** The id that is in a link, or null when it isn't one. */
-        internal fun idOf(text: String): String? = text.lowercase().takeIf(ID::matches)
+        fun idOf(text: String): String? = text.lowercase().takeIf(ID::matches)
 
         /** As the website makes them. */
         private val USERNAME = Regex("[a-z0-9_]{3,24}")

@@ -30,7 +30,7 @@ class ForYouTest : OnPeople() {
     }
 
     private val emma get() = service.noteOf("n-rec", "ana", words = "This is so you. Trust me.", book = EMMAS)
-    private fun show(covers: Boolean = true) = shows { SocialPage(SocialPart.Friends, {}, activity, store, doors, covers, clubs, league, {}, between, buddies, loans, adding, now = { time }) }
+    private fun show(covers: Boolean = true) = shows { SocialPage(SocialPart.Friends, {}, activity, store, doors, covers, clubs, league, {}, between, buddies, loans, adding, messages, now = { time }) }
     private fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick)
     private fun later(work: suspend () -> Unit) = page.runOnIdle { page.activity.lifecycleScope.launch { work() } }
     private fun only(vararg ids: String) {

@@ -224,6 +224,12 @@ import live.bookworms.app.making.MakeItYours
 import live.bookworms.app.making.MakeItYoursSheet
 import live.bookworms.app.making.MakingParts
 import live.bookworms.app.making.Start
+import live.bookworms.app.messages.ChatDoors
+import live.bookworms.app.messages.ChatModel
+import live.bookworms.app.messages.ChatPage
+import live.bookworms.app.messages.ChatsStore
+import live.bookworms.app.messages.MessageDoors
+import live.bookworms.app.messages.WriteToPage
 import live.bookworms.app.news.NewsModel
 import live.bookworms.app.news.NewsTeller
 import live.bookworms.app.news.ThisPhone
@@ -299,6 +305,7 @@ import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.Seen
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.ThemeChoices
+import live.bookworms.rules.WebLink
 import live.bookworms.rules.WhoSees
 import live.bookworms.rules.Words
 
@@ -349,6 +356,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val friends = viewModel(account) { FriendStore(backend, copies, account.userId, actions.notes, counts, instant) }
     val waiting = viewModel(account) { NotificationStore(backend, friends, copies, account.userId, actions.notes, instant) }
     val activity = viewModel(account) { ActivityStore(backend, friends, copies, account.userId, actions.notes, instant) }
+    val chats = viewModel(account) { ChatsStore(backend, friends, copies, account.userId, actions.notes) { waiting.load(force = true) } }
     val photos = viewModel(account) { AuthorPhotos(backend) }
     val covers = settings.now.collectAsStateWithLifecycle().value?.profile?.filterProfanity ?: true
     val here = places.stack(places.tab).last()
@@ -370,7 +378,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             library.openLending()
             places.tagged()
         }, library = places::tagged),
-        shelf = { id, atReplies -> places.open(ShelfKey(id, atReplies)) },
+        shelf = { id, atReplies -> places.open(ShelfKey(id, atReplies)) }, messages = MessageDoors(places::chat) { places.writeTo(it, chats.of(it.id)) },
     ) }
     val toNews = remember(places, library) { { place: AppPlace ->
         when (place) {
@@ -381,7 +389,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     } }
     fun personDoors(stack: (StackRef?, BookKind?, Layout) -> Unit) = PersonDoors(
         book = { places.open(BookKey(it)) }, stack, numbers = { places.open(NumbersKey(it)) },
-        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) }, shelf = { places.open(ShelfKey(it)) },
+        finished = { reader, scope -> places.open(NumbersBooksKey(scope, NumbersChart.ALL, reader = reader)) }, author = { places.open(AuthorKey(it)) }, trophies = { places.open(TrophiesKey(it)) }, people.person, club = { places.open(ClubKey(it)) }, shelf = { places.open(ShelfKey(it)) }, message = people.messages.write,
     )
     // What was searched for and picked there comes back after Android closed the app.
     rememberSaveable(saver = Saver({ it.left() }, { left -> library.also { it.back(left) } })) { library }
@@ -445,7 +453,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     LaunchedEffect(waiting) { activity.cheersPutAway.collect { waiting.cheersCleared() } }
     /** One for each club, so what's changed on one of its pages is on the others. */
     @Composable
-    fun clubOf(id: String) = viewModel(account, key = "club $id") { ClubModel(backend, clubs, copies, account.userId, id, { friends.lists.value?.blocked.orEmpty().mapTo(HashSet()) { it.id } }) }
+    fun clubOf(id: String) = viewModel(account, key = "club $id") { ClubModel(backend, clubs, copies, account.userId, id, { friends.lists.value?.blocked.orEmpty().mapTo(HashSet()) { it.id } }, chats.changed) }
     @Composable
     fun readsOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "reads of $id") { ClubReads(backend, clubs, club, id, actions.notes) { now().toLocalDate().toString() } } }
     @Composable
@@ -462,6 +470,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     fun goalOf(id: String, year: Int? = null) = clubOf(id).let { club -> viewModel(account, key = "goal of $id${year?.let { " in $it" }.orEmpty()}") { ClubGoalModel(backend, club, friends, id, year, actions.notes, instant) } }
     @Composable
     fun careOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "care of $id") { ClubCare(backend, clubs, club, id, account.userId, actions.notes) } }
+    /** What was written there and isn't sent stays, whichever page it's opened from. */
+    @Composable
+    fun chatOf(id: String) = viewModel(account, key = "chat $id") { ChatModel(backend, copies, account.userId, friends, actions.notes, id, chats::told) }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
@@ -484,13 +495,15 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         if (it.id == carding) carding = null
         if (it.id == decorating) decorating = null
         if (places.leaveClub(it.id) || asking) actions.notes.show(it.words)
+        // Its chat isn't yours anymore either.
+        launch { chats.load() }
     } }
     var starting by rememberSaveable { mutableStateOf(false) }
     val clubDoors = remember(places, adding) {
         ClubDoors(
             club = { places.open(ClubKey(it)) }, people = { places.open(ClubPeopleKey(it)) }, book = { places.open(BookKey(it)) }, person = people.person, all = places::clubs, start = { starting = true }, join = places::join, invite = { inviting = it }, settings = { places.open(ClubSettingsKey(it)) }, reports = { places.open(ClubReportsKey(it)) },
             books = { places.open(ClubBooksKey(it)) }, choose = { club, now -> choosing = club to now }, past = { adds = it }, talk = { club, book -> places.open(DiscussionKey(club, book)) },
-            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, library = { places.open(LibraryKey(it)) }, goal = { places.open(ClubGoalKey(it)) }, decorate = { decorating = it }, card = { carding = it }, switches = { places.open(ClubSettingsKey(it, atSwitches = true)) }, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
+            wishlists = { places.open(WishlistsKey(it)) }, polls = { places.open(PollsKey(it)) }, vote = { places.open(VoteKey(it)) }, library = { places.open(LibraryKey(it)) }, goal = { places.open(ClubGoalKey(it)) }, decorate = { decorating = it }, card = { carding = it }, switches = { places.open(ClubSettingsKey(it, atSwitches = true)) }, chat = places::clubChat, meetings = { places.open(ClubMeetingsKey(it)) }, meeting = { club, meeting -> places.open(MeetingKey(club, meeting)) },
             read = { adding.add(FoundBook(it.title, authors = it.authors, coverUrl = it.coverUrl, bookId = it.id), "reading", tell = true) },
         )
     }
@@ -562,6 +575,18 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         end = end + if (wide) 28.dp else 20.dp,
         bottom = timerFoot + if (picking) pickHeight + 10.dp else 0.dp,
     )
+    // A chat has the foot to itself, and what it has there grows as you write.
+    val footed = (here as? OpenedPage)?.footed == true
+    val footRoom = PaddingValues(start = room.calculateStartPadding(direction), top = room.calculateTopPadding(), end = room.calculateEndPadding(direction), bottom = bars.calculateBottomPadding() + 4.dp)
+    var pageFoot by remember { mutableStateOf(0.dp) }
+    @Composable
+    fun Footed(page: @Composable () -> Unit) = CompositionLocalProvider(LocalPageRoom provides footRoom, LocalPageFoot provides { pageFoot = it }, content = page)
+    val chatDoors = remember(places, toNews) {
+        ChatDoors(people.person, club = { places.open(ClubKey(it)) }, people.book, toNews, link = { address ->
+            val ours = WebLink.of(address)
+            if (ours != null) places.open(AppPlace.Linked(ours)) else if (!context.openInBrowser(address.toUri())) actions.notes.show(NO_BROWSER)
+        }, settings = { places.open(PrivacyKey) })
+    }
     val lit = rememberCurrentReads(shelf.books.collectAsStateWithLifecycle().value)
     Box(Modifier.page(lit.takeIf { places.tab == Tab.Home || places.tab == Tab.Library })) {
         CompositionLocalProvider(LocalPageRoom provides room, LocalShelfLook provides look, LocalSettingsDoor provides { places.open(SettingsKey) }, LocalBell provides bell) {
@@ -585,7 +610,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     }
                     Tab.Social -> {
                         if (places.social == SocialPart.Friends) SeenHere(waiting, Seen.Friends, friends.lists.collectAsStateWithLifecycle().value != null && friends.trouble.collectAsStateWithLifecycle().value == null)
-                        SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, loans, adding, places.toTop, instant, places.cheering, places::cheered, badges)
+                        SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, loans, adding, chats, places.toTop, instant, places.cheering, places::cheered, badges)
                     }
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
@@ -640,6 +665,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     CustomizeKey -> CustomizePage(parts, { stepping = it }) { places.back() }
                     NewsKey -> WhatsNewPage(news, { places.newsDoor(it, makeItYours) }) { places.back() }
                     NotificationsKey -> NotificationsPage(waiting, covers, instant, toNews) { places.back() }
+                    is ChatKey -> Footed { ChatPage(chatOf(opened.conversation), account.userId, shelf, chatDoors, covers, instant) { places.back() } }
+                    is WriteToKey -> Footed { WriteToPage(opened.name, "You can only message friends.", { backend.chatWith(opened.personId) }, { places.found(opened, it) }) { places.back() } }
+                    is ClubChatKey -> Footed { WriteToPage(clubs.lists.collectAsStateWithLifecycle().value?.clubs?.find { it.id == opened.clubId }?.name ?: "Chat", "This club's chat is switched off.", { backend.clubChat(opened.clubId)?.id }, { places.found(opened, it) }) { places.back() } }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
                     AcknowledgementsKey -> AcknowledgementsPage(actions.notes::show, places::open) { places.back() }
@@ -668,7 +696,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is ClubKey -> {
                         val club = clubOf(opened.clubId)
                         SeenHere(waiting, Seen.Club(opened.clubId), club.page.collectAsStateWithLifecycle().value.let { it.club != null && it.old == null })
-                        ClubPage(club, readsOf(opened.clubId), meetingsOf(opened.clubId), shelf, account.userId, clubDoors, instant) { places.back() }
+                        ClubPage(club, readsOf(opened.clubId), meetingsOf(opened.clubId), shelf, account.userId, clubDoors, instant, covers) { places.back() }
                     }
                     is ClubPeopleKey -> ClubPeople(clubOf(opened.clubId), account.userId, clubDoors) { places.back() }
                     is ClubBooksKey -> ClubBooksPage(clubOf(opened.clubId), showingOf(opened.clubId), readsOf(opened.clubId), shelf, studio, account.userId, clubDoors, instant) { places.back() }
@@ -706,7 +734,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     is ReviewKey -> ReviewPage(viewModel { ReviewModel(backend, activity, friends, opened.copyId) }, activity, opened.shown, covers, people, instant) { places.back() }
                     is ShelfKey -> ShelfPage(
                         viewModel(account, key = "shelf ${opened.id}") { ShelfPageModel(backend, activity, friends, mine, shelf.books, merge(shelf.savedChanges, shelf.savedPrivates, mine.savedChanges), { shelf.refresh() }, actions.notes, opened.id) },
-                        activity, mine, seenBy, remember(account) { Pickers(shelf, shelfFinder, adding, backend) }, covers, people, opened.atReplies, instant,
+                        activity, mine, seenBy, remember(account) { Pickers(shelf, shelfFinder, adding, backend) }, friends, covers, people, opened.atReplies, instant,
                     ) { places.back() }
                     is TheirStackKey -> TheirStackPage(opened, viewModel { PersonModel(backend, friends, copies, account.userId, opened.username, clock = instant) }, rememberYours(shelf), { places.open(BookKey(it)) }) { places.back() }
                     is AuthorKey -> AuthorScreen(viewModel { AuthorModel(backend, shelf, opened) }, adding, { places.open(BookKey(it)) }) { places.back() }
@@ -715,18 +743,18 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         }
         if (wide) {
             TabRail(places.tab, places::select, badges.social, Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(bars).padding(start = 14.dp, top = 4.dp, bottom = 4.dp))
-        } else {
+        } else if (!footed) {
             TabBar(places.tab, places::select, badges.social, Modifier.align(Alignment.BottomCenter).padding(start = start + 16.dp, end = end + 16.dp, bottom = bars.calculateBottomPadding() + 6.dp))
         }
         // Both over the middle of the page.
         val middle = Modifier.align(Alignment.BottomCenter).padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction))
-        TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
+        if (!footed) TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
         if (picking) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
                 SelectionBar(library, shelf, mine, stacks, actions, several, middle.padding(bottom = timerFoot + 10.dp).widthIn(max = 640.dp).onSizeChanged { pickHeight = with(density) { it.height.toDp() } })
             }
         }
-        NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
+        NotePill(actions.notes, middle.padding(bottom = (if (footed) maxOf(pageFoot, footRoom.calculateBottomPadding()) else room.calculateBottomPadding()) + 12.dp).widthIn(max = 480.dp))
         FinishOverlay(actions.notes, finish.buzzes.collectAsStateWithLifecycle().value)
     }
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
@@ -807,7 +835,7 @@ private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> 
     val pages = Tab.entries.associateWith { tab ->
         rememberDecoratedNavEntries(places.stack(tab), listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(account))) { key ->
             // The same book can be open on two tabs, each a page of its own.
-            val name = OnTab(tab.name, key.toString())
+            val name = OnTab(tab.name, key.toString(), key is WriteToKey)
             when (key) {
                 is FirstPage -> NavEntry(key, name, moves) { first(key.tab) }
                 is OpenedPage -> NavEntry(key, name, moves) { opened(key) }
@@ -820,7 +848,7 @@ private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> 
 }
 
 /** What a page is known by. */
-private data class OnTab(val tab: String, val page: String) : Serializable
+private data class OnTab(val tab: String, val page: String, /** Another page takes its place. */ val passing: Boolean = false) : Serializable
 
 private typealias Move = AnimatedContentTransitionScope<Scene<*>>
 
@@ -836,7 +864,7 @@ private val moves: Map<String, Any> = run {
         else ContentTransform(slideIntoContainer(SlideDirection.End, tween(300)) { it / 4 }, slideOutOfContainer(SlideDirection.End, tween(300)))
     }
     NavDisplay.transitionSpec {
-        if (!sameTab()) fade
+        if (!sameTab() || (initialState.entries.last().contentKey as? OnTab)?.passing == true) fade
         else ContentTransform(slideIntoContainer(SlideDirection.Start, tween(300)), slideOutOfContainer(SlideDirection.Start, tween(300)) { it / 4 }, targetContentZIndex = 1f)
     } + NavDisplay.popTransitionSpec(away) + NavDisplay.predictivePopTransitionSpec { away() }
 }

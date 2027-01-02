@@ -38,6 +38,7 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
 import live.bookworms.app.friends.CheerCounts
 import live.bookworms.app.friends.Draft
+import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.library.FillShelf
 import live.bookworms.app.library.Held
@@ -60,7 +61,7 @@ private const val AT_FIRST = 50
 
 /** One of your shelves (OwnShelfCards on the iPhone): its name, who can see it, what friends suggested and said, and its books with your notes, in your order. */
 @Composable
-internal fun OwnShelf(shelf: SharedShelf, model: ShelfPageModel, mine: MyShelves, library: WhoSees?, pickers: Pickers, covers: Boolean, doors: PeopleDoors, draft: Draft, note: NoteDraft, scroll: ScrollState, atReplies: Boolean, now: Instant) {
+internal fun OwnShelf(shelf: SharedShelf, model: ShelfPageModel, mine: MyShelves, library: WhoSees?, pickers: Pickers, friends: FriendStore, covers: Boolean, doors: PeopleDoors, draft: Draft, note: NoteDraft, scroll: ScrollState, atReplies: Boolean, now: Instant) {
     val all by mine.all.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
@@ -87,7 +88,7 @@ internal fun OwnShelf(shelf: SharedShelf, model: ShelfPageModel, mine: MyShelves
             shelf.copiedFrom?.let { CopiedFrom(it, doors) }
         }
     }
-    ShelfSharing(shelf, model, library, { choosing = true }) { on -> run { mine.number(shelf.id, on) } }
+    ShelfSharing(shelf, model, library, friends, doors, { choosing = true }) { on -> run { mine.number(shelf.id, on) } }
     ShelfSuggestions(shelf, model, covers, doors)
     if (shelf.cheers.isNotEmpty()) GlassPanel(Modifier.fillMaxWidth()) {
         Beside(Modifier.fillMaxWidth()) {

@@ -44,15 +44,16 @@ import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.shareWords
 import live.bookworms.app.library.Outcome
+import live.bookworms.app.messages.MessageDoors
 import live.bookworms.rules.Person
 import live.bookworms.rules.WebLinks
 
 /**
  * Where people lead: to somebody's own page by their username, to a [book], to all your [people],
  * ready to find one more or to look at them, and to a [review] with its replies, by its copy's id,
- * [shown] when you asked already to see it past your spoiler shield. And to a friend's [guestbook], to sign it, and to an achievement by its key: a [trophy] of somebody's, or with nobody of yours. And to a [buddyRead], by its id, and to what friends lend you ([lending]). And to a [shelf] with a page of its own, by its id, or to what was said to it ([replies][atReplies]).
+ * [shown] when you asked already to see it past your spoiler shield. And to a friend's [guestbook], to sign it, and to an achievement by its key: a [trophy] of somebody's, or with nobody of yours. And to a [buddyRead], by its id, and to what friends lend you ([lending]). And to a [shelf] with a page of its own, by its id, or to what was said to it ([replies][atReplies]). And to your [messages] with somebody.
  */
-class PeopleDoors(val person: (username: String) -> Unit, val book: (bookId: String) -> Unit, val people: (find: Boolean) -> Unit, val review: (copyId: String, shown: Boolean) -> Unit, val guestbook: (username: String) -> Unit, val trophy: (of: Person?, key: String) -> Unit, val buddyRead: (id: String) -> Unit, val lending: LendingDoors, val shelf: (id: String, atReplies: Boolean) -> Unit)
+class PeopleDoors(val person: (username: String) -> Unit, val book: (bookId: String) -> Unit, val people: (find: Boolean) -> Unit, val review: (copyId: String, shown: Boolean) -> Unit, val guestbook: (username: String) -> Unit, val trophy: (of: Person?, key: String) -> Unit, val buddyRead: (id: String) -> Unit, val lending: LendingDoors, val shelf: (id: String, atReplies: Boolean) -> Unit, val messages: MessageDoors)
 
 /** To what friends would lend you, to one [copy] of it, to the shelf of what you lend ([yours]), and to your [library]. */
 class LendingDoors(val shelf: () -> Unit, val copy: (copyId: String) -> Unit, val yours: () -> Unit, val library: () -> Unit)
@@ -90,13 +91,14 @@ internal fun WithPeople(store: FriendStore, doors: PeopleDoors, content: @Compos
 internal fun Face(person: Person, reading: Boolean, size: Dp) =
     Avatar(person.avatarUrl, person.displayName, Modifier.size(size).then(if (reading) Modifier.border(2.5.dp, Theme.colors.success, CircleShape).padding(3.dp) else Modifier))
 
-/** What holding somebody offers: their page, the book they're in or were in last, and a [friend]'s guestbook. */
+/** What holding somebody offers: their page, a message to a [friend], the book they're in or were in last, and a friend's guestbook. */
 @Composable
 internal fun HeldFriend(person: Person, bookId: String?, friend: Boolean, doors: PeopleDoors, modifier: Modifier = Modifier, content: @Composable (Hold) -> Unit) = Box(modifier) {
     var open by remember { mutableStateOf(false) }
     content(Hold("More") { open = true })
     ChoiceMenu(open, { open = false }, listOfNotNull(
         Choice("View profile", R.drawable.tab_you) { doors.person(person.username) },
+        if (friend) Choice("Message", R.drawable.comment) { doors.messages.write(person) } else null,
         bookId?.let { Choice("View book", R.drawable.book) { doors.book(it) } },
         if (friend) Choice("Sign guestbook", R.drawable.signature) { doors.guestbook(person.username) } else null,
     ))

@@ -144,7 +144,11 @@ import live.bookworms.rules.WrapMonth
 internal const val LATELY = "2026-12-31T12:00:00+00:00"
 
 /** The service for tests of screens and models: set what it answers, then look at [asked]. */
-class FakeBackend(start: Session = Session.SignedOut()) : Backend {
+class FakeBackend(start: Session = Session.SignedOut(), /** What's said in your chats. */ val chats: FakeChats = FakeChats()) : Backend, ChatBackend by chats {
+    init {
+        chats.service = this
+    }
+
     override val session = MutableStateFlow(start)
 
     /** Every question, in order, such as "signIn sam@example.com". Passwords and codes stay out of it. */
@@ -177,12 +181,12 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     /** What your account has of your theme. */
     val worn get() = Worn(theme?.page ?: PageTheme(), theme?.appWide ?: true, themeBook, themeNote, look)
 
-    private suspend fun ask(question: String) {
+    internal suspend fun ask(question: String) {
         asked += question
         before(question)
     }
 
-    private suspend fun changing(question: String, change: () -> Unit) {
+    internal suspend fun changing(question: String, change: () -> Unit) {
         ask(question)
         change()
         after(question)
@@ -1697,7 +1701,7 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
     override suspend fun badges(): Badges {
         ask("badges")
         val waiting = notifications.filter { it.isUnread }
-        return Badges(waiting.size, waiting.count(Seen.Friends::has), waiting.mapNotNull { it.clubId }.groupingBy { it }.eachCount(), chatsWaiting).also { after("badges") }
+        return Badges(waiting.size, waiting.count(Seen.Friends::has), waiting.mapNotNull { it.clubId }.groupingBy { it }.eachCount(), chatsWaiting + chats.all.count { it.waits > 0 }).also { after("badges") }
     }
 
     override suspend fun markRead(ids: List<String>?): Int {

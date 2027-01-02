@@ -1,0 +1,11 @@
+{"from": "src/domain/chat.ts", "cases": [
+  {"in":{"title":"The Salt Road","percent":-1},"out":{"line":"About The Salt Road. Opens when you start it.","hint":"Covered for anyone who doesn't have it"}},
+  {"in":{"title":"The Salt Road","percent":0},"out":{"line":"About The Salt Road. Opens when you start it.","hint":"Covered for anyone who doesn't have it"}},
+  {"in":{"title":"The Salt Road","percent":0.01},"out":{"line":"About The Salt Road. Opens when you reach 1%.","hint":"Covered for anyone who hasn't reached 1%"}},
+  {"in":{"title":"The Salt Road","percent":41},"out":{"line":"About The Salt Road. Opens when you reach 41%.","hint":"Covered for anyone who hasn't reached 41%"}},
+  {"in":{"title":"The Salt Road","percent":41.2},"out":{"line":"About The Salt Road. Opens when you reach 42%.","hint":"Covered for anyone who hasn't reached 42%"}},
+  {"in":{"title":"The Salt Road","percent":99.01},"out":{"line":"About The Salt Road. Opens when you reach 100%.","hint":"Covered for anyone who hasn't reached 100%"}},
+  {"in":{"title":"The Salt Road","percent":99.99},"out":{"line":"About The Salt Road. Opens when you reach 100%.","hint":"Covered for anyone who hasn't reached 100%"}},
+  {"in":{"title":"The Salt Road","percent":100},"out":{"line":"About The Salt Road. Opens when you finish it.","hint":"Covered for anyone who hasn't finished"}},
+  {"in":{"title":"The Salt Road","percent":120},"out":{"line":"About The Salt Road. Opens when you finish it.","hint":"Covered for anyone who hasn't finished"}}
+]}

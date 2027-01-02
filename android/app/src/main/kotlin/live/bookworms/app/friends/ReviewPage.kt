@@ -26,6 +26,7 @@ import live.bookworms.app.data.GlowBook
 import live.bookworms.app.data.ReviewCard
 import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.GlassPanel
+import live.bookworms.app.design.LinkText
 import live.bookworms.app.design.SmallPill
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.TitledCard
@@ -36,6 +37,7 @@ import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.shell.SubPage
 import live.bookworms.rules.Days
+import live.bookworms.rules.Words
 
 /**
  * A review with what others said to it, and the box to say something yourself (ReviewView on the
@@ -64,6 +66,7 @@ internal fun ReviewPage(model: ReviewModel, activity: ActivityStore, asked: Bool
                 Said(card, ReviewMoves(me, covers, doors, activity::cheer), shown, at) { shown = true }
                 if (!card.waits && !card.isCovered(me, shown)) TitledCard("Replies") {
                     Replies(thread.replies, card.user, "Reviewer", me, covers, at, draft, ReplyMoves(model::answer, model::remove, model::report, doors.person))
+                    if (page.friend) LinkText("", "Message ${Words.firstName(card.user.displayName)} privately instead") { doors.messages.write(card.user) }
                 }
             }
             page.gone -> EmptyNote("That review isn't there anymore", "It was taken down, or its book was made private.")

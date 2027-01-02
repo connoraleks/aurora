@@ -63,6 +63,8 @@ class SharedShelfTest {
         SharedShelves.status(shelf.copy(sharedAt = if (shared) AT else null, cheers = List(cheers) { GivenCheer("clap", "u$it") }, replyCount = replies, copies = copies?.let { SharedShelf.Copies(it, latest) }), "Dec 27")
     }
 
+    @Test fun `what a friend you send it to gets`() = replay<String, String>("shelf-message") { SharedShelves.message(it, WebLinks.shelf("5a170000-0000-4000-8000-00000000000a")) }
+
     @Test fun `what the database refused`() = replay<String?, List<String>>("shelf-refused") { listOf(SharedShelves.shareError(it), SharedShelves.replyError(it), SharedShelves.suggestionError(it, "Priya")) }
 
     // The iPhone app's own words

@@ -1,0 +1,5 @@
+{"from": "src/domain/shelves.ts", "cases": [
+  {"in":"Cozy fantasy","out":"My shelf \"Cozy fantasy\": https://bookworms.live/shelves/5a170000-0000-4000-8000-00000000000a"},
+  {"in":"The \"good\" ones","out":"My shelf \"The \"good\" ones\": https://bookworms.live/shelves/5a170000-0000-4000-8000-00000000000a"},
+  {"in":"Années 30 📚","out":"My shelf \"Années 30 📚\": https://bookworms.live/shelves/5a170000-0000-4000-8000-00000000000a"}
+]}

@@ -86,7 +86,7 @@ import live.bookworms.rules.Words
 class PersonDoors(
     val book: (bookId: String) -> Unit, val stack: (StackRef?, among: BookKind?, Layout) -> Unit, val numbers: (NumbersReader?) -> Unit,
     /** What they finished, "all" or in a year. */ val finished: (NumbersReader?, scope: String) -> Unit, val author: (name: String) -> Unit, val trophies: (NumbersReader?) -> Unit,
-    val person: (username: String) -> Unit, val club: (id: String) -> Unit, val shelf: (id: String) -> Unit,
+    val person: (username: String) -> Unit, val club: (id: String) -> Unit, val shelf: (id: String) -> Unit, val message: (Person) -> Unit,
 )
 
 /**
@@ -192,7 +192,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
                     known.old?.let { part("old") { OutOfDate(it, what = "page", whose = if (mine != null) "your" else "their") } }
                     val reader = NumbersReader(who.person.id, Words.firstName(who.person.displayName)).takeIf { mine == null }
                     part("who") {
-                        val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match }, duel = { duel(who.person) })
+                        val steps = Steps(add = { saving.run { store.add(who.person) } }, accept = { saving.run { model.accept(who.person) } }, end = { saving.run { model.end(who.person) } }, match = { asking = Asking.Match }, duel = { duel(who.person) }, message = { doors.message(who.person) })
                         PageHeader(who, books?.banner.orEmpty(), reading.numbers(mine != null, known.trophies.orEmpty().count { it.earned }), covers, model.clock(), {
                             when (it) {
                                 BigNumber.Opens.Books -> doors.finished(reader, "all")
@@ -221,7 +221,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     view?.let { if (options) TheirOptions(it, model, yours = mine != null) { options = false } }
     if (who != null) when (asking) {
         Asking.Unfriend -> Question("Unfriend ${who.person.displayName}?", "Unfriend", { sure.run { model.end(who.person) } }, "They aren't told, and you can add them again later.") { asking = null }
-        Asking.Block -> Question("Block ${who.person.displayName}?", "Block", { sure.run { store.block(who.person) } }, "You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.") { asking = null }
+        Asking.Block -> BlockQuestion(who.person.displayName, { sure.run { store.block(who.person) } }) { asking = null }
         Asking.Report -> ReportSheet("Report ${who.person.displayName}", { reason, details -> model.report(who.person, reason, details) }) { asking = null }
         Asking.Match -> ReadingMatchSheet(who.person.id, studio) { asking = null }
         Asking.Portrait -> SharePictureSheet(Moment.Portrait, studio) { asking = null }
@@ -235,6 +235,11 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     }
     listOf(saving, sure, changing).firstNotNullOfOrNull { made -> (made.answer as? Outcome.Failed)?.let { made to it } }?.let { (made, failed) -> Problem(failed.words) { made.told() } }
 }
+
+/** Before somebody is blocked. */
+@Composable
+internal fun BlockQuestion(name: String, block: () -> Unit, close: () -> Unit) =
+    Question("Block $name?", "Block", block, "You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.", close = close)
 
 private fun List<PagePart>.at(panel: Panel): Int? = indexOfFirst { it.key == panel.key }.takeIf { it >= 0 }
 
@@ -258,7 +263,7 @@ private fun More(friend: Boolean, ask: (Asking) -> Unit) = Box {
     ))
 }
 
-private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit, val duel: () -> Unit)
+private class Steps(val add: () -> Unit, val accept: () -> Unit, val end: () -> Unit, val match: () -> Unit, val duel: () -> Unit, val message: () -> Unit)
 
 /** On your own page. One under the other when text is large. */
 @Composable
@@ -283,8 +288,11 @@ private fun NextSteps(who: Someone, stands: Standing?, busy: Boolean, steps: Ste
         // One that's still on its way can't be taken back yet.
         is Standing.Asked -> PillButton("Cancel request", steps.end, across, PillKind.Secondary, enabled = !busy && stands.id != null)
         Standing.None -> if (who.takesRequests) PillButton("Add friend", steps.add, across, enabled = !busy)
-        is Standing.Friend -> Beside(across, equal = true) {
-            PillButton("Duel", steps.duel, across.semantics { contentDescription = "Challenge to a duel" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.sports_score, PillKind.Secondary) })
+        is Standing.Friend -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Beside(across, equal = true) {
+                PillButton("Message", steps.message, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.comment, PillKind.Secondary) })
+                PillButton("Duel", steps.duel, across.semantics { contentDescription = "Challenge to a duel" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.sports_score, PillKind.Secondary) })
+            }
             if (who.seesShelf) PillButton("Reading match", steps.match, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.star_half, PillKind.Secondary) })
         }
         Standing.Blocked, Standing.Unknown, null -> {}

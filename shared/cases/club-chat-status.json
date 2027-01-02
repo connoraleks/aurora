@@ -1,0 +1,4 @@
+{"from": "src/domain/club-hub.ts", "cases": [
+  {"in":null,"out":"Say hello"},
+  {"in":"You: On my way","out":"You: On my way"}
+]}

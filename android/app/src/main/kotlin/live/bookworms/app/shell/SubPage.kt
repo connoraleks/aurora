@@ -3,12 +3,14 @@ package live.bookworms.app.shell
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -35,13 +37,20 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -162,9 +171,39 @@ internal fun GridPage(
     }
 }
 
+/** Hears how far up from the foot of the screen a page's own foot reaches, for what floats over both. */
+internal val LocalPageFoot = staticCompositionLocalOf<(Dp) -> Unit> { {} }
+
+/**
+ * A page that's read from its end, such as a chat: its [title] stays between the two buttons, and its
+ * [foot] over the end of what's on it, above the keyboard. The [content] passes behind both, and is told
+ * what room there is between them, in a column down the middle.
+ */
+@Composable
+internal fun FootedPage(back: () -> Unit, width: Dp = 720.dp, end: (@Composable () -> Unit)? = null, glow: GlowArt? = null, title: @Composable () -> Unit, foot: (@Composable () -> Unit)? = null, content: @Composable (around: PaddingValues) -> Unit) = Frame(back, null, end, glow) {
+    val room = LocalPageRoom.current
+    val low = PaddingValues(bottom = room.calculateBottomPadding())
+    val density = LocalDensity.current
+    val footed = LocalPageFoot.current
+    var above by remember { mutableIntStateOf(0) }
+    var below by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize().padding(low).consumeWindowInsets(low).imePadding()) {
+        Middle(width, 0.dp) { _, around ->
+            val direction = LocalLayoutDirection.current
+            content(with(density) { PaddingValues(around.calculateStartPadding(direction), above.toDp() + 12.dp, around.calculateEndPadding(direction), below.toDp() + 12.dp) })
+            Box(Modifier.fillMaxWidth().padding(start = room.calculateStartPadding(direction) + 56.dp, end = room.calculateEndPadding(direction) + 56.dp).onSizeChanged { above = it.height }.padding(top = room.calculateTopPadding() + 4.dp), contentAlignment = Alignment.TopCenter) { title() }
+            if (foot != null) Box(
+                Modifier.align(Alignment.BottomCenter).padding(start = around.calculateStartPadding(direction) - 8.dp, end = around.calculateEndPadding(direction) - 8.dp)
+                    .onSizeChanged { below = it.height }.onGloballyPositioned { footed(with(density) { (it.findRootCoordinates().size.height - it.positionInRoot().y).toDp() }) },
+                contentAlignment = Alignment.BottomCenter,
+            ) { foot() }
+        }
+    }
+}
+
 /** A column down the middle, no wider than [width]: how wide it is, and what room there is around it. */
 @Composable
-private fun Middle(width: Dp, top: Dp, content: @Composable (across: Dp, around: PaddingValues) -> Unit) {
+private fun Middle(width: Dp, top: Dp, content: @Composable BoxScope.(across: Dp, around: PaddingValues) -> Unit) {
     val room = LocalPageRoom.current
     val direction = LocalLayoutDirection.current
     BoxWithConstraints(Modifier.fillMaxSize()) {

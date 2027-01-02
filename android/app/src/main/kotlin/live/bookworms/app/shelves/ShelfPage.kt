@@ -17,6 +17,7 @@ import live.bookworms.app.design.EmptyNote
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.design.rememberGlow
 import live.bookworms.app.friends.ActivityStore
+import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.NotLoaded
 import live.bookworms.app.friends.PeopleDoors
 import live.bookworms.app.friends.leaving
@@ -36,7 +37,7 @@ import live.bookworms.rules.WhoSees
  * From a reply in Activity it opens [atReplies].
  */
 @Composable
-internal fun ShelfPage(model: ShelfPageModel, activity: ActivityStore, mine: MyShelves, library: WhoSees?, pickers: Pickers, covers: Boolean, doors: PeopleDoors, atReplies: Boolean, now: () -> Instant = Instant::now, back: () -> Unit) {
+internal fun ShelfPage(model: ShelfPageModel, activity: ActivityStore, mine: MyShelves, library: WhoSees?, pickers: Pickers, friends: FriendStore, covers: Boolean, doors: PeopleDoors, atReplies: Boolean, now: () -> Instant = Instant::now, back: () -> Unit) {
     val page by model.page.collectAsStateWithLifecycle()
     val cheering by activity.cheering.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
@@ -54,7 +55,7 @@ internal fun ShelfPage(model: ShelfPageModel, activity: ActivityStore, mine: MyS
         when {
             shelf != null -> {
                 page.old?.let { OutOfDate(it, what = "shelf", whose = "this") }
-                if (shelf.viewer == ShelfViewer.Owner) OwnShelf(shelf, model, mine, library, pickers, covers, doors, draft, note, scroll, atReplies, at)
+                if (shelf.viewer == ShelfViewer.Owner) OwnShelf(shelf, model, mine, library, pickers, friends, covers, doors, draft, note, scroll, atReplies, at)
                 else TheirShelf(shelf, model, activity, pickers, covers, doors, draft, atReplies, at)
             }
             page.gone -> EmptyNote("That shelf isn't there anymore", "It was deleted, or its owner changed who can see it.")

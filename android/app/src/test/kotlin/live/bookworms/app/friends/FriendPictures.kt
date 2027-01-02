@@ -41,6 +41,7 @@ import live.bookworms.app.design.picture
 import live.bookworms.app.library.Notes
 import live.bookworms.app.library.ShelfModel
 import live.bookworms.app.library.row
+import live.bookworms.app.messages.MessageDoors
 import live.bookworms.app.share.PictureFiles
 import live.bookworms.app.share.PictureStudio
 import live.bookworms.app.share.ReadingMatchSheet
@@ -85,9 +86,9 @@ class FriendPictures {
     private val service = FakeBackend(Session.SignedIn(ME, "sam@example.com", true)).withPeople().apply { me = Me("Sam Reed", "sam") }
     private val copies = copiesHere()
     private val store = FriendStore(service, copies, ME, Notes()) { NOON }
-    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> }, guestbook = {}, trophy = { _, _ -> }, buddyRead = {}, lending = LendingDoors({}, {}, {}, {}), shelf = { _, _ -> })
+    private val doors = PeopleDoors(person = {}, book = {}, people = {}, review = { _, _ -> }, guestbook = {}, trophy = { _, _ -> }, buddyRead = {}, lending = LendingDoors({}, {}, {}, {}), shelf = { _, _ -> }, messages = MessageDoors({}, {}))
 
-    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {})
+    private val nowhere = PersonDoors({}, { _, _, _ -> }, {}, { _, _ -> }, {}, {}, {}, {}, {}, {})
 
     private val studio by lazy { PictureStudio(service, PictureFiles(RuntimeEnvironment.getApplication()), copies, ME) }
 

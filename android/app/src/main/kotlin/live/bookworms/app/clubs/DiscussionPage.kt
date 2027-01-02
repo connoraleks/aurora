@@ -142,7 +142,7 @@ fun DiscussionPage(
         val close = { asking = null }
         when (what) {
             OnTalk.Delete -> Question("Delete your comment?", "Delete", { changing.run { model.delete(id) } }, "Replies to it stay.", close = close)
-            OnTalk.Report -> ReportSheet("Report comment", { reason, details -> model.report(id, reason, details) }, close)
+            OnTalk.Report -> ReportSheet("Report comment", { reason, details -> model.report(id, reason, details) }, close = close)
         }
     }
     begun?.let { one ->

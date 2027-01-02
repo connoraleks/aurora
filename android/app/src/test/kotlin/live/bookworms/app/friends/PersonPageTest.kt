@@ -65,7 +65,7 @@ class PersonPageTest : OnPeople() {
     private fun model(username: String) = models.getOrPut(username) { PersonModel(service, store, copies, ME, username, { ZoneOffset.UTC }) { time } }
     private val ways = PersonDoors(
         book = { opened += "book $it" }, stack = { ref, kind, layout -> opened += "stack $ref $kind $layout" }, numbers = { opened += "numbers $it" }, finished = { reader, scope -> opened += "finished ${reader?.id} $scope" },
-        author = { opened += "author $it" }, trophies = { opened += "trophies ${it?.id}" }, person = { opened += "person $it" }, club = { opened += "club $it" }, shelf = { opened += "shelf $it" },
+        author = { opened += "author $it" }, trophies = { opened += "trophies ${it?.id}" }, person = { opened += "person $it" }, club = { opened += "club $it" }, shelf = { opened += "shelf $it" }, message = { opened += "write to ${it.id}" },
     )
     private fun show(id: String) = shows { PersonPage(model("${id}_reads"), store, photos, quotes, studio, ways, true, { null }, { left++ }, duel = { opened += "duel ${it.id}" }) { opened += "back" } }
     private fun kept(id: String) = runBlocking { copies.read(ME, FriendStore.pageOf("${id}_reads"), PageCopy.serializer()) }
@@ -353,10 +353,19 @@ class PersonPageTest : OnPeople() {
         assertEquals(listOf("duel ana"), opened)
     }
 
+    @Test fun `a friend can be written to`() {
+        show("ana")
+        appears("isn't shared with you.")
+        button("Message").performClick()
+        assertEquals(listOf("write to ana"), opened)
+        page.everyTargetIsBigEnough()
+    }
+
     @Test fun `who sees their library too has both, one under the other when they don't fit`() {
         service.anaShows()
         show("ana")
         appears("Ana's bookcase")
+        button("Message").assertExists()
         called("Challenge to a duel").assertExists()
         button("Reading match").assertExists()
     }
@@ -367,7 +376,7 @@ class PersonPageTest : OnPeople() {
         show("ana")
         appears("Add friend")
         appears("Ana's bookcase")
-        assertFalse(has(hasText("Reading match")) || has(hasText("Duel")))
+        assertFalse(has(hasText("Reading match")) || has(hasText("Duel")) || has(hasText("Message")))
     }
 
     // What they read
@@ -480,17 +489,17 @@ class PersonPageTest : OnPeople() {
         appears("Ana's bookcase")
         to("Shelf").performClick()
         pick("Favorites (2)")
-        appears("The best of them.")
+        to("The best of them.")
         assertFalse(has(hasText("Reading now")))
         to("Filter and view").performClick()
         page.onNode(hasText("Comics") and hasClickAction()).performClick()
         page.onNode(hasText("Title") and hasClickAction()).performScrollTo().performClick()
         called("Close").performClick()
-        appears("Comics: 1 book")
+        to("Comics: 1 book")
         button("Clear").performScrollTo().performClick()
         goes("Comics: 1 book")
         turn.emulateSavedInstanceStateRestore()
-        appears("The best of them.")
+        to("The best of them.")
         to("Shelf").performClick()
         pick("Open this shelf's page")
         assertEquals(listOf("shelf f"), opened)
@@ -503,7 +512,8 @@ class PersonPageTest : OnPeople() {
         service.anaShows { it.copy(books = it.books.filter { row -> row.book.comicKind == null }, bookcase = TheirBookcase(arrange = "year")) }
         show("ana")
         to("Read in 2026")
-        to("View").performClick()
+        // It may stand under the tab bar.
+        to("View").performSemanticsAction(SemanticsActions.OnClick)
         page.onNode(hasText("Grouped by year read")).assertExists()
         assertFalse(has(hasText("Type")))
         page.onNode(hasText("List") and hasClickAction()).performClick()

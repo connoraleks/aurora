@@ -11,6 +11,7 @@ import {
   parseSharedShelf,
   parseSharedShelves,
   shareShelfError,
+  shelfMessage,
   sharedStatusText,
   shelfFacts,
   shelfFeedFacts,
@@ -159,5 +160,6 @@ export const SHELVES_CASES: Record<string, SharedCases> = {
         () => "Dec 27",
       ),
   ),
+  "shelf-message": ask("src/domain/shelves.ts", ["Cozy fantasy", 'The "good" ones', "Années 30 📚"], (name) => shelfMessage(name, "https://bookworms.live/shelves/5a170000-0000-4000-8000-00000000000a")),
   "shelf-refused": ask("src/domain/shelves.ts", REFUSALS, (message) => [shareShelfError(message ?? undefined), shelfReplyError(message ?? undefined), suggestionError(message ?? undefined, "Priya")]),
 };
