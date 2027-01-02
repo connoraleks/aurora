@@ -15,9 +15,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -72,6 +75,17 @@ class ChatsPartTest : OnPeople() {
     }
 
     // The list
+
+    private fun theButtonIsOneLine() {
+        show()
+        appears("New message")
+        page.onNodeWithText("New message", useUnmergedTree = true).getUnclippedBoundsInRoot().let { assertTrue("${it.width} x ${it.height}", it.width > it.height * 2) }
+    }
+
+    @Test fun `the button for a new message has room for its words`() = theButtonIsOneLine()
+
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+    @Test fun `also with large text on a small phone`() = theButtonIsOneLine()
 
     @Test fun `each chat says who it's with, what was said last, how long ago and how much is new`() {
         show()

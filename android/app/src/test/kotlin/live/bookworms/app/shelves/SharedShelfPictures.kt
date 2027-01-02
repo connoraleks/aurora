@@ -69,6 +69,15 @@ class SharedShelfPictures {
         shared()
         draw("shelf-own", "Rainy days", "rainy")
     }
+    @Test fun `sending it to one friend`() {
+        shared()
+        draw("shelf-send", "Rainy days", "rainy") {
+            there(hasText("Send to one friend"))
+            press(hasText("Send to one friend"))
+            there(hasText("Send to a friend"))
+        }
+    }
+
     @Test fun `and its books, with a note half written`() {
         shared()
         draw("shelf-own-books", "Rainy days", "rainy") {

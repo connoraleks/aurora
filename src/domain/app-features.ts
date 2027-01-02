@@ -238,11 +238,11 @@ export const APP_FEATURES: readonly AppFeature[] = [
   ]),
 
   ...area("Messages", "people", [
-    { id: "message-friend", name: "Message a friend", screens: ["Messages", "Chat"] },
-    { id: "club-chat", name: "Chat with your whole club, and mute it" },
-    { id: "message-about-book", name: "Say which book a message is about, so nobody is spoiled" },
-    { id: "chat-book-card", name: "Share a book's link in a chat and see it with its cover" },
-    { id: "message-actions", name: "Reply to, react to, edit, delete or report a message" },
+    { id: "message-friend", name: "Message a friend", screens: ["Messages", "Chat"], android: true },
+    { id: "club-chat", name: "Chat with your whole club, and mute it", android: true },
+    { id: "message-about-book", name: "Say which book a message is about, so nobody is spoiled", android: true },
+    { id: "chat-book-card", name: "Share a book's link in a chat and see it with its cover", android: true },
+    { id: "message-actions", name: "Reply to, react to, edit, delete or report a message", android: true },
   ]),
 
   ...area("Your page", "people", [

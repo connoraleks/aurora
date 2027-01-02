@@ -45,8 +45,8 @@ class PlacesTest {
         assertEquals(first(Library) + Book("Piranesi"), places.stack(Library).toList())
     }
 
-    @Test fun `What's new leads to your friends and to your clubs, whatever was open there`() {
-        for ((to, part) in listOf("clubs" to SocialPart.Clubs, "friends" to SocialPart.Friends)) {
+    @Test fun `What's new leads to your friends, clubs and messages, whatever was open there`() {
+        for ((to, part) in listOf("clubs" to SocialPart.Clubs, "friends" to SocialPart.Friends, "messages" to SocialPart.Messages)) {
             places.select(Social)
             places.open(ClubKey("tide"))
             places.select(Home)

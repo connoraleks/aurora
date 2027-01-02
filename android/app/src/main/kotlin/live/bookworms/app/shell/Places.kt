@@ -606,6 +606,9 @@ class Places {
     /** To your clubs. */
     fun clubs() = to(SocialPart.Clubs)
 
+    /** To your chats with friends and clubs. */
+    fun messages() = to(SocialPart.Messages)
+
     private fun to(part: SocialPart) {
         landing = null
         tab = Tab.Social

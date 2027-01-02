@@ -86,7 +86,7 @@ internal fun Composer(model: ChatModel, chat: Conversation, about: ChatPlace?) {
     LaunchedEffect(answers?.id) { if (answers != null) focus.requestFocus() }
     FootPanel(if (long == null) Theme.card.fieldEdge else Theme.card.danger) {
         if (answers != null) Strip("Replying to ${answers.authorName}", answers.body.orEmpty(), "Stop replying") { model.replyTo = null }
-        if (about != null) Strip("About ${about.title}", Chat.coverHint(about.percent), "Not about ${about.title}") { model.about = null }
+        if (about != null) Strip("About ${about.title}", Chat.coverHint(about.percent), "Not about ${about.title}", whole = true) { model.about = null }
         if (long != null) Text(long, Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = Theme.colors.danger, style = Theme.footnote)
         // On a small phone the words get what's left.
         Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Bottom) {
@@ -122,12 +122,12 @@ private fun BookButton(books: List<ChatPlace>, about: ChatPlace?, pick: (ChatPla
         listOfNotNull(about?.let { Choice("Not about a book", apart = true) { pick(null) } }))
 }
 
-/** A line over the box on what's being written, and a way to take that off it ([clear]). */
+/** A line over the box on what's being written, and a way to take that off it ([clear]). [whole]: none of the [detail] is left out. */
 @Composable
-private fun Strip(title: String, detail: String, clear: String, act: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Strip(title: String, detail: String, clear: String, whole: Boolean = false, act: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}) {
         Text(title, color = Theme.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote.copy(fontWeight = FontWeight.SemiBold))
-        if (detail.isNotEmpty()) Text(detail, color = Theme.colors.inkMuted, maxLines = if (Theme.largeText) 2 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
+        if (detail.isNotEmpty()) Text(detail, color = Theme.colors.inkMuted, maxLines = if (whole) Int.MAX_VALUE else if (Theme.largeText) 2 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
     }
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = act).semantics { contentDescription = clear }, contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.close), null, Modifier.size(18.dp), tint = Theme.colors.inkMuted) }
 }

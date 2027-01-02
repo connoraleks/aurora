@@ -37,10 +37,9 @@ describe("the Android app's own What's new", () => {
   });
   const code = (file: string) => readFileSync(`android/app/src/main/kotlin/live/bookworms/app/news/${file}.kt`, "utf8");
 
-  it("has a way to every place a button leads to, but for those it doesn't have yet", () => {
+  it("has a way to every place a button leads to", () => {
     const missing = WHATS_NEW_TARGETS.filter((to) => !code("WhatsNewPage").includes(`"${to}" ->`));
-    // Take one off this list with the part of the app that brings it.
-    expect(missing).toEqual(["messages"]);
+    expect(missing).toEqual([]);
   });
   it("draws every icon", () => {
     // What it doesn't know is drawn as a star.

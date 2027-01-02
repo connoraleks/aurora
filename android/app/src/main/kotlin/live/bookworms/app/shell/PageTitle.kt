@@ -39,7 +39,7 @@ fun TabTitle(words: String, modifier: Modifier = Modifier, more: @Composable () 
 @Composable
 internal fun Headed(modifier: Modifier = Modifier, name: @Composable () -> Unit, buttons: @Composable () -> Unit) = Layout({ Box { name() }; Box { buttons() } }, modifier.fillMaxWidth()) { (name, buttons), room ->
     val gap = 12.dp.roundToPx()
-    val ends = buttons.measure(Constraints())
+    val ends = buttons.measure(Constraints(maxWidth = room.maxWidth))
     val beside = name.maxIntrinsicWidth(Constraints.Infinity) + gap + ends.width <= room.maxWidth
     val named = name.measure(Constraints(maxWidth = if (beside) room.maxWidth - gap - ends.width else room.maxWidth))
     val height = if (beside) maxOf(named.height, ends.height) else ends.height + 4.dp.roundToPx() + named.height

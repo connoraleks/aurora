@@ -289,13 +289,11 @@ private fun NextSteps(who: Someone, stands: Standing?, busy: Boolean, steps: Ste
         is Standing.Asked -> PillButton("Cancel request", steps.end, across, PillKind.Secondary, enabled = !busy && stands.id != null)
         Standing.None -> if (who.takesRequests) PillButton("Add friend", steps.add, across, enabled = !busy)
         is Standing.Friend -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val message = @Composable { PillButton("Message", steps.message, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.comment, PillKind.Secondary) }) }
-            if (who.seesShelf) message()
             Beside(across, equal = true) {
-                if (!who.seesShelf) message()
+                PillButton("Message", steps.message, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.comment, PillKind.Secondary) })
                 PillButton("Duel", steps.duel, across.semantics { contentDescription = "Challenge to a duel" }, PillKind.Secondary, icon = { ButtonIcon(R.drawable.sports_score, PillKind.Secondary) })
-                if (who.seesShelf) PillButton("Reading match", steps.match, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.star_half, PillKind.Secondary) })
             }
+            if (who.seesShelf) PillButton("Reading match", steps.match, across, PillKind.Secondary, icon = { ButtonIcon(R.drawable.star_half, PillKind.Secondary) })
         }
         Standing.Blocked, Standing.Unknown, null -> {}
     }

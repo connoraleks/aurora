@@ -171,7 +171,7 @@ jobs:
           PHONE: ${{ matrix.phone }}
           FIRST: live.bookworms.phone.BookPathTest,live.bookworms.phone.DiscussionPathTest,live.bookworms.phone.GiveBookPathTest
           SECOND: live.bookworms.phone.DraggingPathTest,live.bookworms.phone.LibraryPathTest,live.bookworms.phone.SettingsPathTest,live.bookworms.phone.TrophiesPathTest
-          THIRD: live.bookworms.phone.BuddyReadPathTest,live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.SharedShelfPathTest
+          THIRD: live.bookworms.phone.BuddyReadPathTest,live.bookworms.phone.ChatPathTest,live.bookworms.phone.GoalsPathTest,live.bookworms.phone.MainPathTest,live.bookworms.phone.OwnShelvesPathTest,live.bookworms.phone.SharedShelfPathTest
           FOURTH: live.bookworms.phone.ClubsPathTest,live.bookworms.phone.LeaguePathTest
           FIFTH: live.bookworms.phone.ClubGoalPathTest,live.bookworms.phone.ClubRoomPathTest,live.bookworms.phone.LendingPathTest,live.bookworms.phone.NotesPathTest
           SIXTH: live.bookworms.phone.ClubLibraryPathTest,live.bookworms.phone.MeetingsPathTest

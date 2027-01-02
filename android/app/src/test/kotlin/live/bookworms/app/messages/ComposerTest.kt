@@ -1,6 +1,7 @@
 package live.bookworms.app.messages
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsFocused
@@ -10,10 +11,13 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.TextLayoutResult
 import live.bookworms.app.design.everyTargetIsBigEnough
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,6 +164,9 @@ class ComposerTest : OnChat() {
         box.performTextInput("A few words that go on for more than a line of this small phone")
         appears("Replying to")
         page.everyTargetIsBigEnough()
+        val lines = mutableListOf<TextLayoutResult>()
+        page.onNodeWithText("Covered for anyone who hasn't reached 41%", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
+        assertFalse("who it's covered for ends in dots", lines.single().run { isLineEllipsized(lineCount - 1) })
         called("Send").press()
         until { sent().size == 1 }
     }

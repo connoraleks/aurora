@@ -35,6 +35,7 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 | Personal info: email address | Yes | No | Account management, developer communications | Sign-in, codes, emails they left on |
 | Personal info: user IDs | Yes | No | App functionality, account management, analytics | Username, account id; the scrambled code in usage stats |
 | Photos and videos: photos | Yes | Yes | App functionality | Profile picture, a cover of your own |
+| Messages: other in-app messages | Yes | Yes | App functionality | What somebody writes to a friend or in a club's chat. Kept in our database, and the newest on the phones of who is in the chat |
 | Files and docs | Yes, used and thrown away | Yes | App functionality | The export file of an import. Read by our server, not stored |
 | Contacts | Yes | Yes | App functionality | Who your friends are, whom you asked and whom you blocked. Google counts this "social graph information" as contacts; the phone's own contacts are never read |
 | App activity: app interactions | Yes | Yes | Analytics, app functionality | Usage stats, unless switched off; when you were last active |
@@ -52,12 +53,11 @@ Google's page, read December 31, 2026: https://support.google.com/googleplay/and
 | Address, phone number, race, beliefs, orientation, other personal info | Never asked |
 | Financial info | Nothing is sold in the app |
 | Health and fitness | Never asked |
-| Messages | **Not yet.** Changes with chats (part 7 of the people stage): "other in-app messages" becomes yes |
 | Audio files | Nothing is recorded or sent |
 | Calendar | Nothing is read. Adding a meeting to it (part 4) stays on the phone |
 | Web browsing | Pages open in the phone's own browser, which tells the app nothing |
 | Installed apps | Never looked at |
-| Device or other IDs | None is read. The code for a visit is made up, kept in memory and gone when the app closes. **Changes with notifications** (part 7): a token for this copy of the app |
+| Device or other IDs | None is read. The code for a visit is made up, kept in memory and gone when the app closes. **Changes with alerts** (the last of part 7): a token for this copy of the app |
 
 An Audible screenshot is read on the phone and never leaves it, so it isn't named above.
 
