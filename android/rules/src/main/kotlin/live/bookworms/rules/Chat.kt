@@ -184,6 +184,12 @@ data class LoadedChat(val messages: List<ChatMessage>, val next: ChatFrom? = nul
     /** With the [page] before the oldest. */
     fun older(page: ChatPage): LoadedChat = messages.map { it.id }.toSet().let { known -> LoadedChat(of(page).messages.filter { it.id !in known } + messages, page.next) }
 
+    /** What starts the page to ask for so that [id] is in it again. Null when it's in the newest, or not here at all. */
+    fun around(id: String): ChatFrom? = messages.indexOfFirst { it.id == id }.takeIf { it >= 0 && it < messages.size - Chat.PAGE }?.let { messages[it + 1] }?.let { ChatFrom(it.at, it.id) }
+
+    /** With what's in the [page] as it is now. Nothing is added. */
+    fun again(page: ChatPage): LoadedChat = page.messages.associateBy { it.id }.let { now -> copy(messages = messages.map { now[it.id] ?: it }) }
+
     private fun ChatMessage.isBefore(from: ChatFrom) = at < from.before || at == from.before && id < from.beforeId
 
     companion object {

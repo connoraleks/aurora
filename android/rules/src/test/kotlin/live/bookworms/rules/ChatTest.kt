@@ -176,4 +176,14 @@ class ChatTest {
         assertNull(Chat.eventPlace(ChatEvent("joined"), id, Person("x", "Not A Name", "x")))
         assertFalse(Chat.eventPlace(ChatEvent("something newer"), id, ana) != null)
     }
+
+    @Test fun `a message far back is asked for again where it stands`() {
+        val chat = LoadedChat(List(Chat.PAGE + 2) { ChatMessage("m-$it", "2026-12-31T10:${"%02d".format(it)}:00Z", body = "$it") })
+        assertNull("the newest page has it", chat.around("m-2"))
+        assertNull(chat.around("somewhere else"))
+        assertEquals(ChatFrom("2026-12-31T10:02:00Z", "m-2"), chat.around("m-1"))
+        val after = chat.again(ChatPage(listOf(ChatMessage("m-1", "2026-12-31T10:01:00Z", state = ChatState.Covered), ChatMessage("m-new", "2026-12-31T10:00:30Z"))))
+        assertEquals(chat.messages.map { it.id }, after.messages.map { it.id })
+        assertEquals(listOf(ChatState.Open, ChatState.Covered, ChatState.Open), after.messages.take(3).map { it.state })
+    }
 }
