@@ -1,6 +1,6 @@
 # Book Worms for Android: the reader
 
-Status: written January 2, 2027, waiting for Connor. The stages before it are `2026-12-28-android-base-design.md`, which decides how the whole Android app is put together, `2026-12-29-android-books-design.md` and `2026-12-30-android-people-design.md`. Their rules still hold.
+Status: approved by Connor on January 2, 2027, lending included. The stages before it are `2026-12-28-android-base-design.md`, which decides how the whole Android app is put together, `2026-12-29-android-books-design.md` and `2026-12-30-android-people-design.md`. Their rules still hold.
 
 ## What this is
 
