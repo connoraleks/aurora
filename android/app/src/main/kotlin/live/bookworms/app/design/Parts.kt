@@ -170,6 +170,7 @@ fun PickChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modi
  * calls it, also once something is typed. [before] always stands in front of what's typed.
  * [onSubmit] is the keyboard's own button, [secret] hides what's typed, and one with [lines] grows
  * with it, up to so many. The edge is red while it's [wrong]. [start] and [end] stand in the well.
+ * A [bare] one has no well of its own, where what it stands in is one.
  */
 @Composable
 fun GlassField(
@@ -184,6 +185,7 @@ fun GlassField(
     /** How many of its [lines] show when it's empty. */
     least: Int = 2,
     wrong: Boolean = false,
+    bare: Boolean = false,
     style: TextStyle = Theme.body,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     /** What of it is let in, and how it shows. */
@@ -204,7 +206,7 @@ fun GlassField(
     LaunchedEffect(text) { snapshotFlow { text.text.toString() }.collect { changed() } }
     val well = TextFieldDecorator { field ->
         Row(
-            Modifier.defaultMinSize(minHeight = 54.dp)
+            if (bare) Modifier.defaultMinSize(minHeight = 48.dp).padding(vertical = 13.dp) else Modifier.defaultMinSize(minHeight = 54.dp)
                 .background(colors.surface, shape)
                 .border(if (focused || wrong) 2.dp else 1.dp, if (wrong) colors.danger else if (focused) colors.inkMuted else colors.fieldEdge, shape)
                 .padding(horizontal = 16.dp, vertical = 14.dp),

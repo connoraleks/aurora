@@ -224,6 +224,10 @@ import live.bookworms.app.making.MakeItYours
 import live.bookworms.app.making.MakeItYoursSheet
 import live.bookworms.app.making.MakingParts
 import live.bookworms.app.making.Start
+import live.bookworms.app.messages.ChatDoors
+import live.bookworms.app.messages.ChatModel
+import live.bookworms.app.messages.ChatPage
+import live.bookworms.app.messages.WriteToPage
 import live.bookworms.app.news.NewsModel
 import live.bookworms.app.news.NewsTeller
 import live.bookworms.app.news.ThisPhone
@@ -299,6 +303,7 @@ import live.bookworms.rules.SearchPlace
 import live.bookworms.rules.Seen
 import live.bookworms.rules.StackRef
 import live.bookworms.rules.ThemeChoices
+import live.bookworms.rules.WebLink
 import live.bookworms.rules.WhoSees
 import live.bookworms.rules.Words
 
@@ -462,6 +467,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     fun goalOf(id: String, year: Int? = null) = clubOf(id).let { club -> viewModel(account, key = "goal of $id${year?.let { " in $it" }.orEmpty()}") { ClubGoalModel(backend, club, friends, id, year, actions.notes, instant) } }
     @Composable
     fun careOf(id: String) = clubOf(id).let { club -> viewModel(account, key = "care of $id") { ClubCare(backend, clubs, club, id, account.userId, actions.notes) } }
+    /** What was written there and isn't sent stays, whichever page it's opened from. */
+    @Composable
+    fun chatOf(id: String) = viewModel(account, key = "chat $id") { ChatModel(backend, copies, account.userId, friends, actions.notes, id) { waiting.load(force = true) } }
     /** The club you're inviting people to. */
     var inviting by rememberSaveable { mutableStateOf<String?>(null) }
     /** The club you're choosing a book for, and whether it's the one it reads now. */
@@ -562,6 +570,18 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         end = end + if (wide) 28.dp else 20.dp,
         bottom = timerFoot + if (picking) pickHeight + 10.dp else 0.dp,
     )
+    // A chat has the foot to itself, and what it has there grows as you write.
+    val footed = (here as? OpenedPage)?.footed == true
+    val footRoom = PaddingValues(start = room.calculateStartPadding(direction), top = room.calculateTopPadding(), end = room.calculateEndPadding(direction), bottom = bars.calculateBottomPadding() + 4.dp)
+    var pageFoot by remember { mutableStateOf(0.dp) }
+    @Composable
+    fun Footed(page: @Composable () -> Unit) = CompositionLocalProvider(LocalPageRoom provides footRoom, LocalPageFoot provides { pageFoot = it }, content = page)
+    val chatDoors = remember(places, toNews) {
+        ChatDoors(people.person, club = { places.open(ClubKey(it)) }, people.book, toNews, link = { address ->
+            val ours = WebLink.of(address)
+            if (ours != null) places.open(AppPlace.Linked(ours)) else if (!context.openInBrowser(address.toUri())) actions.notes.show(NO_BROWSER)
+        }, settings = { places.open(PrivacyKey) })
+    }
     val lit = rememberCurrentReads(shelf.books.collectAsStateWithLifecycle().value)
     Box(Modifier.page(lit.takeIf { places.tab == Tab.Home || places.tab == Tab.Library })) {
         CompositionLocalProvider(LocalPageRoom provides room, LocalShelfLook provides look, LocalSettingsDoor provides { places.open(SettingsKey) }, LocalBell provides bell) {
@@ -640,6 +660,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                     CustomizeKey -> CustomizePage(parts, { stepping = it }) { places.back() }
                     NewsKey -> WhatsNewPage(news, { places.newsDoor(it, makeItYours) }) { places.back() }
                     NotificationsKey -> NotificationsPage(waiting, covers, instant, toNews) { places.back() }
+                    is ChatKey -> Footed { ChatPage(chatOf(opened.conversation), account.userId, shelf, chatDoors, covers, instant) { places.back() } }
+                    is WriteToKey -> Footed { WriteToPage(opened.name, { backend.chatWith(opened.personId) }, { places.found(opened, it) }) { places.back() } }
                     GenresKey -> GenresPage(settings, profile) { places.back() }
                     CreditsKey -> CreditsPage(actions.notes::show) { places.back() }
                     AcknowledgementsKey -> AcknowledgementsPage(actions.notes::show, places::open) { places.back() }
@@ -715,18 +737,18 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
         }
         if (wide) {
             TabRail(places.tab, places::select, badges.social, Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(bars).padding(start = 14.dp, top = 4.dp, bottom = 4.dp))
-        } else {
+        } else if (!footed) {
             TabBar(places.tab, places::select, badges.social, Modifier.align(Alignment.BottomCenter).padding(start = start + 16.dp, end = end + 16.dp, bottom = bars.calculateBottomPadding() + 6.dp))
         }
         // Both over the middle of the page.
         val middle = Modifier.align(Alignment.BottomCenter).padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction))
-        TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
+        if (!footed) TimerBar(timer, { id, minutes -> stopped = Stopped(id, minutes) }, middle.padding(bottom = foot + 10.dp).onSizeChanged { timerHeight = with(density) { it.height.toDp() } })
         if (picking) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides account) {
                 SelectionBar(library, shelf, mine, stacks, actions, several, middle.padding(bottom = timerFoot + 10.dp).widthIn(max = 640.dp).onSizeChanged { pickHeight = with(density) { it.height.toDp() } })
             }
         }
-        NotePill(actions.notes, middle.padding(bottom = room.calculateBottomPadding() + 12.dp).widthIn(max = 480.dp))
+        NotePill(actions.notes, middle.padding(bottom = (if (footed) maxOf(pageFoot, footRoom.calculateBottomPadding()) else room.calculateBottomPadding()) + 12.dp).widthIn(max = 480.dp))
         FinishOverlay(actions.notes, finish.buzzes.collectAsStateWithLifecycle().value)
     }
     comic?.let { CompositionLocalProvider(LocalViewModelStoreOwner provides account) { ComicSheet(it, adding, actions.notes) { comic = null } } }
@@ -807,7 +829,7 @@ private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> 
     val pages = Tab.entries.associateWith { tab ->
         rememberDecoratedNavEntries(places.stack(tab), listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(account))) { key ->
             // The same book can be open on two tabs, each a page of its own.
-            val name = OnTab(tab.name, key.toString())
+            val name = OnTab(tab.name, key.toString(), key is WriteToKey)
             when (key) {
                 is FirstPage -> NavEntry(key, name, moves) { first(key.tab) }
                 is OpenedPage -> NavEntry(key, name, moves) { opened(key) }
@@ -820,7 +842,7 @@ private fun Pages(account: Account, places: Places, first: @Composable (Tab) -> 
 }
 
 /** What a page is known by. */
-private data class OnTab(val tab: String, val page: String) : Serializable
+private data class OnTab(val tab: String, val page: String, /** Another page takes its place. */ val passing: Boolean = false) : Serializable
 
 private typealias Move = AnimatedContentTransitionScope<Scene<*>>
 
@@ -836,7 +858,7 @@ private val moves: Map<String, Any> = run {
         else ContentTransform(slideIntoContainer(SlideDirection.End, tween(300)) { it / 4 }, slideOutOfContainer(SlideDirection.End, tween(300)))
     }
     NavDisplay.transitionSpec {
-        if (!sameTab()) fade
+        if (!sameTab() || (initialState.entries.last().contentKey as? OnTab)?.passing == true) fade
         else ContentTransform(slideIntoContainer(SlideDirection.Start, tween(300)), slideOutOfContainer(SlideDirection.Start, tween(300)) { it / 4 }, targetContentZIndex = 1f)
     } + NavDisplay.popTransitionSpec(away) + NavDisplay.predictivePopTransitionSpec { away() }
 }

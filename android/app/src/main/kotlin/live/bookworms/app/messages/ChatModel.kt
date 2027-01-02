@@ -2,6 +2,7 @@ package live.bookworms.app.messages
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import live.bookworms.app.book.reported
 import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChatBackend
@@ -73,6 +76,9 @@ data class ChatShown(
     val trouble: Old? = null, val gone: Boolean = false, val older: Older = Older.None,
 ) {
     val canWrite: Boolean get() = conversation?.writing == ChatWriting.Yes
+
+    /** The chat's own book for the one you picked, with how far you are in it now. */
+    fun picked(about: ChatPlace?): ChatPlace? = about?.let { one -> conversation?.books?.find { it.id == one.id } }
 }
 
 /** What's kept of a chat on the phone: its newest page, and what hasn't gone out. */
@@ -102,8 +108,24 @@ class ChatModel(
 
     // What you're writing. It stays while you look at something else.
     val draft = TextFieldState()
+
+    /** The book that's picked for it, and for those after it. One that isn't among the chat's own anymore counts for nothing. */
     var about by mutableStateOf<ChatPlace?>(null)
     var replyTo by mutableStateOf<ChatMessage?>(null)
+
+    @Serializable
+    private data class Written(val words: String, val about: ChatPlace? = null, val replyTo: ChatMessage? = null)
+
+    /** What you're writing, for when Android closes the app. */
+    internal fun kept(): String = Json.encodeToString(Written(draft.text.toString(), about, replyTo))
+
+    internal fun back(kept: String) {
+        if (draft.text.isNotEmpty() || about != null || replyTo != null) return
+        val was = Json.decodeFromString<Written>(kept)
+        draft.setTextAndPlaceCursorAtEnd(was.words)
+        about = was.about
+        replyTo = was.replyTo
+    }
 
     private val fromLastTime = viewModelScope.launch {
         val copy = copies.read(userId, copyOf(id), ChatCopy.serializer()) ?: return@launch
@@ -281,6 +303,9 @@ class ChatModel(
 
     private var seen: String? = null
 
+    /** The newest message, once it's known to be: what the phone kept from last time may be behind. */
+    val newest: Flow<String?> = known.map { now -> now.shown.said?.messages?.lastOrNull()?.id.takeIf { !now.copied } }.distinctUntilChanged()
+
     /** The newest message is on the screen, in front of you. */
     suspend fun read() = viewModelScope.launch {
         val newest = known.value.shown.said?.messages?.lastOrNull()?.id ?: return@launch
@@ -304,7 +329,7 @@ class ChatModel(
     fun send(): Boolean {
         val words = draft.text.toString().trim()
         if (words.isEmpty() || Words.length(words) > Chat.LIMIT || !state.value.canWrite) return false
-        val one = Outgoing(UUID.randomUUID().toString(), words, replyTo?.let { ChatReply(it.id, it.state, it.authorName, it.body) }, about?.book)
+        val one = Outgoing(UUID.randomUUID().toString(), words, replyTo?.let { ChatReply(it.id, it.state, it.authorName, it.body) }, state.value.picked(about)?.book)
         draft.clearText()
         replyTo = null
         known.update { it.copy(shown = it.shown.copy(going = it.shown.going + one)) }

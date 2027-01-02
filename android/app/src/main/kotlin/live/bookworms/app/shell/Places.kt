@@ -41,6 +41,9 @@ data class FirstPage(val tab: Tab) : NavKey
 sealed interface OpenedPage : NavKey {
     /** The book it's about, if it's about one of yours. */
     val bookId: String? get() = null
+
+    /** It has the foot of the screen to itself: no tabs there, and no timer. */
+    val footed: Boolean get() = false
 }
 
 @Serializable
@@ -164,6 +167,20 @@ data object NewsKey : OpenedPage
 @Serializable
 @SerialName("notifications")
 data object NotificationsKey : OpenedPage
+
+/** A club's chat, or your messages with a friend. */
+@Serializable
+@SerialName("chat")
+data class ChatKey(val conversation: String) : OpenedPage {
+    override val footed get() = true
+}
+
+/** Your messages with a friend, until it's known which chat that is. It takes this page's place. */
+@Serializable
+@SerialName("write to")
+data class WriteToKey(val personId: String, val username: String, val name: String) : OpenedPage {
+    override val footed get() = true
+}
 
 /** Your favorite genres, from your settings. */
 @Serializable
@@ -341,6 +358,7 @@ internal fun screenOf(page: NavKey, discovering: Boolean = false, social: Social
         CustomizeKey -> Screen.CustomizePage
         NewsKey -> Screen.WhatsNew
         NotificationsKey -> Screen.Notifications
+        is ChatKey, is WriteToKey -> Screen.Chat
         AcknowledgementsKey -> Screen.Acknowledgements
         PickVoteKey -> Screen.HelpMePick
         is PeopleKey -> Screen.People
@@ -443,6 +461,22 @@ class Places {
         if (pages.last() == page) return
         pages -= page
         pages += page
+    }
+
+    fun chat(conversation: String) = open(ChatKey(conversation))
+
+    /** To your messages with [person]: the chat that's [known] to be it, or whichever it turns out to be. */
+    fun writeTo(person: Person, known: String? = null) = open(if (known != null) ChatKey(known) else WriteToKey(person.id, person.username, person.displayName))
+
+    /** It's this [conversation] that [asked] was for. Whoever went on meanwhile finds it where they left that page. */
+    fun found(asked: WriteToKey, conversation: String) {
+        val chat = ChatKey(conversation)
+        for (pages in stacks.values) {
+            if (asked !in pages) continue
+            pages -= chat
+            pages[pages.indexOf(asked)] = chat
+        }
+        uncovered()
     }
 
     /** Opens somebody's page at a [panel]. */
@@ -613,6 +647,7 @@ class Places {
         takeOff {
             when (it) {
                 is PersonKey -> it.username == person.username
+                is WriteToKey -> it.personId == person.id
                 is TheirStackKey -> it.username == person.username
                 is NumbersKey -> it.reader?.id == person.id
                 is NumbersBooksKey -> it.reader?.id == person.id
