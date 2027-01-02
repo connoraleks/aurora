@@ -9,6 +9,9 @@ enum class DuelMetric(val key: String, val label: String, val hint: String) {
     Days("days", "Most days read", "Whoever reads on the most days. Good for steady readers."),
     Finish("finish", "First to finish a book", "Pick a book you both want to read. First to finish it wins.");
 
+    /** "Most pages in a week", "First to finish Dune" */
+    fun title(days: Int?, book: String?): String = if (this == Finish) "First to finish ${book ?: "the book"}" else "$label in ${if (days == 14) "two weeks" else "a week"}"
+
     /** "120 pages", "4 days", "62%". Null is one that somebody keeps to themselves. */
     fun says(score: Double?): String = when {
         score == null -> "Private"
@@ -41,10 +44,7 @@ data class Duel(
     val challengerScore: Double?, val opponentScore: Double?, val winnerId: String?,
 ) {
     /** "Most pages in a week", "First to finish Dune" */
-    fun title(book: String?): String = when (metric) {
-        DuelMetric.Finish -> "First to finish ${book ?: "the book"}"
-        else -> "${metric.label} in ${if (days == 14) "two weeks" else "a week"}"
-    }
+    fun title(book: String?): String = metric.title(days, book)
 
     fun otherId(viewer: String): String = if (challengerId == viewer) opponentId else challengerId
 

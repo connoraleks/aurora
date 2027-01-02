@@ -93,7 +93,7 @@ class TagsRowTest {
         open()
         val box = page.onNode(hasSetTextAction() and hasText("New tag"))
         box.performScrollTo().performTextInput("  beach ")
-        page.onNodeWithText("Add tag").performScrollTo().performClick()
+        page.onNodeWithText("Add tag").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // The tabs float over it.
         until { service.tags["c1"] == listOf("Beach") }
         box.performTextInput("beach")
         box.performImeAction()

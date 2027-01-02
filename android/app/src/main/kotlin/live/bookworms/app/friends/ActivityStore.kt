@@ -8,8 +8,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -158,6 +161,11 @@ class ActivityStore(
     private var tapped: Instant? = null
     private val news = MutableStateFlow(HomeNews())
     val home: StateFlow<HomeNews> = news.asStateFlow()
+
+    private val away = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Each time you put the cheers on Home away. Their news is read with that. */
+    val cheersPutAway: SharedFlow<Unit> = away.asSharedFlow()
 
     private val laid = MutableStateFlow(Cheering(userId))
 
@@ -354,6 +362,7 @@ class ActivityStore(
         return viewModelScope.outlasting(notes) {
             try {
                 twice { backend.clearCheers() }
+                away.tryEmit(Unit)
                 Outcome.Saved
             } catch (e: BackendError) {
                 tapped = before

@@ -2,7 +2,11 @@ package live.bookworms.app.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import live.bookworms.rules.NotifyCategory
+import live.bookworms.rules.NotifyChannel
 
 /** What you say about yourself. [filterProfanity] covers swear words in what others write. */
 @Serializable
@@ -49,6 +53,10 @@ data class AccountSettings(
     @SerialName("weekly_picks") val weeklyPicks: Boolean = true,
     /** Whether somebody without an account can open your page from its link. */
     @SerialName("public_page") val publicPage: Boolean = false,
+    /** What you switched on and off of your news, for [live.bookworms.rules.NotifyPrefs]. */
+    val notify: JsonElement = JsonObject(emptyMap()),
+    /** Where you were last, in the website or an app. */
+    @SerialName("time_zone") val timeZone: String? = null,
 )
 
 /** A note to the people who make the app. */
@@ -70,6 +78,12 @@ interface AccountBackend {
 
     /** Only [column], so a choice made on another phone stays. */
     suspend fun saveSetting(column: String, value: JsonPrimitive)
+
+    /** Whether [category] of news comes by [channel], and nothing else about your news. */
+    suspend fun saveNotify(category: NotifyCategory, channel: NotifyChannel, on: Boolean)
+
+    /** Where you are: [zone] is what the phone calls it, such as "America/New_York". */
+    suspend fun saveTimeZone(zone: String)
 
     /** Everything Book Worms has about you, as a JSON file. */
     suspend fun myData(): ByteArray

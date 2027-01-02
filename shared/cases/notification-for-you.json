@@ -1,0 +1,4 @@
+{"from": "src/domain/notifications.ts", "cases": [
+  {"in":{"rows":[{"id":"a","kind":"cheer","read_at":null},{"id":"b","kind":"reply","read_at":null},{"id":"c","kind":"reply","read_at":"2026-12-31T10:00:00+00:00"},{"id":"d","kind":"cheer","read_at":"2026-12-31T10:00:00+00:00"},{"id":"e","kind":"poll","read_at":null}],"skipCheers":true},"out":["b","e"]},
+  {"in":{"rows":[{"id":"a","kind":"cheer","read_at":null},{"id":"b","kind":"reply","read_at":null},{"id":"c","kind":"reply","read_at":"2026-12-31T10:00:00+00:00"},{"id":"d","kind":"cheer","read_at":"2026-12-31T10:00:00+00:00"},{"id":"e","kind":"poll","read_at":null}],"skipCheers":false},"out":["a","b","e"]}
+]}

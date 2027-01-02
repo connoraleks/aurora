@@ -122,7 +122,8 @@ class PersonModel(
                 }
         }
         viewModelScope.launch {
-            combine(asked, now, shown) { asked, known, shown -> asked && known.reading == shown }.first { it }
+            // Each says by itself that it changed, so what's compared is how they all stand now.
+            combine(asked, now, shown) { _, _, _ -> }.first { asked.value && now.value.reading == shown.value }
             still.value = true
         }
         // Whoever you block is off the page at once, and out of its copy.

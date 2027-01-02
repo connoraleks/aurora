@@ -176,7 +176,7 @@ jobs:
           FIFTH: live.bookworms.phone.ClubGoalPathTest,live.bookworms.phone.ClubRoomPathTest,live.bookworms.phone.LendingPathTest,live.bookworms.phone.NotesPathTest
           SIXTH: live.bookworms.phone.ClubLibraryPathTest,live.bookworms.phone.MeetingsPathTest
           SEVENTH: live.bookworms.phone.FindPathTest,live.bookworms.phone.VotePathTest
-          NINTH: live.bookworms.phone.PastBooksPathTest,live.bookworms.phone.QuotesPathTest,live.bookworms.phone.SharePathTest,live.bookworms.phone.StacksPathTest
+          NINTH: live.bookworms.phone.NotificationsPathTest,live.bookworms.phone.PastBooksPathTest,live.bookworms.phone.QuotesPathTest,live.bookworms.phone.SharePathTest,live.bookworms.phone.StacksPathTest
           TENTH: live.bookworms.phone.ShowingPathTest,live.bookworms.phone.YourPagePathTest
         run: |
           case "$PHONE" in

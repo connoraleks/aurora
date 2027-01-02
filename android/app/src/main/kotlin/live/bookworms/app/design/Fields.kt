@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import live.bookworms.app.R
+import live.bookworms.rules.Words
 
 /** A part of a form: what's filled in, what's [wrong] with it, which comes into view, and a [note] under it. */
 @Composable
@@ -68,14 +69,15 @@ fun FormPart(note: String? = null, wrong: String? = null, content: @Composable C
     }
 }
 
-/** One of a few, beside each other. When their words don't fit, two in a line, and then one. [name] is what's picked, for TalkBack. */
+/** One of a few, beside each other, with how much is [fresh] in each. When their words don't fit, two in a line, and then one. [name] is what's picked, for TalkBack. */
 @Composable
-fun <T> Segments(name: String, choices: List<T>, picked: T?, label: (T) -> String, modifier: Modifier = Modifier, enabled: Boolean = true, pick: (T) -> Unit) {
+fun <T> Segments(name: String, choices: List<T>, picked: T?, label: (T) -> String, modifier: Modifier = Modifier, enabled: Boolean = true, fresh: (T) -> Int = { 0 }, pick: (T) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Layout(
         {
             for (choice in choices) {
                 val on = choice == picked
+                val count = fresh(choice)
                 val touches = remember { MutableInteractionSource() }
                 val focused by touches.collectIsFocusedAsState()
                 val inner = RoundedCornerShape(12.dp)
@@ -83,9 +85,16 @@ fun <T> Segments(name: String, choices: List<T>, picked: T?, label: (T) -> Strin
                     Modifier.clip(inner).then(if (on) Modifier.background(Theme.colors.primary, inner) else Modifier)
                         .then(if (focused) Modifier.border(3.dp, Theme.colors.focus, inner) else Modifier)
                         .selectable(on, touches, ripple(), enabled, role = Role.RadioButton) { pick(choice) }
+                        .semantics { if (count > 0) contentDescription = "${label(choice)}, ${Words.fresh(count)}" }
                         .defaultMinSize(48.dp, 48.dp).padding(horizontal = 6.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(label(choice), color = if (on) Theme.colors.primaryInk else Theme.colors.ink, textAlign = TextAlign.Center, style = Theme.callout.copy(fontWeight = FontWeight.Medium)) }
+                ) {
+                    val words = @Composable { Text(label(choice), color = if (on) Theme.colors.primaryInk else Theme.colors.ink, textAlign = TextAlign.Center, style = Theme.callout.copy(fontWeight = FontWeight.Medium)) }
+                    if (count == 0) words() else Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        words()
+                        Badge(Words.upTo99(count), onStrong = on)
+                    }
+                }
             }
         },
         modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).background(Theme.colors.surfaceSunken, shape).border(1.dp, Theme.colors.line, shape).padding(3.dp).semantics { contentDescription = name }.selectableGroup(),

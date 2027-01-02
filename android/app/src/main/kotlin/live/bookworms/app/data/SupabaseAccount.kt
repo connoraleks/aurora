@@ -11,6 +11,7 @@ import io.github.jan.supabase.storage.storage
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -18,6 +19,9 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import live.bookworms.rules.NotifyCategory
+import live.bookworms.rules.NotifyChannel
+import live.bookworms.rules.NotifyPrefs
 import live.bookworms.rules.Reads
 
 /** Settings and your account, through Supabase and the website (AccountAPI.swift). */
@@ -48,17 +52,26 @@ internal class SupabaseAccount(private val door: SupabaseDoor, private val websi
     }
 
     override suspend fun settings(): AccountSettings? = door.signedIn { me ->
-        door.rows(client.from("user_settings").select(Columns.raw("${Reads.SETTINGS_COLUMNS},public_page")) { filter { eq("user_id", me) } }.data)
+        door.rows(client.from("user_settings").select(Columns.raw("${Reads.SETTINGS_COLUMNS},public_page,notify,time_zone")) { filter { eq("user_id", me) } }.data)
             .firstOrNull()?.let { json.decodeFromJsonElement<AccountSettings>(it) }
     }
 
-    override suspend fun saveSetting(column: String, value: JsonPrimitive) = door.signedIn { me ->
+    override suspend fun saveSetting(column: String, value: JsonPrimitive) = door.signedIn { me -> keep(me, column, value) }
+
+    override suspend fun saveNotify(category: NotifyCategory, channel: NotifyChannel, on: Boolean) = door.signedIn { me ->
+        // All your news is in one column, so what another phone changed in it meanwhile is asked first.
+        val stored = door.rows(client.from("user_settings").select(Columns.raw(NOTIFY)) { filter { eq("user_id", me) } }.data).firstOrNull()?.jsonObject?.get(NOTIFY)
+        keep(me, NOTIFY, NotifyPrefs(stored).with(category, channel, on))
+    }
+
+    override suspend fun saveTimeZone(zone: String) = door.signedIn { me -> keep(me, "time_zone", JsonPrimitive(zone)) }
+
+    private suspend fun keep(me: String, column: String, value: JsonElement) {
         val row = buildJsonObject {
             put("user_id", me)
             put(column, value)
         }
         client.from("user_settings").upsert(row) { onConflict = "user_id" }
-        Unit
     }
 
     override suspend fun myData(): ByteArray = website.file("me/export")
@@ -128,5 +141,6 @@ internal class SupabaseAccount(private val door: SupabaseDoor, private val websi
     private companion object {
         /** When Make it yours was open first. */
         const val MADE = "make_it_yours_seen_at"
+        const val NOTIFY = "notify"
     }
 }

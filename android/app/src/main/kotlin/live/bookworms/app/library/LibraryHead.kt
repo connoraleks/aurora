@@ -48,9 +48,10 @@ import live.bookworms.app.design.Segments
 import live.bookworms.app.design.TextButton
 import live.bookworms.app.design.TextIcon
 import live.bookworms.app.design.Theme
-import live.bookworms.app.settings.SettingsGear
+import live.bookworms.app.shell.Headed
 import live.bookworms.app.shell.PageTitle
 import live.bookworms.app.shell.Tab.Search
+import live.bookworms.app.shell.TabTitle
 import live.bookworms.rules.BookKind
 import live.bookworms.rules.Comics
 import live.bookworms.rules.OwnShelves
@@ -60,12 +61,8 @@ import live.bookworms.rules.Words
 /** The Library's name, the way to add to it, and its two halves. None of it is for now while you're [picking] books. */
 @Composable
 internal fun Head(discovering: Boolean, turn: (Boolean) -> Unit, picking: Boolean = false, add: String = "Add a book", find: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        PageTitle(if (picking) "Select books" else "Library", Modifier.weight(1f))
-        // As high with it as without.
-        if (picking) Box(Modifier.height(LocalIconMetrics.current.round)) else RoundButton(R.drawable.plus, add, find, filled = true)
-        if (!picking) SettingsGear()
-    }
+    // As high with its buttons as without.
+    if (picking) Headed(name = { PageTitle("Select books") }) { Box(Modifier.height(LocalIconMetrics.current.round)) } else TabTitle("Library") { RoundButton(R.drawable.plus, add, find, filled = true) }
     Segments("What the Library shows", listOf(false, true), discovering, { if (it) "Discover" else "My books" }, Modifier.widthIn(max = 420.dp), enabled = !picking, pick = turn)
 }
 

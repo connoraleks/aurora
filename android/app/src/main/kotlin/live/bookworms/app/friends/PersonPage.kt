@@ -61,7 +61,7 @@ import live.bookworms.app.library.Outcome
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.library.line
 import live.bookworms.app.library.shelfRoom
-import live.bookworms.app.settings.SettingsGear
+import live.bookworms.app.notifications.HeadButtons
 import live.bookworms.app.share.ButtonIcon
 import live.bookworms.app.share.LibraryCardSheet
 import live.bookworms.app.share.PictureStudio
@@ -157,7 +157,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
         val before = panels?.before.orEmpty()
         val worn = mine?.worn == true
         Worn(who?.space, worn) { GridPage(
-            leaves, null, bare = worn, end = if (mine != null) ({ SettingsGear() }) else if (who == null) null else ({ More(friend) { asking = it } }),
+            leaves, null, bare = worn, end = if (mine != null) ({ HeadButtons() }) else if (who == null) null else ({ More(friend) { asking = it } }),
             again = {
                 mine?.again?.invoke()
                 model.load()

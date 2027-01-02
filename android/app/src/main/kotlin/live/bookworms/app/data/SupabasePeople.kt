@@ -312,11 +312,6 @@ internal class SupabasePeople(private val door: SupabaseDoor) : PeopleBackend {
 
     override suspend fun report(userId: String, reason: ReportReason, details: String?) = door.report("user", userId, reason, details)
 
-    override suspend fun active() = door.signedIn {
-        door.call("notification_badges")
-        Unit
-    }
-
     private companion object {
         const val TAKEN = "23505"
         const val THEIR_COPY = "id, status, progress_percent, rating, finished_on, updated_at, own_series_name, own_series_position, total_pages, own_genre, stack_id, stack_position"

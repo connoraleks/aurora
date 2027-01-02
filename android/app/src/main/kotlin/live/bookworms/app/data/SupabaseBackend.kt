@@ -57,8 +57,9 @@ import live.bookworms.rules.Reads
  * The service, through Supabase's library: signing in and your profile here, books in
  * [SupabaseBooks], finding them in [SupabaseFinding], your library as a whole in
  * [SupabaseLibrary], the shelves you make in [SupabaseShelves], your numbers in [SupabaseStats],
- * your settings in [SupabaseAccount], your look in [SupabaseTheme], what's new in [SupabaseNews], other readers in [SupabasePeople], what they
- * do in [SupabaseActivity] and achievements in [SupabaseTrophies].
+ * your settings in [SupabaseAccount], your look in [SupabaseTheme], what's new in the app in
+ * [SupabaseNews] and for you in [SupabaseNotifications], other readers in [SupabasePeople], what
+ * they do in [SupabaseActivity] and achievements in [SupabaseTrophies].
  * Only the Supabase files know that library. Every question runs under the same row-level security as
  * the website's and the iPhone app's.
  */
@@ -71,7 +72,8 @@ class SupabaseBackend private constructor(private val door: SupabaseDoor, websit
     PollsBackend by SupabasePolls(door), WishlistsBackend by SupabaseWishlists(door, website), RoundsBackend by SupabaseRounds(door),
     ClubLibraryBackend by SupabaseClubLibrary(door, website), ClubGoalsBackend by SupabaseClubGoals(door), LeagueBackend by SupabaseLeague(door), FriendNotesBackend by SupabaseFriendNotes(door),
     BuddyReadsBackend by SupabaseBuddyReads(door),
-    LendingBackend by SupabaseLending(door), SharedShelvesBackend by SupabaseSharedShelves(door) {
+    LendingBackend by SupabaseLending(door), SharedShelvesBackend by SupabaseSharedShelves(door),
+    NotificationsBackend by SupabaseNotifications(door) {
 
     /**
      * [folder] holds the sealed sign-in. [open] shows an address in the browser. [languages] are the

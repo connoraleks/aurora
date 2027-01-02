@@ -32,7 +32,7 @@ import live.bookworms.app.design.Theme
 import live.bookworms.app.design.Waiting
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.WhenSlow
-import live.bookworms.app.settings.SettingsGear
+import live.bookworms.app.notifications.HeadButtons
 
 /** Your name and picture, as this phone last saw them and then as they are. */
 class YouModel(private val backend: Backend, private val copies: SavedCopies, private val userId: String) : ViewModel() {
@@ -91,7 +91,7 @@ fun YouPage(model: YouModel, email: String?, page: @Composable (username: String
         key(username) { page(username) }
         return
     }
-    LongPage(null, again = { model.load().join() }, end = { SettingsGear() }) {
+    LongPage(null, again = { model.load().join() }, end = { HeadButtons() }) {
         item("email") {
             Row(Modifier.padding(top = 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(null, email.orEmpty(), Modifier.size(64.dp))

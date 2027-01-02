@@ -140,7 +140,7 @@ internal fun FinishBySheet(book: ShelfRow, now: DayToFinish, goals: Goals, close
             Day("Finish by", day) { picking = true }
             FinishPlans.of(book.planned, day, today, now.average)?.let { Takes(it) }
         }
-        SwitchRow("Remind me if I fall behind", "For now the reminder goes to bookworms.live and the iPhone app, not to this phone.", remind, { remind = it })
+        SwitchRow("Remind me if I fall behind", "This phone can't alert you yet, so the reminder waits in your notifications.", remind, { remind = it })
         if (had) TextButton("Remove the date", { save { goals.anyDay(book.id) } }, enabled = !saving.busy, color = Theme.colors.danger, style = Theme.body.copy(fontWeight = FontWeight.SemiBold))
     }
     if (picking) PickDay(day, FinishPlans.latest(today), { picking = false }, first = today) { day = it }
