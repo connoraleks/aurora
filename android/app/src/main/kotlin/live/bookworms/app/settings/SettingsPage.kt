@@ -85,7 +85,7 @@ fun SettingsPage(
             finish.left()
         }
     }
-    fun wrong(vararg of: Setting) = problem?.takeIf { it.first in of }?.second
+    fun wrong(vararg of: Pick) = problem?.takeIf { it.first in of }?.second
     when (val known = mine) {
         null -> NoSettings(model)
         else -> {
@@ -123,6 +123,7 @@ fun SettingsPage(
                 inLeague.joined?.let { { LeagueSwitch(league, it) } },
                 { SettingSwitch("Picked for you each week", WEEKLY_PICKS_HINT, settings.weeklyPicks, wrong(Setting.Picks)) { model.set(Setting.Picks, it) } },
             ) }
+            NewsCard(settings.notify, problem) { pick, on -> model.set(pick, on) }
         }
     }
     // You can leave without a connection, and ask for help.
@@ -179,7 +180,7 @@ internal fun NoSettings(model: SettingsModel) {
 
 private fun SettingsModel.set(setting: Setting, choice: AccountChoice) = set(setting, choice.key?.let(::JsonPrimitive) ?: JsonNull)
 
-internal fun SettingsModel.set(setting: Setting, on: Boolean) = set(setting, JsonPrimitive(on))
+internal fun SettingsModel.set(pick: Pick, on: Boolean) = set(pick, JsonPrimitive(on))
 
 @Composable
 internal fun SettingSwitch(label: String, note: String?, on: Boolean?, wrong: String?, change: (Boolean) -> Unit) {

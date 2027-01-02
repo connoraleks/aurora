@@ -85,6 +85,8 @@ class SettingsPictures {
 
     @Test fun `who sees what`() = draw("settings-privacy") { at("Privacy") }
 
+    @Test fun `which news comes by email`() = draw("settings-notifications") { at("Notifications") }
+
     @Test fun `your account`() = draw("settings-account") { at("Account") }
 
     @Test fun `about Book Worms`() = draw("settings-about") { at("About") }

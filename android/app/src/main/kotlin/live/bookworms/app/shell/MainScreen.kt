@@ -309,7 +309,7 @@ private val Wide = 600.dp
 @Composable
 fun MainScreen(backend: Backend, copies: SavedCopies, account: Account, places: Places, now: () -> LocalDateTime = LocalDateTime::now, themes: AppThemeStore = remember(account) { AppThemeStore(backend, copies) }, phone: ThisPhone = remember(account) { ThisPhone(copies, null, null) }, obey: (stats: Boolean) -> Unit = {}, signOut: () -> Unit) {
     val timer = viewModel(account) { TimerModel(backend, Notes()) }
-    val settings = viewModel(account) { SettingsModel(backend, copies, account.userId, timer.notes, obey) }
+    val settings = viewModel(account) { SettingsModel(backend, copies, account.userId, timer.notes, obey) { ZoneId.systemDefault().id } }
     val mine = settings.now.collectAsStateWithLifecycle().value?.settings
     CompositionLocalProvider(
         LocalIconMetrics provides if (IconSize.of(mine?.iconSize) == IconSize.Large) IconMetrics.Large else IconMetrics.Standard,

@@ -52,7 +52,7 @@ class BorrowPageTest : OnPeople() {
         button("Ask to borrow").press()
         appears("Waiting for Ana to say yes.")
         assertEquals(listOf("askToBorrow ana-orchard 'Whenever suits you'"), asked("askToBorrow"))
-        assertTrue(has(says("When Ana says yes, it's in your Library, under Borrowed.")))
+        assertTrue(has(says("You get a notification when Ana says yes.")))
         assertTrue("you're in line", has(hasText("You") and hasText("Asked Dec 31")))
         assertFalse(has(hasSetTextAction()))
         button("Take back your request").press()

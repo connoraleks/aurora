@@ -109,7 +109,7 @@ private fun Ask(copy: FriendCopy, message: TextFieldState, busy: Boolean, today:
     when {
         copy.withMe -> PillButton("Open the book", open)
         request != null -> {
-            Hint("${Lending.offer(copy, today).detail}. When $name says yes, it's in your Library, under Borrowed.")
+            Hint("${Lending.offer(copy, today).detail}. You get a notification when $name says yes.")
             PillButton(if (copy.waiting.size > 1 || copy.state != CopyState.Home) "Leave the waitlist" else "Take back your request", { cancel(request) }, kind = PillKind.Secondary, working = busy)
         }
         copy.notNow -> Hint("$name said not right now. You can ask again in a couple of weeks.")

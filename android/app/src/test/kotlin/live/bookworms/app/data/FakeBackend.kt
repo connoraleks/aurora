@@ -94,6 +94,9 @@ import live.bookworms.rules.Moment
 import live.bookworms.rules.MyCopy
 import live.bookworms.rules.NoteKind
 import live.bookworms.rules.Notification
+import live.bookworms.rules.NotifyCategory
+import live.bookworms.rules.NotifyChannel
+import live.bookworms.rules.NotifyPrefs
 import live.bookworms.rules.NumbersTeaser
 import live.bookworms.rules.PaceGoal
 import live.bookworms.rules.PageStatus
@@ -759,6 +762,13 @@ class FakeBackend(start: Session = Session.SignedOut()) : Backend {
         val row = Json.encodeToJsonElement(settings ?: AccountSettings()).jsonObject
         settings = Json.decodeFromJsonElement<AccountSettings>(JsonObject(row + (column to value)))
     }
+
+    override suspend fun saveNotify(category: NotifyCategory, channel: NotifyChannel, on: Boolean) = changing("saveNotify ${category.key} ${channel.key} $on") {
+        val had = settings ?: AccountSettings()
+        settings = had.copy(notify = NotifyPrefs(had.notify).with(category, channel, on))
+    }
+
+    override suspend fun saveTimeZone(zone: String) = changing("timeZone $zone") { settings = (settings ?: AccountSettings()).copy(timeZone = zone) }
 
     override suspend fun myData(): ByteArray {
         ask("myData")

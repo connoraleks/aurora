@@ -142,7 +142,7 @@ class FinishByTest : OnGoalsPage() {
         appears("Finish by a date")
         page.onNode(hasText("16 pages a day") and hasText("You read about 21 pages a day now, so this fits.")).assertExists()
         reminder().assertIsOff()
-        page.onNodeWithText("For now the reminder goes to bookworms.live and the iPhone app, not to this phone.", substring = true).assertExists()
+        page.onNodeWithText("This phone can't alert you yet, so the reminder waits in your notifications.", substring = true).assertExists()
         called("Finish by: Jan 7, 2027").performClick()
         pickDay("January 1, 2027")
         page.onNode(hasText("40 pages a day") and hasText("You read about 21 pages a day now. At that pace you'd finish by January 5.")).assertExists()

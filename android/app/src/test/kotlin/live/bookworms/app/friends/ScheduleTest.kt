@@ -122,7 +122,7 @@ class ScheduleTest : OnPeople() {
     @Test fun `starts with four weeks and splits them by chapter`() {
         changed { it.copy(starts = null, ends = null, weeks = emptyList()) }
         sheet()
-        listOf("Start: Dec 31, 2026", "Finish by: Jan 27, 2027", "4 weeks, split by chapter. Everyone gets a reminder the morning each week starts.", "For now the reminders go to bookworms.live and the iPhone app, not to this phone.").forEach { assertTrue(it, has(says(it))) }
+        listOf("Start: Dec 31, 2026", "Finish by: Jan 27, 2027", "4 weeks, split by chapter. Everyone gets a reminder the morning each week starts.", "This phone can't alert you yet, so yours waits in your notifications.").forEach { assertTrue(it, has(says(it))) }
         button("Split it into weeks").press()
         appears("Week 4 · Jan 21 – Jan 27")
         week(1).performTextReplacement("The storm")

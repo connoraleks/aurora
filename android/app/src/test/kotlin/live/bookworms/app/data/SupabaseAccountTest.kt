@@ -13,6 +13,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import live.bookworms.app.auth.TestKeys
+import live.bookworms.rules.NotifyCategory
+import live.bookworms.rules.NotifyChannel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -121,9 +123,9 @@ class SupabaseAccountTest {
 
     @Test fun `your settings, or nothing when you never chose any`() = runBlocking {
         val backend = signedIn()
-        service.answer("/rest/v1/user_settings", """[{"theme":"paper","icon_size":"large","default_format":"ebook","shelf_visibility":"only_me","show_reading_now":false,"public_page":true}]""")
-        assertEquals(AccountSettings(iconSize = "large", defaultFormat = "ebook", shelfVisibility = "only_me", showReadingNow = false, publicPage = true), backend.settings())
-        assertTrue(one("/rest/v1/user_settings").param("select")!!.endsWith(",public_page"))
+        service.answer("/rest/v1/user_settings", """[{"theme":"paper","icon_size":"large","default_format":"ebook","shelf_visibility":"only_me","show_reading_now":false,"public_page":true,"notify":{"clubs":{"email":true}},"time_zone":"Asia/Tokyo"}]""")
+        assertEquals(AccountSettings(iconSize = "large", defaultFormat = "ebook", shelfVisibility = "only_me", showReadingNow = false, publicPage = true, notify = json("""{"clubs":{"email":true}}"""), timeZone = "Asia/Tokyo"), backend.settings())
+        assertTrue(one("/rest/v1/user_settings").param("select")!!.endsWith(",public_page,notify,time_zone"))
         assertEquals("eq.$ME", one("/rest/v1/user_settings").param("user_id"))
         service.answer("/rest/v1/user_settings", "[]")
         assertNull(backend.settings())
@@ -131,8 +133,8 @@ class SupabaseAccountTest {
 
     @Test fun `somebody who never chose has what the website gives them`() {
         assertEquals(Json.decodeFromJsonElement<AccountSettings>(answers("account-defaults").single()), AccountSettings())
-        // Whether anyone can open your page is kept apart on the website.
-        assertEquals(JsonObject(answers("account-defaults").single().jsonObject + ("public_page" to JsonPrimitive(false))), everything.encodeToJsonElement(AccountSettings.serializer(), AccountSettings()))
+        // Whether anyone can open your page is kept apart on the website, and so are your news and where you are.
+        assertEquals(JsonObject(answers("account-defaults").single().jsonObject + mapOf("public_page" to JsonPrimitive(false), "notify" to JsonObject(emptyMap()), "time_zone" to JsonNull)), everything.encodeToJsonElement(AccountSettings.serializer(), AccountSettings()))
     }
 
     @Test fun `one choice is saved by itself, so another phone's stay as they are`() = runBlocking {
@@ -144,6 +146,27 @@ class SupabaseAccountTest {
         assertEquals(json("""{"user_id":"$ME","shelf_visibility":"friends"}"""), sent("POST /rest/v1/user_settings"))
         backend.saveSetting("default_format", JsonNull)
         assertTrue("a mix is kept as nothing", "\"default_format\":null" in service.asked("POST /rest/v1/user_settings").last().body)
+    }
+
+    @Test fun `a switch for news changes only its part of what's there now`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        service.answer("GET /rest/v1/user_settings", """[{"notify":{"meetings":{"push":false},"later":{"fax":1}}}]""")
+        backend.saveNotify(NotifyCategory.Meetings, NotifyChannel.Email, false)
+        assertEquals("notify", one("GET /rest/v1/user_settings").param("select"))
+        assertEquals("eq.$ME", one("GET /rest/v1/user_settings").param("user_id"))
+        assertEquals(json("""{"user_id":"$ME","notify":{"meetings":{"push":false,"email":false},"later":{"fax":1}}}"""), sent("POST /rest/v1/user_settings"))
+        assertEquals("user_id", one("POST /rest/v1/user_settings").param("on_conflict"))
+        service.answer("GET /rest/v1/user_settings", "[]")
+        backend.saveNotify(NotifyCategory.Clubs, NotifyChannel.Email, true)
+        assertTrue("who never chose anything can", """"notify":{"clubs":{"email":true}}""" in service.asked("POST /rest/v1/user_settings").last().body)
+    }
+
+    @Test fun `where you are is saved by itself too`() = runBlocking {
+        val backend = signedIn()
+        service.answer("POST /rest/v1/user_settings", "", 201)
+        backend.saveTimeZone("Europe/Paris")
+        assertEquals(json("""{"user_id":"$ME","time_zone":"Europe/Paris"}"""), sent("POST /rest/v1/user_settings"))
     }
 
     @Test fun `everything it has about you, as the website's file`() = runBlocking {

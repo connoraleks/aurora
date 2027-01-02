@@ -103,7 +103,7 @@ internal fun ScheduleSheet(read: BuddyRead, source: suspend () -> ScheduleSource
         action = SheetAction("Save", saving.busy, wrong.all { it == null }) { saving.run { store.schedule(read.id, draft.span.starts, draft.span.ends, draft.kept) } },
     ) {
         val count = BuddySchedule.count(draft.span.starts, draft.span.ends)
-        FormPart(known?.let { "${it.hint(count)} Everyone gets a reminder the morning each week starts. For now the reminders go to bookworms.live and the iPhone app, not to this phone." }, (saving.answer as? Outcome.Failed)?.words) {
+        FormPart(known?.let { "${it.hint(count)} Everyone gets a reminder the morning each week starts. This phone can't alert you yet, so yours waits in your notifications." }, (saving.answer as? Outcome.Failed)?.words) {
             ReadDays(draft.span) { draft = draft.copy(span = it) }
         }
         FormPart("The dates changed. Split it again to fit them, or save the dates without weeks.".takeIf { !draft.fits }) {
