@@ -232,6 +232,8 @@ import live.bookworms.app.news.UpdateCard
 import live.bookworms.app.news.UpdateModel
 import live.bookworms.app.news.WhatsNewPage
 import live.bookworms.app.news.newsDoor
+import live.bookworms.app.notifications.Bell
+import live.bookworms.app.notifications.LocalBell
 import live.bookworms.app.notifications.NotificationStore
 import live.bookworms.app.notifications.NotificationsPage
 import live.bookworms.app.pick.PickVoteModel
@@ -541,6 +543,8 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     val density = LocalDensity.current
     var timerHeight by remember { mutableStateOf(0.dp) }
     val books by library.view.collectAsStateWithLifecycle()
+    val badges = waiting.now.collectAsStateWithLifecycle().value.badges
+    val bell = remember(badges.unread, places) { Bell(badges.unread) { places.open(NotificationsKey) } }
     val spineOut = books?.layout == Layout.Spines
     LaunchedEffect(shelf, spines, spineOut) { if (spineOut) shelf.loads.collect { if (it > 0) spines.find() } }
     val picking = books?.picked != null && places.tab == Tab.Library && !places.discovering && places.stack(Tab.Library).size == 1
@@ -555,7 +559,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
     )
     val lit = rememberCurrentReads(shelf.books.collectAsStateWithLifecycle().value)
     Box(Modifier.page(lit.takeIf { places.tab == Tab.Home || places.tab == Tab.Library })) {
-        CompositionLocalProvider(LocalPageRoom provides room, LocalShelfLook provides look, LocalSettingsDoor provides { places.open(SettingsKey) }) {
+        CompositionLocalProvider(LocalPageRoom provides room, LocalShelfLook provides look, LocalSettingsDoor provides { places.open(SettingsKey) }, LocalBell provides bell) {
             BookMenus(shelf, mine, stacks, adding, actions, timer, backend::chapters, { sharing = it }, lending, account) { Pages(account, places, first = { tab ->
                 when (tab) {
                     Tab.Home -> HomeScreen(
@@ -573,7 +577,7 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                             drops = drops, palettes = palettes, page = { places.open(ShelfKey(it)) },
                         ) { places.open(BookKey(it)) }
                     }
-                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, loans, adding, places.toTop, instant, places.cheering, places::cheered)
+                    Tab.Social -> SocialPage(places.social, places::turn, activity, friends, people, covers, ClubsHere(clubs, shelf, clubDoors), league, { places.open(LeagueKey()) }, between, buddies, loans, adding, places.toTop, instant, places.cheering, places::cheered, badges)
                     Tab.Search -> SearchScreen(
                         search, shelf, adding, actions.notes,
                         SearchDoors(book = { places.open(BookKey(it)) }, author = { places.open(AuthorKey(it)) }, series = { places.open(BookSeriesKey(it.name, it.author)) }, comic = { places.open(SeriesKey(it)) }, issue = { comic = it }, place = {
@@ -690,9 +694,9 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
             } }
         }
         if (wide) {
-            TabRail(places.tab, places::select, Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(bars).padding(start = 14.dp, top = 4.dp, bottom = 4.dp))
+            TabRail(places.tab, places::select, badges.social, Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(bars).padding(start = 14.dp, top = 4.dp, bottom = 4.dp))
         } else {
-            TabBar(places.tab, places::select, Modifier.align(Alignment.BottomCenter).padding(start = start + 16.dp, end = end + 16.dp, bottom = bars.calculateBottomPadding() + 6.dp))
+            TabBar(places.tab, places::select, badges.social, Modifier.align(Alignment.BottomCenter).padding(start = start + 16.dp, end = end + 16.dp, bottom = bars.calculateBottomPadding() + 6.dp))
         }
         // Both over the middle of the page.
         val middle = Modifier.align(Alignment.BottomCenter).padding(start = room.calculateStartPadding(direction), end = room.calculateEndPadding(direction))

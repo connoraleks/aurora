@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +49,8 @@ import live.bookworms.app.design.LocalIconMetrics
 import live.bookworms.app.design.OnCard
 import live.bookworms.app.design.Theme
 import live.bookworms.app.design.floating
+import live.bookworms.app.notifications.CountDot
+import live.bookworms.rules.Words
 
 /** How high the bar along the foot is, and how wide the rail at the side. */
 internal val BarHeight = 66.dp
@@ -64,12 +69,12 @@ private val looks = mapOf(
 
 private val four = Tab.entries - Tab.Search
 
-/** Four tabs along the foot of a phone, and Search on its own at the end. */
+/** Four tabs along the foot of a phone, and Search on its own at the end. [social]: how much is new there. */
 @Composable
-internal fun TabBar(open: Tab, select: (Tab) -> Unit, modifier: Modifier = Modifier) = OnCard {
+internal fun TabBar(open: Tab, select: (Tab) -> Unit, social: Int, modifier: Modifier = Modifier) = OnCard {
     Row(modifier.widthIn(max = 480.dp).fillMaxWidth().height(BarHeight), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.weight(1f).fillMaxHeight().floating(CircleShape).padding(4.dp).selectableGroup()) {
-            for (tab in four) TabButton(tab, open == tab, select, Modifier.weight(1f).fillMaxHeight())
+            for (tab in four) TabButton(tab, open == tab, select, Modifier.weight(1f).fillMaxHeight(), if (tab == Tab.Social) social else 0)
         }
         TabButton(Tab.Search, open == Tab.Search, select, Modifier.size(BarHeight).floating(CircleShape).padding(4.dp))
     }
@@ -77,17 +82,17 @@ internal fun TabBar(open: Tab, select: (Tab) -> Unit, modifier: Modifier = Modif
 
 /** The same down the side of a wide screen. On a low one they stand closer. */
 @Composable
-internal fun TabRail(open: Tab, select: (Tab) -> Unit, modifier: Modifier = Modifier) = OnCard {
+internal fun TabRail(open: Tab, select: (Tab) -> Unit, social: Int, modifier: Modifier = Modifier) = OnCard {
     Column(modifier.width(RailWidth), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
         Column(Modifier.weight(1f, fill = false).heightIn(max = 312.dp).floating(RoundedCornerShape(RailWidth / 2)).padding(4.dp).selectableGroup()) {
-            for (tab in four) TabButton(tab, open == tab, select, Modifier.weight(1f).fillMaxWidth())
+            for (tab in four) TabButton(tab, open == tab, select, Modifier.weight(1f).fillMaxWidth(), if (tab == Tab.Social) social else 0)
         }
         TabButton(Tab.Search, open == Tab.Search, select, Modifier.size(RailWidth).floating(CircleShape).padding(4.dp))
     }
 }
 
 @Composable
-private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: Modifier) {
+private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: Modifier, fresh: Int = 0) {
     val colors = Theme.colors
     val ink = if (open) colors.accent else colors.ink
     val touches = remember { MutableInteractionSource() }
@@ -97,11 +102,15 @@ private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: 
         modifier.clip(CircleShape)
             .then(if (open) Modifier.background(colors.accentSoft) else Modifier)
             .then(if (focused) Modifier.border(3.dp, colors.focus, CircleShape) else Modifier)
-            .selectable(open, touches, ripple(color = ink), role = Role.Tab) { select(tab) },
+            .selectable(open, touches, ripple(color = ink), role = Role.Tab) { select(tab) }
+            .semantics { if (fresh > 0) contentDescription = "${tab.name}, ${Words.fresh(fresh)}" },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(painterResource(if (open) look.open else look.icon), if (tab == Tab.Search) "Search" else null, Modifier.size(LocalIconMetrics.current.tab), tint = ink)
+        Box {
+            Icon(painterResource(if (open) look.open else look.icon), if (tab == Tab.Search) "Search" else null, Modifier.size(LocalIconMetrics.current.tab), tint = ink)
+            CountDot(fresh, Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-4).dp))
+        }
         if (tab != Tab.Search) Label(tab.name, ink, open)
     }
 }
