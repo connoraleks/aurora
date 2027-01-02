@@ -1,5 +1,6 @@
 package live.bookworms.app.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
@@ -25,6 +26,10 @@ import live.bookworms.app.data.copiesHere
 import live.bookworms.app.design.picture
 import live.bookworms.app.friends.reader
 import live.bookworms.app.library.row
+import live.bookworms.app.push.AlertState
+import live.bookworms.app.push.Alerts
+import live.bookworms.app.push.LocalAlerts
+import live.bookworms.app.push.pretendAlerts
 import live.bookworms.app.shell.Account
 import live.bookworms.app.shell.AudibleKey
 import live.bookworms.app.shell.GenresKey
@@ -58,9 +63,10 @@ class SettingsPictures {
         reports = 2
     }
     private val copies = copiesHere()
+    private var alerts: Alerts? = null
 
     private fun draw(name: String, page: OpenedPage? = SettingsKey, tab: Tab = Tab.Home, shown: SemanticsMatcher = hasText("Who can see my reading"), then: ComposeUiTest.() -> Unit = {}) = picture(name, until = shown, then = then) {
-        MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places().apply { select(tab); page?.let(::open) } }, { LocalDateTime.of(2026, 12, 30, 19, 0) }) {}
+        CompositionLocalProvider(LocalAlerts provides alerts) { MainScreen(service, copies, remember { Account(ME, "sam@example.com") }, remember { Places().apply { select(tab); page?.let(::open) } }, { LocalDateTime.of(2026, 12, 30, 19, 0) }) {} }
     }
 
     /** With this at the top, or as near to it as the page goes. */
@@ -86,6 +92,11 @@ class SettingsPictures {
     @Test fun `who sees what`() = draw("settings-privacy") { at("Privacy") }
 
     @Test fun `which news comes by email`() = draw("settings-notifications") { at("Notifications") }
+
+    @Test fun `which news comes as an alert too`() {
+        alerts = pretendAlerts(service, AlertState.NotAsked)
+        draw("settings-push") { at("Notifications") }
+    }
 
     @Test fun `your account`() = draw("settings-account") { at("Account") }
 
