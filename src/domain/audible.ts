@@ -132,6 +132,18 @@ export function parseAudnexusChapters(json: unknown): AudibleChapters | null {
 /** The title up to its subtitle, as bare words. */
 const titleKey = (title: string) => wordsKey(title.split(/[:([]|,\s+or\s/i)[0]);
 
+/**
+ * More ways a title goes on: ", Book 7", ", 9th Edition", " - Updated and Expanded", and a full
+ * stop after a whole word ("All About Love. New Visions", not "Mr. Mercedes").
+ */
+const GOES_ON = /[:([]|,\s+or\s|,\s+(?:book|volume|vol\.?)\s+\w+\s*$|,\s+\d+(?:st|nd|rd|th)\s+ed|\s[—–-]\s|(?<=\p{L}{4})\.\s/iu;
+
+/** The title alone, as it's written. */
+const mainTitle = (title: string) => title.split(GOES_ON)[0].trim();
+
+/** Bare words run together, in American spelling: "Weave World" is "Weaveworld", "Colour" is "Color". */
+const looseKey = (title: string) => wordsKey(title).replace(/(?<=[a-z]{3})our\b/g, "or").replaceAll(" ", "");
+
 const wordsKey = (title: string) =>
   title
     .toLowerCase()
@@ -142,16 +154,52 @@ const wordsKey = (title: string) =>
     .trim()
     .replace(/^(?:the|a|an) /, "");
 
-/** "J. R. R. Tolkien" and "J.R.R. Tolkien" both give "tolkien". Translators and other credits after a dash are left out. */
-const surname = (name: string) => {
-  const words = name.split(/\s[—–-]\s/)[0].toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[a-z]+/g) ?? [];
-  return words.filter((w) => !/^(?:jr|sr|ii|iii|phd)$/.test(w)).at(-1) ?? "";
-};
+/** What can follow a name without being part of it. */
+const AFTER_A_NAME = /^(?:jr|sr|ii|iii|iv|phd|psyd|edd|md|do|dds|rn|mba|cfp|jd|lcsw|dr|esq)$/;
+
+/**
+ * A name's words, surname last: "J. R. R. Tolkien" gives [j, r, r, tolkien], and so does
+ * "Tolkien, J. R. R.". Translators and other credits after a dash are left out, and so are "Jr." and "Ph.D.".
+ */
+function nameWords(name: string): string[] {
+  const plain = name.split(/\s[—–-]\s/)[0].toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f.]/g, "");
+  const [surnameFirst, ...given] = plain
+    .split(",")
+    .map((part) => (part.match(/[a-z]+/g) ?? []).filter((w) => !AFTER_A_NAME.test(w)))
+    .filter((words) => words.length);
+  return surnameFirst ? [...given.flat(), ...surnameFirst] : [];
+}
+
+/** The same surname, or the same words in another order (Liu Cixin is Cixin Liu on Audible). */
+function sameAuthor(a: string, b: string): boolean {
+  const [x, y] = [nameWords(a), nameWords(b)];
+  if (!x.length || !y.length) return false;
+  return x.at(-1) === y.at(-1) || [...x].sort().join(" ") === [...y].sort().join(" ");
+}
+
+/**
+ * What to ask Audible's search, until something fits. It wants every word, so an author written
+ * another way ("Robert R. McCammon", "T.J. Klune") finds nothing: then the title with the surname,
+ * then the title alone.
+ */
+export function audibleSearches(book: { title: string; authors: string[] }): string[] {
+  const author = book.authors[0] ?? "";
+  const title = mainTitle(book.title) || book.title;
+  const last = nameWords(author).at(-1);
+  // As it's written in the author's name, accents and capitals included.
+  const surname = author.match(/[\p{L}\p{M}]+/gu)?.find((w) => nameWords(w)[0] === last) ?? "";
+  return [...new Set([`${book.title} ${author}`, `${title} ${surname}`, title].map((q) => q.trim()).filter(Boolean))];
+}
 
 /** Shorter than this, a recording is taken for a sample or the wrong one, unless the book is that short too. */
 const FULL_READING_SECONDS = 1800;
 /** About the most pages read aloud in half an hour, with pictures. */
 const SHORT_BOOK_PAGES = 80;
+
+/** A book for younger readers is another text, so it only matches another one that says so. */
+const YOUNG_READERS = /young readers?/i;
+/** A translation in the reader's hands: the English reading isn't the same book. */
+const TRANSLATED = /\b(?:french|spanish|german|italian|portuguese|dutch) edition\b|version fran[cç]aise/i;
 
 /** Not the book read aloud: adaptations, summaries and the like. */
 const NOT_THE_READING = /dramati[sz]|summary|review of|study guide|analysis of|workbook|sparknotes|cliffsnotes|\bbbc radio\b/i;
@@ -159,11 +207,13 @@ const NOT_THE_READING = /dramati[sz]|summary|review of|study guide|analysis of|w
 /**
  * The Audible edition to take chapter times from, when nobody picked one: the full English
  * reading of the same title by the same author. Several can match (two Hobbit readings), and
- * a short one can look the same on paper (a 4-hour Hobbit), so the longest wins. Null when
+ * a short one can look the same on paper (a 4-hour Hobbit), so the longest wins. A title written
+ * another way (namedAnotherWay) counts only when none has the title itself. Null when
  * nothing matches well enough; then readers pick in the Chapter tab.
  */
 export function pickAudibleEdition(book: { title: string; authors: string[] }, candidates: AudibleCandidate[]): AudibleCandidate | null {
-  return longest(readingsOf(book, candidates).filter((c) => (c.runtimeSeconds ?? 0) >= FULL_READING_SECONDS));
+  const full = candidates.filter((c) => (c.runtimeSeconds ?? 0) >= FULL_READING_SECONDS);
+  return longest(readingsOf(book, full)) ?? longest(readingsOf(book, full, namedAnotherWay));
 }
 
 /**
@@ -187,19 +237,40 @@ export function pickShortReading(
 
 const A_PIECE = /\b(?:excerpt|sample|preview|teaser|sneak peek)\b/i;
 
+type GoesBy = (c: AudibleCandidate, title: string) => boolean;
+
+const namedItself: GoesBy = (c, title) => titleKey(c.title) === titleKey(title);
+
+/**
+ * The same title, written another way: an edition or number after it, other spacing or spelling,
+ * or the series before it ("The Farseer: Assassin's Apprentice", or "Dark Tower I" with the
+ * subtitle "The Gunslinger"). A subtitle counts only after a number, since it can also be the
+ * series' name ("The Wind Through the Keyhole", "The Dark Tower").
+ */
+const namedAnotherWay: GoesBy = (c, title) => {
+  const key = looseKey(mainTitle(title));
+  const colon = c.title.indexOf(":");
+  const names = [mainTitle(c.title), c.title];
+  if (colon > 0) names.push(mainTitle(c.title.slice(colon + 1).trim()));
+  if (c.subtitle && / (?:\d+|[ivxl]+)$/.test(titleKey(c.title))) names.push(mainTitle(c.subtitle));
+  return key !== "" && names.some((name) => looseKey(name) === key);
+};
+
 /** Full English readings of this title by this author, of any length. */
-function readingsOf(book: { title: string; authors: string[] }, candidates: AudibleCandidate[]): AudibleCandidate[] {
-  const key = titleKey(book.title);
-  if (!key) return [];
-  const surnames = new Set(book.authors.map(surname).filter(Boolean));
-  return candidates.filter(
-    (c) =>
-      titleKey(c.title) === key &&
-      (surnames.size === 0 || c.authors.some((a) => surnames.has(surname(a)))) &&
+function readingsOf(book: { title: string; authors: string[] }, candidates: AudibleCandidate[], goesBy = namedItself): AudibleCandidate[] {
+  if (!titleKey(book.title) || TRANSLATED.test(book.title)) return [];
+  const authors = book.authors.filter((a) => nameWords(a).length);
+  return candidates.filter((c) => {
+    const listing = `${c.title} ${c.subtitle ?? ""}`;
+    return (
+      goesBy(c, book.title) &&
+      (authors.length === 0 || c.authors.some((a) => authors.some((b) => sameAuthor(a, b)))) &&
       (c.language == null || c.language === "english") &&
       (c.formatType == null || c.formatType === "unabridged") &&
-      !NOT_THE_READING.test(`${c.title} ${c.subtitle ?? ""}`),
-  );
+      YOUNG_READERS.test(listing) === YOUNG_READERS.test(book.title) &&
+      !NOT_THE_READING.test(listing)
+    );
+  });
 }
 
 const longest = (fits: AudibleCandidate[]): AudibleCandidate | null =>

@@ -80,6 +80,20 @@ describe("lookUpAudio", () => {
     expect(length).toBeNull();
   });
 
+  it("asks again with less when Audible knows the author by another name", async () => {
+    stubAudible("The Martian", 653, 26);
+    const audible = globalThis.fetch;
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const keywords = new URL(String(input)).searchParams.get("keywords");
+      if (keywords) asked.push(keywords);
+      return keywords?.includes("Andrew") ? Response.json({ products: [] }) : audible(input);
+    });
+    expect(await lookUpAudio({ ...book("The Martian: A Novel"), authors: ["Andrew T. Weir"] })).toBe(true);
+    expect(asked).toEqual(["The Martian: A Novel Andrew T. Weir", "The Martian Weir"]);
+    expect(saved?.chapters).toHaveLength(26);
+  });
+
   it("answers false when Audible can't be reached, and marks nothing", async () => {
     vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -102,6 +116,11 @@ describe("audioLookupDue", () => {
     const before = { ...row, audio_chapters_checked_at: "2026-12-29T22:43:46Z" };
     expect(audioLookupDue(before, now)).toBe(true);
     expect(audioLookupDue({ ...before, audio_seconds: 480 }, now)).toBe(false);
+  });
+
+  it("asks once more about a book without a length from before other ways to write a title counted", () => {
+    const wasteLands = { ...row, audio_chapters_checked_at: "2026-12-30T06:13:02Z" };
+    expect(audioLookupDue(wasteLands, Date.parse("2027-01-03T00:00:00Z"))).toBe(true);
   });
 
   it("leaves comics and saved chapter lists alone", () => {
