@@ -1,0 +1,4101 @@
+book code.google.com.epub-samples.moby-dick-basic|Moby-Dick|Herman Melville|en-US|348700
+mark toc OPS#toc
+mark bodymatter OPS/chapter_001.xhtml
+mark copyright-page OPS/copyright.xhtml
+toc 0 OPS/titlepage.xhtml Moby-Dick
+toc 0 OPS/preface_001.xhtml Original Transcriber\u2019s Notes:
+toc 0 OPS/introduction_001.xhtml ETYMOLOGY.
+toc 0 OPS/epigraph_001.xhtml EXTRACTS (Supplied by a Sub-Sub-Librarian).
+toc 0 OPS/chapter_001.xhtml Chapter 1. Loomings.
+toc 0 OPS/chapter_002.xhtml Chapter 2. The Carpet-Bag.
+toc 0 OPS/chapter_003.xhtml Chapter 3. The Spouter-Inn.
+toc 0 OPS/chapter_004.xhtml Chapter 4. The Counterpane.
+toc 0 OPS/chapter_005.xhtml Chapter 5. Breakfast.
+toc 0 OPS/chapter_006.xhtml Chapter 6. The Street.
+toc 0 OPS/chapter_007.xhtml Chapter 7. The Chapel.
+toc 0 OPS/chapter_008.xhtml Chapter 8. The Pulpit.
+toc 0 OPS/chapter_009.xhtml Chapter 9. The Sermon.
+toc 0 OPS/chapter_010.xhtml Chapter 10. A Bosom Friend.
+toc 0 OPS/chapter_011.xhtml Chapter 11. Nightgown.
+toc 0 OPS/chapter_012.xhtml Chapter 12. Biographical.
+toc 0 OPS/chapter_013.xhtml Chapter 13. Wheelbarrow.
+toc 0 OPS/chapter_014.xhtml Chapter 14. Nantucket.
+toc 0 OPS/chapter_015.xhtml Chapter 15. Chowder.
+toc 0 OPS/chapter_016.xhtml Chapter 16. The Ship.
+toc 0 OPS/chapter_017.xhtml Chapter 17. The Ramadan.
+toc 0 OPS/chapter_018.xhtml Chapter 18. His Mark.
+toc 0 OPS/chapter_019.xhtml Chapter 19. The Prophet.
+toc 0 OPS/chapter_020.xhtml Chapter 20. All Astir.
+toc 0 OPS/chapter_021.xhtml Chapter 21. Going Aboard.
+toc 0 OPS/chapter_022.xhtml Chapter 22. Merry Christmas.
+toc 0 OPS/chapter_023.xhtml Chapter 23. The Lee Shore.
+toc 0 OPS/chapter_024.xhtml Chapter 24. The Advocate.
+toc 0 OPS/chapter_025.xhtml Chapter 25. Postscript.
+toc 0 OPS/chapter_026.xhtml Chapter 26. Knights and Squires.
+toc 0 OPS/chapter_027.xhtml Chapter 27. Knights and Squires.
+toc 0 OPS/chapter_028.xhtml Chapter 28. Ahab.
+toc 0 OPS/chapter_029.xhtml Chapter 29. Enter Ahab; to Him, Stubb.
+toc 0 OPS/chapter_030.xhtml Chapter 30. The Pipe.
+toc 0 OPS/chapter_031.xhtml Chapter 31. Queen Mab.
+toc 0 OPS/chapter_032.xhtml Chapter 32. Cetology.
+toc 0 OPS/chapter_033.xhtml Chapter 33. The Specksnyder.
+toc 0 OPS/chapter_034.xhtml Chapter 34. The Cabin-Table.
+toc 0 OPS/chapter_035.xhtml Chapter 35. The Mast-Head.
+toc 0 OPS/chapter_036.xhtml Chapter 36. The Quarter-Deck.
+toc 0 OPS/chapter_037.xhtml Chapter 37. Sunset.
+toc 0 OPS/chapter_038.xhtml Chapter 38. Dusk.
+toc 0 OPS/chapter_039.xhtml Chapter 39. First Night Watch.
+toc 0 OPS/chapter_040.xhtml Chapter 40. Midnight, Forecastle.
+toc 0 OPS/chapter_041.xhtml Chapter 41. Moby Dick.
+toc 0 OPS/chapter_042.xhtml Chapter 42. The Whiteness of The Whale.
+toc 0 OPS/chapter_043.xhtml Chapter 43. Hark!
+toc 0 OPS/chapter_044.xhtml Chapter 44. The Chart.
+toc 0 OPS/chapter_045.xhtml Chapter 45. The Affidavit.
+toc 0 OPS/chapter_046.xhtml Chapter 46. Surmises.
+toc 0 OPS/chapter_047.xhtml Chapter 47. The Mat-Maker.
+toc 0 OPS/chapter_048.xhtml Chapter 48. The First Lowering.
+toc 0 OPS/chapter_049.xhtml Chapter 49. The Hyena.
+toc 0 OPS/chapter_050.xhtml Chapter 50. Ahab\u2019s Boat and Crew. Fedallah.
+toc 0 OPS/chapter_051.xhtml Chapter 51. The Spirit-Spout.
+toc 0 OPS/chapter_052.xhtml Chapter 52. The Albatross.
+toc 0 OPS/chapter_053.xhtml Chapter 53. The Gam.
+toc 0 OPS/chapter_054.xhtml Chapter 54. The Town-Ho\u2019s Story.
+toc 0 OPS/chapter_055.xhtml Chapter 55. Of the Monstrous Pictures of Whales.
+toc 0 OPS/chapter_056.xhtml Chapter 56. Of the Less Erroneous Pictures of Whales, and the True
+toc 0 OPS/chapter_057.xhtml Chapter 57. Of Whales in Paint; in Teeth; in Wood; in Sheet-Iron; in
+toc 0 OPS/chapter_058.xhtml Chapter 58. Brit.
+toc 0 OPS/chapter_059.xhtml Chapter 59. Squid.
+toc 0 OPS/chapter_060.xhtml Chapter 60. The Line.
+toc 0 OPS/chapter_061.xhtml Chapter 61. Stubb Kills a Whale.
+toc 0 OPS/chapter_062.xhtml Chapter 62. The Dart.
+toc 0 OPS/chapter_063.xhtml Chapter 63. The Crotch.
+toc 0 OPS/chapter_064.xhtml Chapter 64. Stubb\u2019s Supper.
+toc 0 OPS/chapter_065.xhtml Chapter 65. The Whale as a Dish.
+toc 0 OPS/chapter_066.xhtml Chapter 66. The Shark Massacre.
+toc 0 OPS/chapter_067.xhtml Chapter 67. Cutting In.
+toc 0 OPS/chapter_068.xhtml Chapter 68. The Blanket.
+toc 0 OPS/chapter_069.xhtml Chapter 69. The Funeral.
+toc 0 OPS/chapter_070.xhtml Chapter 70. The Sphynx.
+toc 0 OPS/chapter_071.xhtml Chapter 71. The Jeroboam\u2019s Story.
+toc 0 OPS/chapter_072.xhtml Chapter 72. The Monkey-Rope.
+toc 0 OPS/chapter_073.xhtml Chapter 73. Stubb and Flask Kill a Right Whale; and Then Have a Talk
+toc 0 OPS/chapter_074.xhtml Chapter 74. The Sperm Whale\u2019s Head\u2014Contrasted View.
+toc 0 OPS/chapter_075.xhtml Chapter 75. The Right Whale\u2019s Head\u2014Contrasted View.
+toc 0 OPS/chapter_076.xhtml Chapter 76. The Battering-Ram.
+toc 0 OPS/chapter_077.xhtml Chapter 77. The Great Heidelburgh Tun.
+toc 0 OPS/chapter_078.xhtml Chapter 78. Cistern and Buckets.
+toc 0 OPS/chapter_079.xhtml Chapter 79. The Prairie.
+toc 0 OPS/chapter_080.xhtml Chapter 80. The Nut.
+toc 0 OPS/chapter_081.xhtml Chapter 81. The Pequod Meets The Virgin.
+toc 0 OPS/chapter_082.xhtml Chapter 82. The Honour and Glory of Whaling.
+toc 0 OPS/chapter_083.xhtml Chapter 83. Jonah Historically Regarded.
+toc 0 OPS/chapter_084.xhtml Chapter 84. Pitchpoling.
+toc 0 OPS/chapter_085.xhtml Chapter 85. The Fountain.
+toc 0 OPS/chapter_086.xhtml Chapter 86. The Tail.
+toc 0 OPS/chapter_087.xhtml Chapter 87. The Grand Armada.
+toc 0 OPS/chapter_088.xhtml Chapter 88. Schools and Schoolmasters.
+toc 0 OPS/chapter_089.xhtml Chapter 89. Fast-Fish and Loose-Fish.
+toc 0 OPS/chapter_090.xhtml Chapter 90. Heads or Tails.
+toc 0 OPS/chapter_091.xhtml Chapter 91. The Pequod Meets The Rose-Bud.
+toc 0 OPS/chapter_092.xhtml Chapter 92. Ambergris.
+toc 0 OPS/chapter_093.xhtml Chapter 93. The Castaway.
+toc 0 OPS/chapter_094.xhtml Chapter 94. A Squeeze of the Hand.
+toc 0 OPS/chapter_095.xhtml Chapter 95. The Cassock.
+toc 0 OPS/chapter_096.xhtml Chapter 96. The Try-Works.
+toc 0 OPS/chapter_097.xhtml Chapter 97. The Lamp.
+toc 0 OPS/chapter_098.xhtml Chapter 98. Stowing Down and Clearing Up.
+toc 0 OPS/chapter_099.xhtml Chapter 99. The Doubloon.
+toc 0 OPS/chapter_100.xhtml Chapter 100. Leg and Arm.
+toc 0 OPS/chapter_101.xhtml Chapter 101. The Decanter.
+toc 0 OPS/chapter_102.xhtml Chapter 102. A Bower in the Arsacides.
+toc 0 OPS/chapter_103.xhtml Chapter 103. Measurement of The Whale\u2019s Skeleton.
+toc 0 OPS/chapter_104.xhtml Chapter 104. The Fossil Whale.
+toc 0 OPS/chapter_105.xhtml Chapter 105. Does the Whale\u2019s Magnitude Diminish?\u2014Will He Perish?
+toc 0 OPS/chapter_106.xhtml Chapter 106. Ahab\u2019s Leg.
+toc 0 OPS/chapter_107.xhtml Chapter 107. The Carpenter.
+toc 0 OPS/chapter_108.xhtml Chapter 108. Ahab and the Carpenter.
+toc 0 OPS/chapter_109.xhtml Chapter 109. Ahab and Starbuck in the Cabin.
+toc 0 OPS/chapter_110.xhtml Chapter 110. Queequeg in His Coffin.
+toc 0 OPS/chapter_111.xhtml Chapter 111. The Pacific.
+toc 0 OPS/chapter_112.xhtml Chapter 112. The Blacksmith.
+toc 0 OPS/chapter_113.xhtml Chapter 113. The Forge.
+toc 0 OPS/chapter_114.xhtml Chapter 114. The Gilder.
+toc 0 OPS/chapter_115.xhtml Chapter 115. The Pequod Meets The Bachelor.
+toc 0 OPS/chapter_116.xhtml Chapter 116. The Dying Whale.
+toc 0 OPS/chapter_117.xhtml Chapter 117. The Whale Watch.
+toc 0 OPS/chapter_118.xhtml Chapter 118. The Quadrant.
+toc 0 OPS/chapter_119.xhtml Chapter 119. The Candles.
+toc 0 OPS/chapter_120.xhtml Chapter 120. The Deck Towards the End of the First Night Watch.
+toc 0 OPS/chapter_121.xhtml Chapter 121. Midnight.\u2014The Forecastle Bulwarks.
+toc 0 OPS/chapter_122.xhtml Chapter 122. Midnight Aloft.\u2014Thunder and Lightning.
+toc 0 OPS/chapter_123.xhtml Chapter 123. The Musket.
+toc 0 OPS/chapter_124.xhtml Chapter 124. The Needle.
+toc 0 OPS/chapter_125.xhtml Chapter 125. The Log and Line.
+toc 0 OPS/chapter_126.xhtml Chapter 126. The Life-Buoy.
+toc 0 OPS/chapter_127.xhtml Chapter 127. The Deck.
+toc 0 OPS/chapter_128.xhtml Chapter 128. The Pequod Meets The Rachel.
+toc 0 OPS/chapter_129.xhtml Chapter 129. The Cabin.
+toc 0 OPS/chapter_130.xhtml Chapter 130. The Hat.
+toc 0 OPS/chapter_131.xhtml Chapter 131. The Pequod Meets The Delight.
+toc 0 OPS/chapter_132.xhtml Chapter 132. The Symphony.
+toc 0 OPS/chapter_133.xhtml Chapter 133. The Chase\u2014First Day.
+toc 0 OPS/chapter_134.xhtml Chapter 134. The Chase\u2014Second Day.
+toc 0 OPS/chapter_135.xhtml Chapter 135. The Chase.\u2014Third Day.
+toc 0 OPS/chapter_136.xhtml Epilogue
+toc 0 OPS/copyright.xhtml Copyright Page
+chapter 0 OPS/cover.xhtml linear=0 length=4 sha=2ad5c3096e9de16f title=Moby-Dick
+ style 0 Stix,serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ image 2+1 s0
+ style 1 Stix,serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 2+1 s1 image=OPS/images/9780316000000.jpg,-,-,Cover Image
+chapter 1 OPS/titlepage.xhtml linear=1 length=5 sha=bb281c378aad871b title=Moby-Dick
+ style 2 Stix,serif size=16 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ image 2+1 s2
+ style 3 Stix,serif size=16 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 2+1 s3 image=OPS/images/Moby-Dick_FE_title_page.jpg,-,-,title page
+chapter 2 OPS/toc-short.xhtml linear=1 length=189 sha=2d2963ee4bc0865f title=Brief Contents
+ at q1 19
+ at toc-titlepage 21
+ at toc-preface_001 34
+ at toc-introduction_001 65
+ at toc-epigraph_001 77
+ at displayText 146
+ style 4 Stix,serif size=24 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=64.08,0,48.08,0 padding=0,0,0,0 min=0 letter=4 case=uppercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading1 3+14 s4
+ style 5 Stix,serif size=24 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=16.08,0,16.08,0 padding=0,0,0,0 min=0 letter=4 case=uppercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 3+14 s5
+ style 6 Stix,serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=0,0,0,32 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=none break=00 vertical=baseline width=- height=- pre=0
+ item() 22+10 s6 id=toc-titlepage
+ style 7 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0,0,0,1 back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 22+10 s7 link=OPS/titlepage.xhtml
+ item() 35+28 s6 id=toc-preface_001
+  run 35+28 s7 link=OPS/preface_001.xhtml
+ item() 66+9 s6 id=toc-introduction_001
+  run 66+9 s7 link=OPS/introduction_001.xhtml
+ item() 78+42 s6 id=toc-epigraph_001
+  run 78+10 s7 link=OPS/epigraph_001.xhtml
+ style 8 sans-serif size=16 weight=400 italic=1 caps=0 line=1.33 align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0,0,0,1 back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 88+31 s8 link=OPS/epigraph_001.xhtml
+  run 119+1 s7 link=OPS/epigraph_001.xhtml
+ item() 122+23 s6
+  run 122+14 s7 link=OPS/chapter_001.xhtml
+  run 136+9 s8 link=OPS/chapter_001.xhtml
+ item() 146+22 s6
+  run 146+22 s7 link=OPS/toc.xhtml
+ item() 170+14 s6
+  run 170+14 s7 link=OPS/copyright.xhtml
+chapter 3 OPS/preface_001.xhtml linear=1 length=546 sha=2beb01ee1a4a466d title=Original Transcriber\u2019s Notes:
+ at n1 495
+ heading1 3+29 s4
+  run 3+29 s5
+ style 9 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=justify indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 34+346 s9
+ style 10 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=justify indent=21.28 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 381+113 s10
+  run 381+112 s10
+ style 11 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=justify indent=21.28 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0,0,0,1 back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 493+1 s11 link=OPS/preface_001.xhtml#n1 note
+ foot n1
+ paragraph 496+48 s9
+chapter 4 OPS/introduction_001.xhtml linear=1 length=1147 sha=6873daa4ce556e82 title=ETYMOLOGY.
+ style 12 Stix,serif size=24 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=64.08,0,16.08,0 padding=0,0,0,0 min=0 letter=4 case=uppercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading1 3+10 s12
+  run 3+10 s5
+ style 13 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=8,0,32,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 14+58 s13
+ style 14 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=8,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 14+58 s14
+ paragraph 73+319 s9
+ style 15 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=justify indent=0 margin=22,20,0,20 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 394+255 s15
+  run 394+255 s9
+ style 16 sans-serif size=17.6 weight=400 italic=0 caps=1 line=1.33 align=end indent=23.408 margin=0,20,22,20 padding=0,0,0,0 min=0 letter=0 case=lowercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 650+9 s16
+ style 17 sans-serif size=17.6 weight=400 italic=0 caps=1 line=1.33 align=end indent=23.408 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=lowercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 650+9 s17
+ paragraph 662+118 s15
+  run 662+118 s9
+ paragraph 781+21 s16
+  run 781+21 s17
+ paragraph 805+100 s15
+  run 805+100 s9
+ paragraph 906+24 s16
+  run 906+24 s17
+ style 18 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=22,20,0,20 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 933+13 s18
+ style 19 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 933+13 s19
+ style 20 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=0,20,0,20 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 947+13 s20
+  run 947+13 s19
+ paragraph 961+19 s20
+  run 961+19 s19
+ paragraph 981+14 s20
+  run 981+14 s19
+ paragraph 996+11 s20
+  run 996+11 s19
+ paragraph 1008+14 s20
+  run 1008+14 s19
+ paragraph 1023+17 s20
+  run 1023+17 s19
+ paragraph 1041+15 s20
+  run 1041+15 s19
+ paragraph 1057+16 s20
+  run 1057+16 s19
+ paragraph 1074+17 s20
+  run 1074+17 s19
+ paragraph 1092+23 s20
+  run 1092+23 s19
+ style 21 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=0,20,22,20 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 1116+29 s21
+  run 1116+29 s19
+chapter 5 OPS/epigraph_001.xhtml linear=1 length=20022 sha=0459c685329f70b5 title=EXTRACTS (Supplied by a Sub-Sub-Librarian).
+ heading1 3+43 s4
+  run 3+43 s5
+ paragraph 47+762 s9
+ paragraph 810+957 s10
+ style 22 Stix,serif size=21.28 weight=400 italic=0 caps=0 line=1.2 align=center indent=0 margin=17.662,0,17.662,0 padding=0,0,0,0 min=0 letter=3 case=uppercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading2 1768+9 s22
+ paragraph 1779+31 s15
+  run 1779+31 s9
+ paragraph 1811+9 s16
+  run 1811+9 s17
+ paragraph 1823+83 s15
+  run 1823+83 s9
+ paragraph 1907+5 s16
+  run 1907+5 s17
+ paragraph 1915+61 s15
+  run 1915+61 s9
+ paragraph 1977+7 s16
+  run 1977+7 s17
+ paragraph 1987+82 s15
+  run 1987+82 s9
+ paragraph 2070+8 s16
+  run 2070+8 s17
+ paragraph 2081+198 s15
+  run 2081+198 s9
+ paragraph 2280+7 s16
+  run 2280+7 s17
+ paragraph 2290+224 s15
+  run 2290+224 s9
+ paragraph 2515+29 s16
+  run 2515+29 s17
+ paragraph 2547+181 s15
+  run 2547+181 s9
+ paragraph 2729+17 s16
+  run 2729+17 s17
+ paragraph 2749+295 s15
+  run 2749+295 s9
+ paragraph 3045+36 s16
+  run 3045+36 s17
+ paragraph 3084+331 s15
+  run 3084+331 s9
+ paragraph 3416+86 s16
+  run 3416+86 s17
+ paragraph 3505+237 s15
+  run 3505+237 s9
+ paragraph 3743+40 s16
+  run 3743+40 s17
+ paragraph 3786+127 s15
+  run 3786+127 s9
+ paragraph 3914+10 s16
+  run 3914+10 s17
+ paragraph 3927+39 s15
+  run 3927+39 s9
+ paragraph 3967+16 s16
+  run 3967+16 s17
+ paragraph 3986+70 s15
+  run 3986+70 s9
+ paragraph 4057+36 s16
+  run 4057+36 s17
+ paragraph 4096+189 s15
+  run 4096+189 s9
+ paragraph 4286+35 s16
+  run 4286+35 s17
+ paragraph 4324+69 s15
+  run 4324+69 s9
+ paragraph 4394+12 s16
+  run 4394+12 s17
+ paragraph 4409+20 s15
+  run 4409+20 s9
+ paragraph 4430+8 s16
+  run 4430+8 s17
+ style 23 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=-20 margin=22,20,0,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4441+41 s23
+ style 24 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=-20 margin=0,0,0,20 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 4441+41 s24
+ style 25 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=-20 margin=0,20,0,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4483+39 s25
+  run 4483+39 s24
+ paragraph 4523+44 s25
+  run 4523+44 s24
+ paragraph 4568+48 s25
+  run 4568+48 s24
+ paragraph 4617+58 s25
+  run 4617+58 s24
+ style 26 sans-serif size=17.6 weight=400 italic=0 caps=1 line=1.33 align=end indent=-20 margin=0,20,22,40 padding=0,0,0,0 min=0 letter=0 case=lowercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4676+18 s26
+ style 27 sans-serif size=17.6 weight=400 italic=0 caps=1 line=1.33 align=end indent=-20 margin=0,0,0,20 padding=0,0,0,0 min=0 letter=0 case=lowercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 4676+18 s27
+ paragraph 4696+106 s15
+  run 4696+106 s9
+ paragraph 4803+44 s16
+  run 4803+44 s17
+ paragraph 4850+135 s15
+  run 4850+135 s9
+ paragraph 4986+72 s16
+  run 4986+72 s17
+ paragraph 5061+43 s23
+  run 5061+43 s24
+ paragraph 5105+42 s25
+  run 5105+42 s24
+ paragraph 5149+3 s25
+  run 5149+3 s24
+ paragraph 5153+42 s25
+  run 5153+42 s24
+ paragraph 5196+42 s25
+  run 5196+42 s24
+ paragraph 5239+39 s26
+  run 5239+39 s27
+ paragraph 5280+124 s15
+  run 5280+124 s9
+ paragraph 5406+40 s16
+  run 5406+40 s17
+ paragraph 5449+96 s15
+  run 5449+96 s9
+ paragraph 5546+20 s16
+  run 5546+20 s17
+ paragraph 5569+15 s23
+  run 5569+15 s24
+ paragraph 5585+37 s25
+  run 5585+37 s24
+ paragraph 5623+43 s25
+  run 5623+43 s24
+ paragraph 5668+15 s26
+  run 5668+15 s27
+ paragraph 5686+19 s23
+  run 5686+19 s24
+ paragraph 5706+39 s25
+  run 5706+39 s24
+ paragraph 5746+44 s25
+  run 5746+44 s24
+ paragraph 5791+41 s25
+  run 5791+41 s24
+ paragraph 5833+46 s25
+  run 5833+46 s24
+ paragraph 5880+6 s26
+  run 5880+6 s27
+ paragraph 5888+89 s15
+  run 5888+89 s9
+ paragraph 5978+34 s16
+  run 5978+34 s17
+ paragraph 6015+36 s23
+  run 6015+36 s24
+ paragraph 6052+40 s25
+  run 6052+40 s24
+ paragraph 6093+43 s25
+  run 6093+43 s24
+ paragraph 6137+49 s25
+  run 6137+49 s24
+ paragraph 6188+26 s26
+  run 6188+26 s27
+ paragraph 6216+193 s15
+  run 6216+193 s9
+ paragraph 6410+54 s16
+  run 6410+54 s17
+ paragraph 6467+172 s15
+  run 6467+172 s9
+ paragraph 6640+60 s16
+  run 6640+60 s17
+ paragraph 6703+152 s15
+  run 6703+152 s9
+ paragraph 6856+35 s16
+  run 6856+35 s17
+ paragraph 6894+471 s15
+  run 6894+471 s9
+ paragraph 7366+46 s16
+  run 7366+46 s17
+ paragraph 7415+273 s15
+  run 7415+273 s9
+ paragraph 7689+28 s16
+  run 7689+28 s17
+ paragraph 7720+190 s15
+  run 7720+190 s9
+ paragraph 7911+70 s16
+  run 7911+70 s17
+ paragraph 7984+37 s15
+  run 7984+37 s9
+ paragraph 8022+14 s16
+  run 8022+14 s17
+ paragraph 8039+153 s15
+  run 8039+153 s9
+ paragraph 8193+52 s16
+  run 8193+52 s17
+ paragraph 8248+130 s15
+  run 8248+130 s9
+ paragraph 8379+23 s16
+  run 8379+23 s17
+ paragraph 8405+40 s23
+  run 8405+40 s24
+ paragraph 8446+45 s25
+  run 8446+45 s24
+ paragraph 8492+48 s25
+  run 8492+48 s24
+ paragraph 8541+54 s25
+  run 8541+54 s24
+ paragraph 8597+18 s26
+  run 8597+18 s27
+ paragraph 8617+220 s15
+  run 8617+220 s9
+ paragraph 8838+22 s16
+  run 8838+22 s17
+ paragraph 8863+92 s15
+  run 8863+92 s9
+ paragraph 8956+22 s16
+  run 8956+22 s17
+ paragraph 8981+255 s15
+  run 8981+255 s9
+ paragraph 9237+16 s16
+  run 9237+16 s17
+ paragraph 9256+321 s15
+  run 9256+321 s9
+ paragraph 9578+77 s16
+  run 9578+77 s17
+ paragraph 9658+134 s15
+  run 9658+134 s9
+ paragraph 9793+66 s16
+  run 9793+66 s17
+ paragraph 9862+50 s15
+  run 9862+50 s9
+ paragraph 9913+71 s16
+  run 9913+71 s17
+ paragraph 9987+6 s15
+  run 9987+6 s9
+ paragraph 9994+77 s16
+  run 9994+77 s17
+ paragraph 10074+306 s15
+  run 10074+306 s9
+ paragraph 10381+12 s16
+  run 10381+12 s17
+ paragraph 10396+45 s23
+  run 10396+45 s24
+ paragraph 10442+39 s25
+  run 10442+39 s24
+ paragraph 10482+42 s25
+  run 10482+42 s24
+ paragraph 10525+22 s26
+  run 10525+22 s27
+ paragraph 10550+47 s23
+  run 10550+47 s24
+ paragraph 10598+29 s25
+  run 10598+29 s24
+ paragraph 10628+28 s25
+  run 10628+28 s24
+ paragraph 10657+27 s25
+  run 10657+27 s24
+ paragraph 10685+31 s25
+  run 10685+31 s24
+ paragraph 10717+25 s25
+  run 10717+25 s24
+ paragraph 10743+29 s25
+  run 10743+29 s24
+ paragraph 10773+25 s25
+  run 10773+25 s24
+ paragraph 10800+40 s26
+  run 10800+40 s27
+ paragraph 10842+97 s15
+  run 10842+97 s9
+ paragraph 10940+73 s16
+  run 10940+73 s17
+ paragraph 11016+236 s15
+  run 11016+236 s9
+ paragraph 11253+18 s16
+  run 11253+18 s17
+ paragraph 11274+54 s15
+  run 11274+54 s9
+ paragraph 11329+14 s16
+  run 11329+14 s17
+ paragraph 11346+131 s15
+  run 11346+131 s9
+ paragraph 11478+76 s16
+  run 11478+76 s17
+ paragraph 11557+37 s23
+  run 11557+37 s24
+ paragraph 11595+51 s25
+  run 11595+51 s24
+ paragraph 11647+39 s25
+  run 11647+39 s24
+ paragraph 11687+40 s25
+  run 11687+40 s24
+ paragraph 11728+36 s25
+  run 11728+36 s24
+ paragraph 11765+39 s25
+  run 11765+39 s24
+ paragraph 11805+50 s25
+  run 11805+50 s24
+ paragraph 11856+46 s25
+  run 11856+46 s24
+ paragraph 11903+42 s25
+  run 11903+42 s24
+ paragraph 11946+31 s25
+  run 11946+31 s24
+ paragraph 11978+52 s25
+  run 11978+52 s24
+ paragraph 12031+50 s25
+  run 12031+50 s24
+ paragraph 12083+37 s26
+  run 12083+37 s27
+ paragraph 12123+21 s23
+  run 12123+21 s24
+ paragraph 12145+27 s25
+  run 12145+27 s24
+ paragraph 12173+30 s25
+  run 12173+30 s24
+ paragraph 12204+24 s25
+  run 12204+24 s24
+ paragraph 12229+26 s25
+  run 12229+26 s24
+ paragraph 12256+31 s25
+  run 12256+31 s24
+ paragraph 12288+37 s26
+  run 12288+37 s27
+ paragraph 12327+135 s15
+  run 12327+135 s9
+ paragraph 12463+130 s16
+  run 12463+130 s17
+ paragraph 12596+124 s15
+  run 12596+124 s9
+ paragraph 12721+30 s16
+  run 12721+30 s17
+ paragraph 12754+135 s15
+  run 12754+135 s9
+ paragraph 12890+6 s16
+  run 12890+6 s17
+ paragraph 12899+178 s15
+  run 12899+178 s9
+ paragraph 13078+16 s16
+  run 13078+16 s17
+ paragraph 13097+114 s15
+  run 13097+114 s9
+ paragraph 13212+39 s16
+  run 13212+39 s17
+ paragraph 13254+85 s15
+  run 13254+85 s9
+ paragraph 13340+224 s16
+  run 13340+224 s17
+ paragraph 13567+40 s23
+  run 13567+40 s24
+ paragraph 13608+25 s25
+  run 13608+25 s24
+ paragraph 13634+47 s25
+  run 13634+47 s24
+ paragraph 13682+50 s25
+  run 13682+50 s24
+ paragraph 13733+29 s25
+  run 13733+29 s24
+ paragraph 13763+23 s26
+  run 13763+23 s27
+ paragraph 13788+156 s15
+  run 13788+156 s9
+ style 28 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=justify indent=21.28 margin=0,20,0,20 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 13945+138 s28
+  run 13945+138 s10
+ paragraph 14084+10 s16
+  run 14084+10 s17
+ paragraph 14097+761 s15
+  run 14097+761 s9
+ paragraph 14859+49 s16
+  run 14859+49 s17
+ paragraph 14911+421 s15
+  run 14911+421 s9
+ paragraph 15333+65 s16
+  run 15333+65 s17
+ paragraph 15401+63 s23
+  run 15401+63 s24
+ paragraph 15465+35 s25
+  run 15465+35 s24
+ paragraph 15501+36 s25
+  run 15501+36 s24
+ paragraph 15538+45 s25
+  run 15538+45 s24
+ paragraph 15584+44 s25
+  run 15584+44 s24
+ paragraph 15629+75 s25
+  run 15629+75 s24
+ paragraph 15705+32 s25
+  run 15705+32 s24
+ paragraph 15738+72 s25
+  run 15738+72 s24
+ paragraph 15811+14 s25
+  run 15811+14 s24
+ paragraph 15826+23 s25
+  run 15826+23 s24
+ paragraph 15850+49 s25
+  run 15850+49 s24
+ paragraph 15900+53 s26
+  run 15900+53 s27
+ paragraph 15955+142 s15
+  run 15955+142 s9
+ paragraph 16098+66 s16
+  run 16098+66 s17
+ paragraph 16167+265 s15
+  run 16167+265 s9
+ paragraph 16433+43 s16
+  run 16433+43 s17
+ paragraph 16479+280 s15
+  run 16479+280 s9
+ paragraph 16760+127 s16
+  run 16760+127 s17
+ paragraph 16890+72 s15
+  run 16890+72 s9
+ paragraph 16963+168 s16
+  run 16963+168 s17
+ paragraph 17134+85 s15
+  run 17134+85 s9
+ paragraph 17220+125 s16
+  run 17220+125 s17
+ paragraph 17348+203 s15
+  run 17348+203 s9
+ paragraph 17552+35 s16
+  run 17552+35 s17
+ paragraph 17590+222 s15
+  run 17590+222 s9
+ paragraph 17813+30 s16
+  run 17813+30 s17
+ paragraph 17846+273 s15
+  run 17846+273 s9
+ paragraph 18120+35 s16
+  run 18120+35 s17
+ paragraph 18158+258 s15
+  run 18158+258 s9
+ paragraph 18417+46 s16
+  run 18417+46 s17
+ paragraph 18466+162 s15
+  run 18466+162 s9
+ paragraph 18629+73 s16
+  run 18629+73 s17
+ paragraph 18705+142 s15
+  run 18705+142 s9
+ paragraph 18848+24 s16
+  run 18848+24 s17
+ paragraph 18875+108 s15
+  run 18875+108 s9
+ paragraph 18984+38 s16
+  run 18984+38 s17
+ paragraph 19025+164 s15
+  run 19025+164 s9
+ paragraph 19190+41 s16
+  run 19190+41 s17
+ paragraph 19234+234 s15
+  run 19234+234 s9
+ paragraph 19469+33 s16
+  run 19469+33 s17
+ paragraph 19505+211 s15
+  run 19505+211 s9
+ paragraph 19718+26 s16
+  run 19718+26 s17
+ paragraph 19747+101 s15
+  run 19747+101 s9
+ paragraph 19849+16 s16
+  run 19849+16 s17
+ paragraph 19868+43 s23
+  run 19868+43 s24
+ paragraph 19912+25 s25
+  run 19912+25 s24
+ paragraph 19938+39 s25
+  run 19938+39 s24
+ paragraph 19978+31 s25
+  run 19978+31 s24
+ paragraph 20010+12 s26
+  run 20010+12 s27
+chapter 6 OPS/chapter_001.xhtml linear=1 length=12198 sha=bd0816ba068a231c title=Chapter 1. Loomings.
+ at c001s0000 3
+ at c001s0001 24
+ at c001s0002 41
+ at c001s0003 249
+ at c001s0004 326
+ at c001s0005 820
+ at c001s0006 863
+ at c001s0007 957
+ at c001s0008 994
+ at c001p0002 1132
+ at c001p0003 1520
+ at c001p0004 2185
+ at c001p0005 2778
+ at c001p0006 3405
+ at c001p0007 5352
+ at c001p0008 6790
+ at c001p0009 7621
+ at c001p0010 8397
+ at c001p0011 9105
+ at c001p0012 10289
+ at c001p0013 10356
+ at c001p0014 10388
+ at c001p0015 10421
+ at c001p0016 11079
+ at c001p0017 11861
+ heading1 3+20 s4
+ style 29 Stix,serif size=24 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=4 case=uppercase under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 3+20 s29
+ paragraph 24+1107 s9
+ style 30 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=justify indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 24+16 s30
+  run 40+1 s9
+  run 41+207 s30
+  run 248+1 s9
+  run 249+76 s30
+  run 325+1 s9
+  run 326+493 s30
+  run 819+1 s9
+  run 820+42 s30
+  run 862+1 s9
+  run 863+93 s30
+  run 956+1 s9
+  run 957+36 s30
+  run 993+1 s9
+  run 994+137 s30
+ paragraph 1132+387 s10
+ style 31 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=justify indent=21.28 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 1132+387 s31
+ paragraph 1520+663 s10
+  run 1520+663 s31
+ paragraph 2185+592 s10
+  run 2185+592 s31
+ paragraph 2778+626 s10
+  run 2778+626 s31
+ paragraph 3405+1946 s10
+  run 3405+1946 s31
+ paragraph 5352+1437 s10
+  run 5352+1437 s31
+ paragraph 6790+830 s10
+  run 6790+830 s31
+ paragraph 7621+775 s10
+  run 7621+775 s31
+ paragraph 8397+707 s10
+  run 8397+707 s31
+ paragraph 9105+1182 s10
+  run 9105+1182 s31
+ style 32 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=28,20,0,20 padding=6,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 10289+66 s32
+ style 33 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 10289+66 s33
+ style 34 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=6,20,0,20 padding=6,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 10356+31 s34
+  run 10356+31 s33
+ style 35 sans-serif size=16 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=6,20,22,20 padding=6,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 10388+32 s35
+  run 10388+32 s33
+ paragraph 10421+657 s9
+  run 10421+657 s30
+ paragraph 11079+781 s10
+  run 11079+781 s31
+ paragraph 11861+336 s10
+  run 11861+336 s31
+chapter 7 OPS/chapter_002.xhtml linear=1 length=7931 sha=4cd9ce0b606ab141 title=Chapter 2. The Carpet-Bag.
+ at c002p0000 3
+ at c002p0001 30
+ at c002p0002 428
+ at c002p0003 1494
+ at c002p0004 2241
+ at c002p0005 3227
+ at c002p0006 4059
+ at c002p0007 4465
+ at c002p0008 4777
+ at c002p0009 5318
+ at c002p0010 7078
+ at c002p0011 7388
+ at c002p0012 7733
+ heading1 3+26 s4
+  run 3+26 s29
+ paragraph 30+397 s9
+  run 30+397 s30
+ paragraph 428+1065 s10
+  run 428+1065 s31
+ paragraph 1494+746 s10
+  run 1494+746 s31
+ paragraph 2241+985 s10
+  run 2241+985 s31
+ paragraph 3227+831 s10
+  run 3227+831 s31
+ paragraph 4059+405 s10
+  run 4059+405 s31
+ paragraph 4465+311 s10
+  run 4465+311 s31
+ paragraph 4777+540 s10
+  run 4777+540 s31
+ paragraph 5318+1759 s10
+  run 5318+1759 s31
+ paragraph 7078+309 s10
+  run 7078+309 s31
+ paragraph 7388+344 s10
+  run 7388+344 s31
+ paragraph 7733+197 s10
+  run 7733+197 s31
+chapter 8 OPS/chapter_003.xhtml linear=1 length=31919 sha=97a4a9923dba3ab5 title=Chapter 3. The Spouter-Inn.
+ heading1 3+27 s4
+  run 3+27 s5
+ paragraph 31+954 s9
+ paragraph 986+1021 s10
+ paragraph 2008+454 s10
+ paragraph 2463+1063 s10
+ paragraph 3527+1128 s10
+ paragraph 4656+433 s10
+ paragraph 5090+483 s10
+ paragraph 5574+379 s10
+ paragraph 5954+93 s10
+ paragraph 6048+326 s10
+ paragraph 6375+566 s10
+ paragraph 6942+77 s10
+ paragraph 7020+58 s10
+ paragraph 7079+187 s10
+ paragraph 7267+68 s10
+ paragraph 7336+43 s10
+ paragraph 7380+225 s10
+ paragraph 7606+158 s10
+ paragraph 7765+257 s10
+ paragraph 8023+877 s10
+ paragraph 8901+167 s10
+ paragraph 9069+1350 s10
+ paragraph 10420+218 s10
+ paragraph 10639+689 s10
+ paragraph 11329+478 s10
+ paragraph 11808+105 s10
+ paragraph 11914+920 s10
+ paragraph 12835+761 s10
+ paragraph 13597+401 s10
+ paragraph 13999+415 s10
+ paragraph 14415+119 s10
+ paragraph 14535+121 s10
+ paragraph 14657+382 s10
+ paragraph 15040+284 s10
+ paragraph 15325+110 s10
+ paragraph 15436+23 s10
+ paragraph 15460+65 s10
+ paragraph 15526+115 s10
+ paragraph 15642+158 s10
+ paragraph 15801+113 s10
+ paragraph 15915+30 s10
+ paragraph 15946+37 s10
+ paragraph 15984+64 s10
+ paragraph 16049+1134 s10
+ paragraph 17184+672 s10
+ paragraph 17857+327 s10
+ paragraph 18185+63 s10
+ paragraph 18249+867 s10
+ paragraph 19117+233 s10
+ paragraph 19351+248 s10
+ paragraph 19600+712 s10
+ paragraph 20313+981 s10
+ paragraph 21295+655 s10
+ paragraph 21951+375 s10
+ paragraph 22327+2798 s10
+ paragraph 25126+595 s10
+ paragraph 25722+758 s10
+ paragraph 26481+1070 s10
+ paragraph 27552+1183 s10
+ paragraph 28736+300 s10
+ paragraph 29037+482 s10
+ paragraph 29520+287 s10
+ paragraph 29808+145 s10
+ paragraph 29954+96 s10
+ paragraph 30051+333 s10
+ paragraph 30385+98 s10
+ paragraph 30484+107 s10
+ paragraph 30592+199 s10
+ paragraph 30792+84 s10
+ paragraph 30877+522 s10
+ paragraph 31400+255 s10
+ paragraph 31656+168 s10
+ paragraph 31825+45 s10
+ paragraph 31871+47 s10
+chapter 9 OPS/chapter_004.xhtml linear=1 length=9123 sha=2e265fb639f05328 title=Chapter 4. The Counterpane.
+ heading1 3+27 s4
+  run 3+27 s5
+ paragraph 31+865 s9
+ paragraph 897+884 s10
+ paragraph 1782+1903 s10
+ paragraph 3686+2594 s10
+ paragraph 6281+1298 s10
+ paragraph 7580+1366 s10
+ paragraph 8947+175 s10
+chapter 10 OPS/chapter_005.xhtml linear=1 length=4188 sha=a54ee21bf2fd3907 title=Chapter 5. Breakfast.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+222 s9
+ paragraph 248+411 s10
+ paragraph 660+421 s10
+ paragraph 1082+640 s10
+ paragraph 1723+86 s10
+ paragraph 1810+648 s10
+ paragraph 2459+771 s10
+ paragraph 3231+574 s10
+ paragraph 3806+381 s10
+chapter 11 OPS/chapter_006.xhtml linear=1 length=4812 sha=a84cdfdcbe838ef4 title=Chapter 6. The Street.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+258 s9
+ paragraph 285+653 s10
+ paragraph 939+832 s10
+ paragraph 1772+657 s10
+ paragraph 2430+840 s10
+ paragraph 3271+339 s10
+ paragraph 3611+319 s10
+ paragraph 3931+432 s10
+ paragraph 4364+447 s10
+chapter 12 OPS/chapter_007.xhtml linear=1 length=5365 sha=d650beb76d9d45a5 title=Chapter 7. The Chapel.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+209 s9
+ paragraph 236+840 s10
+ paragraph 1077+201 s10
+ paragraph 1279+318 s10
+ paragraph 1598+202 s10
+ paragraph 1801+905 s10
+ paragraph 2707+541 s10
+ paragraph 3249+904 s10
+ paragraph 4154+113 s10
+ paragraph 4268+1096 s10
+chapter 13 OPS/chapter_008.xhtml linear=1 length=5408 sha=c5fa9d26855d4bc0 title=Chapter 8. The Pulpit.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+1516 s9
+ paragraph 1543+990 s10
+ paragraph 2534+584 s10
+ paragraph 3119+704 s10
+ paragraph 3824+856 s10
+ paragraph 4681+281 s10
+ paragraph 4963+444 s10
+chapter 14 OPS/chapter_009.xhtml linear=1 length=19675 sha=5a3d1aea4d253787 title=Chapter 9. The Sermon.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+206 s9
+ paragraph 233+167 s10
+ paragraph 401+228 s10
+ paragraph 630+278 s10
+ style 36 Stix,serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=22,20,22,20 padding=6,0,6,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 910+687 s36
+ style 37 Stix,serif size=16 weight=400 italic=0 caps=0 line=1.33 align=start indent=0 margin=16,20,16,20 padding=6,0,6,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 910+687 s37
+ paragraph 1598+362 s9
+ paragraph 1961+1339 s10
+ paragraph 3301+2871 s10
+ paragraph 6173+1013 s10
+ paragraph 7187+1528 s10
+ paragraph 8716+831 s10
+ paragraph 9548+625 s10
+ paragraph 10174+1685 s10
+ paragraph 11860+856 s10
+ paragraph 12717+791 s10
+ paragraph 13509+1265 s10
+ paragraph 14775+482 s10
+ paragraph 15258+203 s10
+ paragraph 15462+146 s10
+ paragraph 15609+1864 s10
+ paragraph 17474+579 s10
+ paragraph 18054+1441 s10
+ paragraph 19496+178 s10
+chapter 15 OPS/chapter_010.xhtml linear=1 length=8699 sha=e5a360656dafc8d6 title=Chapter 10. A Bosom Friend.
+ heading1 3+27 s4
+  run 3+27 s5
+ paragraph 31+436 s9
+ paragraph 468+615 s10
+ paragraph 1084+1222 s10
+ paragraph 2307+1721 s10
+ paragraph 4029+1300 s10
+ paragraph 5330+512 s10
+ paragraph 5843+647 s10
+ paragraph 6491+772 s10
+ paragraph 7264+1098 s10
+ paragraph 8363+335 s10
+chapter 16 OPS/chapter_011.xhtml linear=1 length=3949 sha=30b1b86823c117b8 title=Chapter 11. Nightgown.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+420 s9
+ paragraph 447+1384 s10
+ paragraph 1832+1643 s10
+ paragraph 3476+472 s10
+chapter 17 OPS/chapter_012.xhtml linear=1 length=4883 sha=7c7c16b8f5b266fa title=Chapter 12. Biographical.
+ heading1 3+25 s4
+  run 3+25 s5
+ paragraph 29+126 s9
+ paragraph 156+575 s10
+ paragraph 732+921 s10
+ paragraph 1654+1298 s10
+ paragraph 2953+190 s10
+ paragraph 3144+639 s10
+ paragraph 3784+879 s10
+ paragraph 4664+218 s10
+chapter 18 OPS/chapter_013.xhtml linear=1 length=9685 sha=ec3e367638bf4666 title=Chapter 13. Wheelbarrow.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+448 s9
+ paragraph 477+1155 s10
+ paragraph 1633+585 s10
+ paragraph 2219+1674 s10
+ paragraph 3894+781 s10
+ paragraph 4676+370 s10
+ paragraph 5047+1347 s10
+ paragraph 6395+107 s10
+ paragraph 6503+172 s10
+  run 6503+8 s10
+ style 38 sans-serif size=16 weight=400 italic=1 caps=0 line=1.33 align=justify indent=21.28 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 6511+3 s38
+  run 6514+161 s10
+ paragraph 6676+57 s10
+ paragraph 6734+104 s10
+ paragraph 6839+189 s10
+ paragraph 7029+130 s10
+ paragraph 7160+2070 s10
+ paragraph 9231+453 s10
+chapter 19 OPS/chapter_014.xhtml linear=1 length=4339 sha=5ebc5d9a3f38031a title=Chapter 14. Nantucket.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+113 s9
+ paragraph 140+1185 s10
+ paragraph 1326+518 s10
+ paragraph 1845+774 s10
+ paragraph 2620+1718 s10
+chapter 20 OPS/chapter_015.xhtml linear=1 length=6586 sha=7e3252d625f50d8a title=Chapter 15. Chowder.
+ heading1 3+20 s4
+  run 3+20 s5
+ paragraph 24+1326 s9
+ paragraph 1351+789 s10
+ paragraph 2141+285 s10
+ paragraph 2427+66 s10
+ paragraph 2494+62 s10
+ paragraph 2557+395 s10
+ paragraph 2953+62 s10
+ paragraph 3016+28 s10
+ paragraph 3045+168 s10
+ paragraph 3214+270 s10
+ paragraph 3485+89 s10
+ paragraph 3575+1022 s10
+ paragraph 4598+275 s10
+ paragraph 4874+781 s10
+ paragraph 5656+850 s10
+  run 5656+507 s10
+  run 6163+3 s38
+  run 6166+340 s10
+ paragraph 6507+78 s10
+chapter 21 OPS/chapter_016.xhtml linear=1 length=30425 sha=9d18e25b81c59576 title=Chapter 16. The Ship.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+818 s9
+ paragraph 844+335 s10
+ paragraph 1180+1553 s10
+ paragraph 2734+2373 s10
+ paragraph 5108+866 s10
+ paragraph 5975+425 s10
+ paragraph 6401+537 s10
+ paragraph 6939+79 s10
+ paragraph 7019+85 s10
+ paragraph 7105+29 s10
+ paragraph 7135+80 s10
+ paragraph 7216+24 s10
+ paragraph 7241+55 s10
+ paragraph 7297+124 s10
+ paragraph 7422+530 s10
+ paragraph 7953+282 s10
+ paragraph 8236+83 s10
+ paragraph 8320+68 s10
+ paragraph 8389+71 s10
+ paragraph 8461+27 s10
+ paragraph 8489+67 s10
+ paragraph 8557+70 s10
+ paragraph 8628+501 s10
+ paragraph 9130+59 s10
+ paragraph 9190+150 s10
+ paragraph 9341+355 s10
+ paragraph 9697+147 s10
+ paragraph 9845+83 s10
+ paragraph 9929+218 s10
+ paragraph 10148+12 s10
+ paragraph 10161+120 s10
+ paragraph 10282+129 s10
+ paragraph 10412+321 s10
+ paragraph 10734+226 s10
+ paragraph 10961+284 s10
+ paragraph 11246+74 s10
+ paragraph 11321+112 s10
+ paragraph 11434+154 s10
+ paragraph 11589+227 s10
+ paragraph 11817+140 s10
+ paragraph 11958+579 s10
+ paragraph 12538+473 s10
+ paragraph 13012+1634 s10
+ paragraph 14647+1694 s10
+ paragraph 16342+1127 s10
+ paragraph 17470+454 s10
+ paragraph 17925+178 s10
+ paragraph 18104+190 s10
+ paragraph 18295+63 s10
+ paragraph 18359+68 s10
+ paragraph 18428+59 s10
+ paragraph 18488+46 s10
+ paragraph 18535+112 s10
+ paragraph 18648+1370 s10
+ paragraph 20019+496 s10
+ paragraph 20516+958 s10
+ paragraph 21475+98 s10
+ paragraph 21574+161 s10
+ paragraph 21736+676 s10
+ paragraph 22413+121 s10
+ paragraph 22535+168 s10
+ paragraph 22704+124 s10
+ paragraph 22829+408 s10
+ paragraph 23238+284 s10
+ paragraph 23523+311 s10
+ paragraph 23835+399 s10
+ paragraph 24235+132 s10
+ paragraph 24368+1072 s10
+ paragraph 25441+106 s10
+ paragraph 25548+67 s10
+ paragraph 25616+110 s10
+ paragraph 25727+97 s10
+ paragraph 25825+53 s10
+ paragraph 25879+29 s10
+ paragraph 25909+209 s10
+ paragraph 26119+783 s10
+ paragraph 26903+83 s10
+ paragraph 26987+36 s10
+ paragraph 27024+955 s10
+ paragraph 27980+94 s10
+ paragraph 28075+1616 s10
+ paragraph 29692+732 s10
+chapter 22 OPS/chapter_017.xhtml linear=1 length=12620 sha=29f0042248f1a343 title=Chapter 17. The Ramadan.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+602 s9
+ paragraph 631+642 s10
+ paragraph 1274+1063 s10
+ paragraph 2338+636 s10
+ paragraph 2975+208 s10
+ paragraph 3184+333 s10
+ paragraph 3518+40 s10
+ paragraph 3559+81 s10
+ paragraph 3641+265 s10
+ paragraph 3907+862 s10
+ paragraph 4770+84 s10
+ paragraph 4855+318 s10
+ paragraph 5174+262 s10
+ paragraph 5437+398 s10
+ paragraph 5836+76 s10
+ paragraph 5913+65 s10
+ paragraph 5979+332 s10
+ paragraph 6312+124 s10
+ paragraph 6437+292 s10
+ paragraph 6730+366 s10
+ paragraph 7097+741 s10
+ paragraph 7839+162 s10
+ paragraph 8002+679 s10
+ paragraph 8682+408 s10
+ paragraph 9091+450 s10
+ paragraph 9542+1160 s10
+ paragraph 10703+399 s10
+ paragraph 11103+613 s10
+ paragraph 11717+623 s10
+ paragraph 12341+278 s10
+chapter 23 OPS/chapter_018.xhtml linear=1 length=7675 sha=47302d825118837c title=Chapter 18. His Mark.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+333 s9
+ paragraph 359+125 s10
+ paragraph 485+48 s10
+ paragraph 534+251 s10
+ paragraph 786+185 s10
+ paragraph 972+348 s10
+ paragraph 1321+106 s10
+ paragraph 1428+125 s10
+ paragraph 1554+161 s10
+ paragraph 1716+198 s10
+ paragraph 1915+139 s10
+ paragraph 2055+424 s10
+ paragraph 2480+627 s10
+ paragraph 3108+250 s10
+ paragraph 3359+270 s10
+ paragraph 3630+98 s10
+ paragraph 3729+380 s10
+ paragraph 4110+136 s10
+ paragraph 4247+231 s10
+ paragraph 4479+377 s10
+ paragraph 4857+19 s10
+ paragraph 4877+781 s10
+ paragraph 5659+124 s10
+ paragraph 5784+514 s10
+ paragraph 6299+467 s10
+ paragraph 6767+604 s10
+ paragraph 7372+302 s10
+chapter 24 OPS/chapter_019.xhtml linear=1 length=6536 sha=642df40d31514895 title=Chapter 19. The Prophet.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+42 s9
+ paragraph 71+554 s10
+ paragraph 626+38 s10
+ paragraph 665+114 s10
+ paragraph 780+194 s10
+ paragraph 975+50 s10
+ paragraph 1026+39 s10
+ paragraph 1066+13 s10
+ paragraph 1080+214 s10
+ paragraph 1295+49 s10
+ paragraph 1345+160 s10
+ paragraph 1506+133 s10
+ paragraph 1640+84 s10
+ paragraph 1725+85 s10
+ paragraph 1811+15 s10
+ paragraph 1827+44 s10
+ paragraph 1872+97 s10
+ paragraph 1970+101 s10
+ paragraph 2072+193 s10
+ paragraph 2266+29 s10
+ paragraph 2296+45 s10
+ paragraph 2342+125 s10
+ paragraph 2468+890 s10
+ paragraph 3359+306 s10
+ paragraph 3666+36 s10
+ paragraph 3703+14 s10
+ paragraph 3718+564 s10
+ paragraph 4283+187 s10
+ paragraph 4471+222 s10
+ paragraph 4694+158 s10
+ paragraph 4853+36 s10
+ paragraph 4890+115 s10
+ paragraph 5006+9 s10
+ paragraph 5016+1177 s10
+ paragraph 6194+341 s10
+chapter 25 OPS/chapter_020.xhtml linear=1 length=5157 sha=0f85f30c5cf9f312 title=Chapter 20. All Astir.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+533 s9
+ paragraph 560+577 s10
+ paragraph 1138+1010 s10
+ paragraph 2149+320 s10
+ paragraph 2470+993 s10
+ paragraph 3464+607 s10
+ paragraph 4072+947 s10
+ paragraph 5020+136 s10
+chapter 26 OPS/chapter_021.xhtml linear=1 length=6125 sha=5f4e26cc363035b2 title=Chapter 21. Going Aboard.
+ heading1 3+25 s4
+  run 3+25 s5
+ paragraph 29+91 s9
+ paragraph 121+144 s10
+ paragraph 266+268 s10
+ paragraph 535+15 s10
+ paragraph 551+30 s10
+ paragraph 582+57 s10
+ paragraph 640+27 s10
+ paragraph 668+127 s10
+ paragraph 796+139 s10
+ paragraph 936+152 s10
+ paragraph 1089+44 s10
+ paragraph 1134+44 s10
+ paragraph 1179+78 s10
+ paragraph 1258+46 s10
+ paragraph 1305+156 s10
+ paragraph 1462+141 s10
+ paragraph 1604+51 s10
+ paragraph 1656+141 s10
+ paragraph 1798+11 s10
+ paragraph 1810+417 s10
+ paragraph 2228+507 s10
+ paragraph 2736+652 s10
+ paragraph 3389+46 s10
+ paragraph 3436+76 s10
+ paragraph 3513+265 s10
+ paragraph 3779+884 s10
+ paragraph 4664+142 s10
+ paragraph 4807+28 s10
+ paragraph 4836+37 s10
+ paragraph 4874+437 s10
+ paragraph 5312+51 s10
+ paragraph 5364+48 s10
+ paragraph 5413+93 s10
+ paragraph 5507+21 s10
+ paragraph 5529+21 s10
+ paragraph 5551+93 s10
+ paragraph 5645+184 s10
+ paragraph 5830+294 s10
+chapter 27 OPS/chapter_022.xhtml linear=1 length=9145 sha=d77f9b46a006fc1b title=Chapter 22. Merry Christmas.
+ heading1 3+28 s4
+  run 3+28 s5
+ paragraph 32+428 s9
+ paragraph 461+196 s10
+ paragraph 658+131 s10
+ paragraph 790+945 s10
+ paragraph 1736+160 s10
+ paragraph 1897+115 s10
+ paragraph 2013+255 s10
+ paragraph 2269+105 s10
+ paragraph 2375+942 s10
+ paragraph 3318+711 s10
+ paragraph 4030+537 s10
+ paragraph 4568+427 s10
+ paragraph 4996+231 s10
+ paragraph 5228+134 s10
+ paragraph 5363+394 s10
+ paragraph 5758+145 s10
+ paragraph 5904+1164 s10
+ paragraph 7069+273 s10
+ paragraph 7343+448 s10
+ paragraph 7792+1004 s10
+ paragraph 8797+130 s10
+ paragraph 8928+216 s10
+chapter 28 OPS/chapter_023.xhtml linear=1 length=2175 sha=d3d86c53cdaf6a7b title=Chapter 23. The Lee Shore.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+115 s9
+ paragraph 146+1275 s10
+ paragraph 1422+300 s10
+ paragraph 1723+451 s10
+chapter 29 OPS/chapter_024.xhtml linear=1 length=9690 sha=8b9a4013b888fee4 title=Chapter 24. The Advocate.
+ heading1 3+25 s4
+  run 3+25 s5
+ paragraph 29+309 s9
+ paragraph 339+595 s10
+ paragraph 935+1317 s10
+ paragraph 2253+257 s10
+ paragraph 2511+114 s10
+ paragraph 2626+807 s10
+ paragraph 3434+37 s10
+ paragraph 3472+1871 s10
+ paragraph 5344+551 s10
+ paragraph 5896+943 s10
+ paragraph 6840+225 s10
+ paragraph 7066+79 s10
+ paragraph 7146+414 s10
+ paragraph 7561+98 s10
+ paragraph 7660+380 s10
+ paragraph 8041+73 s10
+ paragraph 8115+114 s10
+ paragraph 8230+87 s10
+ paragraph 8318+272 s10
+ paragraph 8591+57 s10
+ paragraph 8649+89 s10
+ paragraph 8739+399 s10
+ paragraph 9139+550 s10
+chapter 30 OPS/chapter_025.xhtml linear=1 length=1617 sha=88c1920cc0920a36 title=Chapter 25. Postscript.
+ heading1 3+23 s4
+  run 3+23 s5
+ paragraph 27+278 s9
+ paragraph 306+893 s10
+ paragraph 1200+319 s10
+ paragraph 1520+96 s10
+chapter 31 OPS/chapter_026.xhtml linear=1 length=7029 sha=c5d94e018eb4bf87 title=Chapter 26. Knights and Squires.
+ heading1 3+32 s4
+  run 3+32 s5
+ paragraph 36+2681 s9
+ paragraph 2718+252 s10
+ paragraph 2971+793 s10
+ paragraph 3765+920 s10
+ paragraph 4686+1299 s10
+ paragraph 5986+1042 s10
+chapter 32 OPS/chapter_027.xhtml linear=1 length=9514 sha=680f7b8e564dc87b title=Chapter 27. Knights and Squires.
+ heading1 3+32 s4
+  run 3+32 s5
+ paragraph 36+1368 s9
+ paragraph 1405+882 s10
+ paragraph 2288+486 s10
+ paragraph 2775+1485 s10
+ paragraph 4261+469 s10
+ paragraph 4731+504 s10
+ paragraph 5236+117 s10
+ paragraph 5354+1209 s10
+ paragraph 6564+2949 s10
+chapter 33 OPS/chapter_028.xhtml linear=1 length=8078 sha=c5d0accf241fcc00 title=Chapter 28. Ahab.
+ heading1 3+17 s4
+  run 3+17 s5
+ paragraph 21+538 s9
+ paragraph 560+2319 s10
+ paragraph 2880+2041 s10
+ paragraph 4922+556 s10
+ paragraph 5479+898 s10
+ paragraph 6378+1086 s10
+ paragraph 7465+612 s10
+chapter 34 OPS/chapter_029.xhtml linear=1 length=6556 sha=bd9c018cf748d791 title=Chapter 29. Enter Ahab; to Him, Stubb.
+ heading1 3+38 s4
+  run 3+38 s5
+ paragraph 42+996 s9
+ paragraph 1039+572 s10
+ paragraph 1612+1461 s10
+ paragraph 3074+240 s10
+ paragraph 3315+222 s10
+ paragraph 3538+113 s10
+ paragraph 3652+85 s10
+ paragraph 3738+105 s10
+ paragraph 3844+120 s10
+ paragraph 3965+2590 s10
+chapter 35 OPS/chapter_030.xhtml linear=1 length=1602 sha=58629dd12a3c8fee title=Chapter 30. The Pipe.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+323 s9
+ paragraph 349+333 s10
+ paragraph 683+720 s10
+ paragraph 1404+197 s10
+chapter 36 OPS/chapter_031.xhtml linear=1 length=4444 sha=edef2c9ded7cd86e title=Chapter 31. Queen Mab.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+34 s9
+ paragraph 61+3663 s10
+ paragraph 3725+55 s10
+ paragraph 3781+263 s10
+ paragraph 4045+70 s10
+ paragraph 4116+49 s10
+ paragraph 4166+277 s10
+chapter 37 OPS/chapter_032.xhtml linear=1 length=29820 sha=87003976c4218851 title=Chapter 32. Cetology.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+431 s9
+ paragraph 457+274 s10
+ paragraph 732+112 s10
+ paragraph 845+252 s10
+ paragraph 1098+223 s10
+ paragraph 1322+862 s10
+ paragraph 2185+1241 s10
+ paragraph 3427+651 s10
+ paragraph 4079+676 s10
+ paragraph 4756+643 s10
+ paragraph 5400+507 s10
+ paragraph 5908+551 s10
+ paragraph 6460+404 s10
+ paragraph 6865+699 s10
+ paragraph 7565+452 s10
+ paragraph 8018+450 s10
+ paragraph 8469+163 s10
+ paragraph 8633+67 s10
+ paragraph 8701+111 s10
+ paragraph 8813+206 s10
+ paragraph 9020+1763 s10
+ paragraph 10784+1160 s10
+ paragraph 11945+528 s10
+ paragraph 12474+2279 s10
+ paragraph 14754+1355 s10
+ paragraph 16110+823 s10
+ paragraph 16934+569 s10
+ paragraph 17504+361 s10
+ paragraph 17866+526 s10
+ paragraph 18393+60 s10
+ paragraph 18454+188 s10
+ paragraph 18643+357 s10
+ paragraph 19001+696 s10
+ paragraph 19698+1137 s10
+ paragraph 20836+2536 s10
+ paragraph 23373+275 s10
+ paragraph 23649+660 s10
+ paragraph 24310+386 s10
+ paragraph 24697+62 s10
+ paragraph 24760+129 s10
+ paragraph 24890+417 s10
+ paragraph 25308+1296 s10
+ paragraph 26605+314 s10
+ paragraph 26920+1126 s10
+ paragraph 28047+1163 s10
+ paragraph 29211+608 s10
+chapter 38 OPS/chapter_033.xhtml linear=1 length=5818 sha=ed9644a74a203377 title=Chapter 33. The Specksnyder.
+ heading1 3+28 s4
+  run 3+28 s5
+ paragraph 32+266 s9
+ paragraph 299+1468 s10
+ paragraph 1768+424 s10
+ paragraph 2193+1006 s10
+ paragraph 3200+592 s10
+ paragraph 3793+1583 s10
+ paragraph 5377+440 s10
+chapter 39 OPS/chapter_034.xhtml linear=1 length=12689 sha=f67217757b0ff520 title=Chapter 34. The Cabin-Table.
+ heading1 3+28 s4
+  run 3+28 s5
+ paragraph 32+659 s9
+ paragraph 692+597 s10
+ paragraph 1290+747 s10
+ paragraph 2038+1354 s10
+ paragraph 3393+2229 s10
+ paragraph 5623+1467 s10
+ paragraph 7091+431 s10
+ paragraph 7523+1729 s10
+ paragraph 9253+2011 s10
+ paragraph 11265+270 s10
+ paragraph 11536+1152 s10
+chapter 40 OPS/chapter_035.xhtml linear=1 length=14738 sha=9cf58647dee86bf8 title=Chapter 35. The Mast-Head.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+114 s9
+ paragraph 145+532 s10
+ paragraph 678+2882 s10
+ paragraph 3561+2066 s10
+ paragraph 5628+1544 s10
+ paragraph 7173+3520 s10
+ paragraph 10694+594 s10
+ paragraph 11289+362 s10
+ paragraph 11652+860 s10
+ paragraph 12513+101 s10
+ paragraph 12615+514 s10
+ paragraph 13130+1070 s10
+ paragraph 14201+536 s10
+chapter 41 OPS/chapter_036.xhtml linear=1 length=15821 sha=cf009d9f48faaa89 title=Chapter 36. The Quarter-Deck.
+ heading1 3+29 s4
+  run 3+29 s5
+ style 39 sans-serif size=16 weight=400 italic=1 caps=0 line=1.33 align=center indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 33+23 s39
+ paragraph 57+285 s10
+ paragraph 343+383 s10
+ paragraph 727+434 s10
+ paragraph 1162+103 s10
+ paragraph 1266+132 s10
+ paragraph 1399+208 s10
+ paragraph 1608+115 s10
+ paragraph 1724+68 s10
+ paragraph 1793+688 s10
+ paragraph 2482+41 s10
+ paragraph 2524+79 s10
+ paragraph 2604+153 s10
+ paragraph 2758+27 s10
+ paragraph 2786+28 s10
+ paragraph 2815+38 s10
+ paragraph 2854+31 s10
+ paragraph 2886+274 s10
+ paragraph 3161+191 s10
+ paragraph 3353+253 s10
+ paragraph 3607+360 s10
+ paragraph 3968+474 s10
+ paragraph 4443+114 s10
+ paragraph 4558+180 s10
+ paragraph 4739+257 s10
+ paragraph 4997+92 s10
+ paragraph 5090+67 s10
+ paragraph 5158+96 s10
+ paragraph 5255+116 s10
+ paragraph 5372+255 s10
+ paragraph 5628+373 s10
+ paragraph 6002+293 s10
+ paragraph 6296+861 s10
+ paragraph 7158+150 s10
+ paragraph 7309+230 s10
+ paragraph 7540+335 s10
+ paragraph 7876+338 s10
+ paragraph 8215+99 s10
+ paragraph 8315+168 s10
+ paragraph 8484+2354 s10
+ paragraph 10839+53 s10
+ paragraph 10893+810 s10
+ paragraph 11704+39 s10
+ paragraph 11744+602 s10
+ paragraph 12347+458 s10
+ paragraph 12806+457 s10
+ paragraph 13264+652 s10
+ paragraph 13917+670 s10
+ paragraph 14588+156 s10
+ paragraph 14745+319 s10
+ paragraph 15065+755 s10
+chapter 42 OPS/chapter_037.xhtml linear=1 length=2769 sha=53288c49684585a7 title=Chapter 37. Sunset.
+ heading1 3+19 s4
+  run 3+19 s5
+ paragraph 23+68 s39
+ paragraph 92+158 s10
+ paragraph 251+636 s10
+ paragraph 888+409 s10
+ paragraph 1298+1470 s10
+chapter 43 OPS/chapter_038.xhtml linear=1 length=2090 sha=0ab5be64362e911c title=Chapter 38. Dusk.
+ heading1 3+17 s4
+  run 3+17 s5
+ paragraph 21+45 s39
+ paragraph 67+992 s10
+ paragraph 1060+41 s39
+ paragraph 1102+987 s10
+chapter 44 OPS/chapter_039.xhtml linear=1 length=1439 sha=31719b219493569e title=Chapter 39. First Night Watch.
+ heading1 3+30 s12
+  run 3+30 s5
+ style 40 sans-serif size=24 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=0,0,32,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 34+9 s40
+ style 41 sans-serif size=24 weight=400 italic=0 caps=0 line=1.33 align=center indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 34+9 s41
+ paragraph 44+35 s39
+ paragraph 80+1034 s10
+ paragraph 1115+152 s10
+ paragraph 1268+170 s10
+chapter 45 OPS/chapter_040.xhtml linear=1 length=8804 sha=518f9e750233180a title=Chapter 40. Midnight, Forecastle.
+ heading1 3+33 s4
+  run 3+33 s5
+ style 42 Stix,serif size=18.72 weight=700 italic=0 caps=0 line=1.33 align=start indent=0 margin=18.72,0,18.72,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading3 37+24 s42
+ paragraph 62+124 s9
+ paragraph 188+112 s36
+  run 188+112 s37
+ paragraph 301+130 s9
+ paragraph 433+346 s36
+  run 433+346 s37
+ paragraph 780+63 s9
+ paragraph 844+316 s10
+ paragraph 1161+497 s10
+ paragraph 1659+198 s10
+ paragraph 1858+47 s10
+ paragraph 1906+216 s10
+ paragraph 2123+161 s10
+ paragraph 2285+162 s10
+ paragraph 2448+86 s10
+ paragraph 2535+167 s10
+ paragraph 2703+267 s10
+ paragraph 2971+135 s10
+ paragraph 3107+71 s10
+ paragraph 3179+79 s10
+ paragraph 3259+101 s10
+ paragraph 3361+90 s10
+ paragraph 3452+440 s10
+ paragraph 3893+109 s10
+ paragraph 4003+86 s10
+ paragraph 4090+140 s10
+ paragraph 4231+397 s10
+ paragraph 4629+245 s10
+ paragraph 4875+563 s10
+ paragraph 5439+171 s10
+ paragraph 5611+263 s10
+ paragraph 5875+191 s10
+ paragraph 6067+101 s10
+ paragraph 6169+14 s10
+ paragraph 6184+403 s10
+ paragraph 6588+83 s10
+ paragraph 6672+191 s10
+ paragraph 6864+22 s10
+ paragraph 6887+149 s10
+ paragraph 7037+55 s10
+ paragraph 7093+45 s10
+ paragraph 7139+69 s10
+ paragraph 7209+75 s10
+ paragraph 7285+25 s10
+ paragraph 7311+88 s10
+ paragraph 7400+84 s10
+ paragraph 7485+71 s10
+ paragraph 7557+153 s10
+ paragraph 7711+107 s10
+ paragraph 7819+62 s10
+ paragraph 7882+921 s10
+chapter 46 OPS/chapter_041.xhtml linear=1 length=21951 sha=9eae02b81b6e770d title=Chapter 41. Moby Dick.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+437 s9
+ paragraph 464+1915 s10
+ paragraph 2380+649 s10
+ paragraph 3030+1335 s10
+ paragraph 4366+565 s10
+ paragraph 4932+1091 s10
+ paragraph 6024+993 s10
+ paragraph 7018+612 s10
+ paragraph 7631+350 s10
+ paragraph 7982+292 s10
+ paragraph 8275+620 s10
+ paragraph 8896+1093 s10
+ paragraph 9990+654 s10
+ paragraph 10645+549 s10
+ paragraph 11195+360 s10
+ paragraph 11556+625 s10
+ paragraph 12182+366 s10
+ paragraph 12549+337 s10
+ paragraph 12887+1943 s10
+ paragraph 14831+2577 s10
+ paragraph 17409+913 s10
+ paragraph 18323+599 s10
+ paragraph 18923+1605 s10
+ paragraph 20529+1421 s10
+chapter 47 OPS/chapter_042.xhtml linear=1 length=21124 sha=bec4022486a4957e title=Chapter 42. The Whiteness of The Whale.
+ heading1 3+39 s4
+  run 3+39 s5
+ paragraph 43+103 s9
+ paragraph 147+603 s10
+ paragraph 751+2767 s10
+ paragraph 3519+627 s10
+ paragraph 4147+687 s10
+ paragraph 4835+559 s10
+ paragraph 5395+237 s10
+ paragraph 5633+1588 s10
+ paragraph 7222+307 s10
+ paragraph 7530+456 s10
+ paragraph 7987+1664 s10
+ paragraph 9652+144 s10
+ paragraph 9797+421 s10
+ paragraph 10219+562 s10
+ paragraph 10782+772 s10
+ paragraph 11555+205 s10
+ paragraph 11761+511 s10
+ paragraph 12273+371 s10
+ paragraph 12645+467 s10
+ paragraph 13113+1198 s10
+ paragraph 14312+805 s10
+ paragraph 15118+512 s10
+ paragraph 15631+857 s10
+ paragraph 16489+880 s10
+ paragraph 17370+152 s10
+ paragraph 17523+658 s10
+ paragraph 18182+332 s10
+ paragraph 18515+252 s10
+ paragraph 18768+281 s10
+ paragraph 19050+376 s10
+ paragraph 19427+1696 s10
+chapter 48 OPS/chapter_043.xhtml linear=1 length=1720 sha=678e468ab875ab3e title=Chapter 43. Hark!
+ heading1 3+17 s4
+  run 3+17 s5
+ paragraph 21+40 s9
+ paragraph 62+532 s10
+ paragraph 595+158 s10
+ paragraph 754+40 s10
+ paragraph 795+56 s10
+ paragraph 852+88 s10
+ paragraph 941+49 s10
+ paragraph 991+82 s10
+ paragraph 1074+149 s10
+ paragraph 1224+46 s10
+ paragraph 1271+145 s10
+ paragraph 1417+282 s10
+ paragraph 1700+19 s10
+chapter 49 OPS/chapter_044.xhtml linear=1 length=11963 sha=e86f9391085117dc title=Chapter 44. The Chart.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+754 s9
+ paragraph 781+410 s10
+ paragraph 1192+421 s10
+ paragraph 1614+585 s10
+ paragraph 2200+522 s10
+ paragraph 2724+751 s36
+  run 2724+751 s37
+ paragraph 3476+1005 s9
+ paragraph 4482+311 s10
+ paragraph 4794+2515 s10
+ paragraph 7310+1123 s10
+ paragraph 8434+1069 s10
+ paragraph 9504+2458 s10
+chapter 50 OPS/chapter_045.xhtml linear=1 length=20106 sha=51ed3d57dff127a7 title=Chapter 45. The Affidavit.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+582 s9
+ paragraph 613+287 s10
+ paragraph 901+1839 s10
+ paragraph 2741+1201 s10
+ paragraph 3943+1037 s10
+ paragraph 4981+500 s10
+ paragraph 5482+686 s10
+ paragraph 6169+1283 s10
+ paragraph 7453+409 s10
+ paragraph 7863+351 s10
+ paragraph 8215+1180 s10
+ paragraph 9396+1035 s10
+ paragraph 10432+544 s10
+ paragraph 10977+86 s10
+ paragraph 11064+278 s10
+ paragraph 11343+1160 s10
+ paragraph 12504+338 s10
+ paragraph 12843+1232 s10
+ paragraph 14076+545 s10
+ paragraph 14622+316 s10
+ paragraph 14939+1218 s10
+ paragraph 16158+1498 s10
+ paragraph 17657+443 s10
+ paragraph 18101+1368 s10
+ paragraph 19470+635 s10
+chapter 51 OPS/chapter_046.xhtml linear=1 length=5988 sha=a466fe78b543db37 title=Chapter 46. Surmises.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+1089 s9
+ paragraph 1115+2123 s10
+ paragraph 3239+1195 s10
+ paragraph 4435+966 s10
+ paragraph 5402+371 s10
+ paragraph 5774+213 s10
+chapter 52 OPS/chapter_047.xhtml linear=1 length=5353 sha=0f7f1d4fad6b8b20 title=Chapter 47. The Mat-Maker.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+438 s9
+ paragraph 469+1958 s10
+ paragraph 2428+719 s10
+ paragraph 3148+231 s10
+ paragraph 3380+61 s10
+ paragraph 3442+13 s10
+ paragraph 3456+57 s10
+ paragraph 3514+28 s10
+ paragraph 3543+165 s10
+ paragraph 3709+77 s10
+ paragraph 3787+43 s10
+ paragraph 3831+85 s10
+ paragraph 3917+1222 s10
+ paragraph 5140+212 s10
+chapter 53 OPS/chapter_048.xhtml linear=1 length=22423 sha=e9562af9ef7baf2b title=Chapter 48. The First Lowering.
+ heading1 3+31 s4
+  run 3+31 s5
+ paragraph 35+1113 s9
+ paragraph 1149+161 s10
+ paragraph 1311+35 s10
+ paragraph 1347+82 s10
+ paragraph 1430+352 s10
+ paragraph 1783+454 s10
+ paragraph 2238+31 s10
+ paragraph 2270+99 s10
+ paragraph 2370+195 s10
+ paragraph 2566+39 s10
+ paragraph 2606+187 s10
+ paragraph 2794+1409 s10
+ paragraph 4204+1089 s10
+ paragraph 5294+185 s10
+ paragraph 5480+77 s10
+ paragraph 5558+163 s10
+ paragraph 5722+41 s10
+ paragraph 5764+484 s10
+ paragraph 6249+391 s10
+ paragraph 6641+913 s10
+ paragraph 7555+1388 s10
+ paragraph 8944+80 s10
+ paragraph 9025+459 s10
+ paragraph 9485+675 s10
+ paragraph 10161+76 s10
+ paragraph 10238+163 s10
+ paragraph 10402+47 s10
+ paragraph 10450+89 s10
+ paragraph 10540+471 s10
+ paragraph 11012+996 s10
+ paragraph 12009+769 s10
+ paragraph 12779+663 s10
+ paragraph 13443+214 s10
+ paragraph 13658+488 s10
+ paragraph 14147+612 s10
+ paragraph 14760+661 s10
+ paragraph 15422+345 s10
+ paragraph 15768+576 s10
+ paragraph 16345+818 s10
+ paragraph 17164+363 s10
+ paragraph 17528+600 s10
+ paragraph 18129+93 s10
+ paragraph 18223+190 s10
+ paragraph 18414+257 s10
+ paragraph 18672+458 s10
+ paragraph 19131+68 s10
+ paragraph 19200+557 s10
+ paragraph 19758+373 s10
+ paragraph 20132+1075 s10
+ paragraph 21208+607 s10
+ paragraph 21816+606 s10
+chapter 54 OPS/chapter_049.xhtml linear=1 length=4680 sha=88ed21d23fab037f title=Chapter 49. The Hyena.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+1267 s9
+ paragraph 1294+324 s10
+ paragraph 1619+402 s10
+ paragraph 2022+79 s10
+ paragraph 2102+293 s10
+ paragraph 2396+208 s10
+ paragraph 2605+1149 s10
+ paragraph 3755+756 s10
+ paragraph 4512+167 s10
+chapter 55 OPS/chapter_050.xhtml linear=1 length=5739 sha=b68bd7349cb88c73 title=Chapter 50. Ahab\u2019s Boat and Crew. Fedallah.
+ heading1 3+43 s4
+  run 3+43 s5
+ paragraph 47+190 s9
+ paragraph 238+228 s10
+ paragraph 467+62 s10
+ paragraph 530+380 s10
+ paragraph 911+464 s10
+ paragraph 1376+2304 s10
+ paragraph 3681+648 s10
+ paragraph 4330+1408 s10
+chapter 56 OPS/chapter_051.xhtml linear=1 length=8680 sha=a8ae98b6892ed67c title=Chapter 51. The Spirit-Spout.
+ heading1 3+29 s4
+  run 3+29 s5
+ paragraph 33+307 s9
+ paragraph 341+1533 s10
+ paragraph 1875+1083 s10
+ paragraph 2959+626 s10
+ paragraph 3586+644 s10
+ paragraph 4231+404 s10
+ paragraph 4636+423 s10
+ paragraph 5060+645 s10
+ paragraph 5706+553 s10
+ paragraph 6260+2137 s10
+ paragraph 8398+165 s10
+ paragraph 8564+115 s10
+chapter 57 OPS/chapter_052.xhtml linear=1 length=4046 sha=d698269ec84bef98 title=Chapter 52. The Albatross.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+345 s9
+ paragraph 376+984 s10
+ paragraph 1361+42 s10
+ paragraph 1404+1006 s10
+ paragraph 2411+494 s10
+ paragraph 2906+392 s10
+ paragraph 3299+260 s10
+ paragraph 3560+485 s10
+chapter 58 OPS/chapter_053.xhtml linear=1 length=9361 sha=52409340448428f3 title=Chapter 53. The Gam.
+ heading1 3+20 s4
+  run 3+20 s5
+ paragraph 24+767 s9
+ paragraph 792+1024 s10
+ paragraph 1817+1033 s10
+ paragraph 2851+1063 s10
+ paragraph 3915+1151 s10
+ paragraph 5067+1099 s10
+ paragraph 6167+466 s10
+ paragraph 6634+257 s10
+ paragraph 6892+2468 s10
+chapter 59 OPS/chapter_054.xhtml linear=1 length=44853 sha=20f11448dfb02bde title=Chapter 54. The Town-Ho\u2019s Story.
+ heading1 3+32 s4
+  run 3+32 s5
+ paragraph 36+27 s39
+ paragraph 64+179 s10
+ paragraph 244+1606 s10
+ paragraph 1851+136 s10
+ paragraph 1988+401 s10
+ paragraph 2390+1195 s10
+ paragraph 3586+702 s10
+ paragraph 4289+124 s10
+ paragraph 4414+2925 s10
+ paragraph 7340+1086 s10
+ paragraph 8427+1071 s10
+ paragraph 9499+940 s10
+ paragraph 10440+160 s10
+ paragraph 10601+840 s10
+ paragraph 11442+134 s10
+ paragraph 11577+294 s10
+ paragraph 11872+579 s10
+ paragraph 12452+994 s10
+ paragraph 13447+822 s10
+ paragraph 14270+624 s10
+ paragraph 14895+430 s10
+ paragraph 15326+612 s10
+ paragraph 15939+798 s10
+ paragraph 16738+172 s10
+ paragraph 16911+145 s10
+ paragraph 17057+96 s10
+ paragraph 17154+120 s10
+ paragraph 17275+186 s10
+ paragraph 17462+1030 s10
+ paragraph 18493+109 s10
+ paragraph 18603+116 s10
+ paragraph 18720+643 s10
+ paragraph 19364+1552 s10
+ paragraph 20917+251 s10
+ paragraph 21169+1055 s10
+ paragraph 22225+170 s10
+ paragraph 22396+409 s10
+ paragraph 22806+73 s10
+ paragraph 22880+163 s10
+ paragraph 23044+213 s10
+ paragraph 23258+634 s10
+ paragraph 23893+47 s10
+ paragraph 23941+368 s10
+ paragraph 24310+31 s10
+ paragraph 24342+279 s10
+ paragraph 24622+101 s10
+ paragraph 24724+210 s10
+ paragraph 24935+294 s10
+ paragraph 25230+207 s10
+ paragraph 25438+455 s10
+ paragraph 25894+1061 s10
+ paragraph 26956+63 s10
+ paragraph 27020+46 s10
+ paragraph 27067+50 s10
+ paragraph 27118+1361 s10
+ paragraph 28480+741 s10
+ paragraph 29222+677 s10
+ paragraph 29900+408 s10
+ paragraph 30309+324 s10
+ paragraph 30634+212 s10
+ paragraph 30847+217 s10
+ paragraph 31065+91 s10
+ paragraph 31157+32 s10
+ paragraph 31190+68 s10
+ paragraph 31259+264 s10
+ paragraph 31524+502 s10
+ paragraph 32027+40 s10
+ paragraph 32068+364 s10
+ paragraph 32433+1144 s10
+ paragraph 33578+619 s10
+ paragraph 34198+641 s10
+ paragraph 34840+46 s10
+ paragraph 34887+45 s10
+ paragraph 34933+65 s10
+ paragraph 34999+157 s10
+ paragraph 35157+38 s10
+ paragraph 35196+60 s10
+ paragraph 35257+56 s10
+ paragraph 35314+729 s10
+ paragraph 36044+286 s10
+ paragraph 36331+276 s10
+ paragraph 36608+119 s10
+ paragraph 36728+103 s10
+ paragraph 36832+53 s10
+ paragraph 36886+92 s10
+ paragraph 36979+103 s10
+ paragraph 37083+2221 s10
+ paragraph 39305+532 s10
+ paragraph 39838+332 s10
+ paragraph 40171+926 s10
+ paragraph 41098+487 s10
+ paragraph 41586+45 s10
+ paragraph 41632+82 s10
+ paragraph 41715+37 s10
+ paragraph 41753+173 s10
+ paragraph 41927+210 s10
+ paragraph 42138+113 s10
+ paragraph 42252+474 s10
+ paragraph 42727+314 s10
+ paragraph 43042+221 s10
+ paragraph 43264+48 s10
+ paragraph 43313+13 s10
+ paragraph 43327+222 s10
+ paragraph 43550+125 s10
+ paragraph 43676+72 s10
+ paragraph 43749+168 s10
+ paragraph 43918+56 s10
+ paragraph 43975+211 s10
+ paragraph 44187+149 s10
+ paragraph 44337+123 s10
+ paragraph 44461+124 s10
+ paragraph 44586+266 s10
+chapter 60 OPS/chapter_055.xhtml linear=1 length=10926 sha=c66221dd798574a1 title=Chapter 55. Of the Monstrous Pictures of Whales.
+ heading1 3+48 s4
+  run 3+48 s5
+ paragraph 52+558 s9
+ paragraph 611+569 s10
+ paragraph 1181+904 s10
+ paragraph 2086+1595 s10
+ paragraph 3682+369 s10
+ paragraph 4052+645 s10
+ paragraph 4698+787 s10
+ paragraph 5486+581 s10
+ paragraph 6068+429 s10
+ paragraph 6498+824 s10
+ paragraph 7323+342 s10
+ paragraph 7666+1183 s10
+ paragraph 8850+1374 s10
+ paragraph 10225+700 s10
+chapter 61 OPS/chapter_056.xhtml linear=1 length=7578 sha=9bab7f6e12cad0cc title=Chapter 56. Of the Less Erroneous Pictures of Whales, and the True
+ heading1 3+66 s4
+  run 3+66 s5
+ paragraph 70+27 s9
+ paragraph 98+288 s10
+ paragraph 387+747 s10
+ paragraph 1135+369 s10
+ paragraph 1505+1347 s10
+ paragraph 2853+1119 s10
+ paragraph 3973+723 s10
+ paragraph 4697+1388 s10
+ paragraph 6086+1491 s10
+chapter 62 OPS/chapter_057.xhtml linear=1 length=5565 sha=1a09f2c43281580f title=Chapter 57. Of Whales in Paint; in Teeth; in Wood; in Sheet-Iron; in
+ heading1 3+68 s4
+  run 3+68 s5
+ paragraph 72+30 s9
+ paragraph 103+905 s10
+ paragraph 1009+748 s10
+ paragraph 1758+325 s10
+ paragraph 2084+454 s10
+ paragraph 2539+427 s10
+ paragraph 2967+206 s10
+ paragraph 3174+531 s10
+ paragraph 3706+307 s10
+ paragraph 4014+740 s10
+ paragraph 4755+562 s10
+ paragraph 5318+246 s10
+chapter 63 OPS/chapter_058.xhtml linear=1 length=5758 sha=4949f7b9e6b4cc81 title=Chapter 58. Brit.
+ heading1 3+17 s4
+  run 3+17 s5
+ paragraph 21+282 s9
+ paragraph 304+322 s10
+ paragraph 627+262 s10
+ paragraph 890+343 s10
+ paragraph 1234+818 s10
+ paragraph 2053+555 s10
+ paragraph 2609+976 s10
+ paragraph 3586+325 s10
+ paragraph 3912+347 s10
+ paragraph 4260+577 s10
+ paragraph 4838+474 s10
+ paragraph 5313+444 s10
+chapter 64 OPS/chapter_059.xhtml linear=1 length=5341 sha=68b1197d7c6c779c title=Chapter 59. Squid.
+ heading1 3+18 s4
+  run 3+18 s5
+ paragraph 22+377 s9
+ paragraph 400+421 s10
+ paragraph 822+601 s10
+ paragraph 1424+340 s10
+ paragraph 1765+437 s10
+ paragraph 2203+865 s10
+ paragraph 3069+243 s10
+ paragraph 3313+31 s10
+ paragraph 3345+112 s10
+ paragraph 3458+102 s10
+ paragraph 3561+1174 s10
+ paragraph 4736+356 s10
+ paragraph 5093+247 s10
+chapter 65 OPS/chapter_060.xhtml linear=1 length=8212 sha=6e0d7b3cc798634c title=Chapter 60. The Line.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+211 s9
+ paragraph 237+605 s10
+ paragraph 843+428 s10
+ paragraph 1272+1127 s10
+ paragraph 2400+743 s10
+ paragraph 3144+1101 s10
+ paragraph 4246+996 s10
+ paragraph 5243+1158 s10
+ paragraph 6402+834 s10
+ paragraph 7237+974 s10
+chapter 66 OPS/chapter_061.xhtml linear=1 length=11092 sha=021510dcd9b266d4 title=Chapter 61. Stubb Kills a Whale.
+ heading1 3+32 s4
+  run 3+32 s5
+ paragraph 36+112 s9
+ paragraph 149+131 s10
+ paragraph 281+482 s10
+ paragraph 764+402 s10
+ paragraph 1167+410 s10
+ paragraph 1578+966 s10
+ paragraph 2545+137 s10
+ paragraph 2683+683 s10
+ paragraph 3367+637 s10
+ paragraph 4005+164 s10
+ paragraph 4170+607 s10
+ paragraph 4778+488 s10
+ paragraph 5267+229 s10
+ paragraph 5497+173 s10
+ paragraph 5671+1208 s10
+ paragraph 6880+380 s10
+ paragraph 7261+280 s10
+ paragraph 7542+868 s10
+ paragraph 8411+434 s10
+ paragraph 8846+724 s10
+ paragraph 9571+872 s10
+ paragraph 10444+419 s10
+ paragraph 10864+36 s10
+ paragraph 10901+190 s10
+chapter 67 OPS/chapter_062.xhtml linear=1 length=3147 sha=a811ce9f641dddd1 title=Chapter 62. The Dart.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+50 s9
+ paragraph 76+1898 s10
+ paragraph 1975+376 s10
+ paragraph 2352+644 s10
+ paragraph 2997+149 s10
+chapter 68 OPS/chapter_063.xhtml linear=1 length=2831 sha=ef27084718bea939 title=Chapter 63. The Crotch.
+ heading1 3+23 s4
+  run 3+23 s5
+ paragraph 27+107 s9
+ paragraph 135+612 s10
+ paragraph 748+1081 s10
+ paragraph 1830+369 s10
+ paragraph 2200+630 s10
+chapter 69 OPS/chapter_064.xhtml linear=1 length=16482 sha=c33417b8db08c8c5 title=Chapter 64. Stubb\u2019s Supper.
+ heading1 3+27 s4
+  run 3+27 s5
+ paragraph 31+759 s9
+ paragraph 791+409 s10
+ paragraph 1201+1077 s10
+ paragraph 2279+941 s10
+ paragraph 3221+533 s10
+ paragraph 3755+94 s10
+ paragraph 3850+422 s10
+ paragraph 4273+1141 s10
+ paragraph 5415+1445 s10
+ paragraph 6861+160 s10
+ paragraph 7022+264 s10
+ paragraph 7287+815 s10
+ paragraph 8103+665 s10
+ paragraph 8769+393 s10
+ paragraph 9163+237 s10
+ paragraph 9401+207 s10
+ paragraph 9609+62 s10
+ paragraph 9672+25 s10
+ paragraph 9698+38 s10
+ paragraph 9737+88 s10
+ paragraph 9826+220 s10
+ paragraph 10047+90 s10
+ paragraph 10138+31 s10
+ paragraph 10170+848 s10
+ paragraph 11019+67 s10
+ paragraph 11087+403 s10
+ paragraph 11491+108 s10
+ paragraph 11600+93 s10
+ paragraph 11694+116 s10
+ paragraph 11811+151 s10
+ paragraph 11963+88 s10
+ paragraph 12052+148 s10
+ paragraph 12201+56 s10
+ paragraph 12258+33 s10
+ paragraph 12292+46 s10
+ paragraph 12339+249 s10
+ paragraph 12589+58 s10
+ paragraph 12648+98 s10
+ paragraph 12747+52 s10
+ paragraph 12800+154 s10
+ paragraph 12955+83 s10
+ paragraph 13039+214 s10
+ paragraph 13254+134 s10
+ paragraph 13389+78 s10
+ paragraph 13468+58 s10
+ paragraph 13527+313 s10
+ paragraph 13841+61 s10
+ paragraph 13903+93 s10
+ paragraph 13997+169 s10
+ paragraph 14167+83 s10
+ paragraph 14251+101 s10
+ paragraph 14353+158 s10
+ paragraph 14512+56 s10
+ paragraph 14569+656 s10
+ paragraph 15226+164 s10
+ paragraph 15391+616 s10
+ paragraph 16008+64 s10
+ paragraph 16073+201 s10
+ paragraph 16275+206 s10
+chapter 70 OPS/chapter_065.xhtml linear=1 length=5483 sha=cea35a3357a969d9 title=Chapter 65. The Whale as a Dish.
+ heading1 3+32 s4
+  run 3+32 s5
+ paragraph 36+229 s9
+ paragraph 266+658 s10
+ paragraph 925+1143 s10
+ paragraph 2069+798 s10
+ paragraph 2868+866 s10
+ paragraph 3735+1109 s10
+ paragraph 4845+637 s10
+chapter 71 OPS/chapter_066.xhtml linear=1 length=3622 sha=17895dda3487895d title=Chapter 66. The Shark Massacre.
+ heading1 3+31 s4
+  run 3+31 s5
+ paragraph 35+662 s9
+ paragraph 698+864 s10
+ paragraph 1563+1380 s10
+ paragraph 2944+488 s10
+ paragraph 3433+188 s10
+chapter 72 OPS/chapter_067.xhtml linear=1 length=4201 sha=b1e2291004fc8c9c title=Chapter 67. Cutting In.
+ heading1 3+23 s4
+  run 3+23 s5
+ paragraph 27+278 s9
+ paragraph 306+2471 s10
+ paragraph 2778+1422 s10
+chapter 73 OPS/chapter_068.xhtml linear=1 length=6774 sha=bc92c05786762421 title=Chapter 68. The Blanket.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+249 s9
+ paragraph 278+280 s10
+ paragraph 559+1474 s10
+ paragraph 2034+602 s10
+ paragraph 2637+1876 s10
+ paragraph 4514+1620 s10
+ paragraph 6135+489 s10
+ paragraph 6625+148 s10
+chapter 74 OPS/chapter_069.xhtml linear=1 length=2510 sha=e0bbf2568077d74c title=Chapter 69. The Funeral.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+46 s9
+ paragraph 75+902 s10
+ paragraph 978+381 s10
+ paragraph 1360+856 s10
+ paragraph 2217+144 s10
+ paragraph 2362+147 s10
+chapter 75 OPS/chapter_070.xhtml linear=1 length=5039 sha=fde379d2fa67e52e title=Chapter 70. The Sphynx.
+ heading1 3+23 s4
+  run 3+23 s5
+ paragraph 27+274 s9
+ paragraph 302+881 s10
+ paragraph 1184+494 s10
+ paragraph 1679+520 s10
+ paragraph 2200+288 s10
+ paragraph 2489+459 s10
+ paragraph 2949+1449 s10
+ paragraph 4399+60 s10
+ paragraph 4460+214 s10
+ paragraph 4675+76 s10
+ paragraph 4752+286 s10
+chapter 76 OPS/chapter_071.xhtml linear=1 length=13161 sha=e5c90ddd3650136a title=Chapter 71. The Jeroboam\u2019s Story.
+ heading1 3+33 s4
+  run 3+33 s5
+ paragraph 37+115 s9
+ paragraph 153+296 s10
+ paragraph 450+396 s10
+ paragraph 847+905 s10
+ paragraph 1753+701 s10
+ paragraph 2455+467 s10
+ paragraph 2923+496 s10
+ paragraph 3420+2906 s10
+ paragraph 6327+127 s10
+ paragraph 6455+36 s10
+ paragraph 6492+80 s10
+ paragraph 6573+157 s10
+ paragraph 6731+76 s10
+ paragraph 6808+79 s10
+ paragraph 6888+437 s10
+ paragraph 7326+225 s10
+ paragraph 7552+1775 s10
+ paragraph 9328+522 s10
+ paragraph 9851+555 s10
+ paragraph 10407+454 s10
+ paragraph 10862+192 s10
+ paragraph 11055+327 s10
+ paragraph 11383+252 s10
+ paragraph 11636+318 s10
+ paragraph 11955+187 s10
+ paragraph 12143+83 s10
+ paragraph 12227+78 s10
+ paragraph 12306+702 s10
+ paragraph 13009+151 s10
+chapter 77 OPS/chapter_072.xhtml linear=1 length=9294 sha=319aae6ae47e342b title=Chapter 72. The Monkey-Rope.
+ heading1 3+28 s4
+  run 3+28 s5
+ paragraph 32+1492 s9
+ paragraph 1525+497 s10
+ paragraph 2023+626 s10
+ paragraph 2650+1306 s10
+ paragraph 3957+352 s10
+ paragraph 4310+461 s10
+ paragraph 4772+260 s10
+ paragraph 5033+1097 s10
+ paragraph 6131+409 s10
+ paragraph 6541+388 s10
+ paragraph 6930+624 s10
+ paragraph 7555+529 s10
+ paragraph 8085+56 s10
+ paragraph 8142+245 s10
+ paragraph 8388+184 s10
+ paragraph 8573+208 s10
+ paragraph 8782+60 s10
+ paragraph 8843+144 s10
+ paragraph 8988+65 s10
+ paragraph 9054+239 s10
+chapter 78 OPS/chapter_073.xhtml linear=1 length=11592 sha=35fb8918922c99fc title=Chapter 73. Stubb and Flask Kill a Right Whale; and Then Have a Talk
+ heading1 3+68 s4
+  run 3+68 s5
+ paragraph 72+9 s9
+ paragraph 82+323 s10
+ paragraph 406+715 s10
+ paragraph 1122+1956 s10
+ paragraph 3079+445 s10
+ paragraph 3525+100 s10
+ paragraph 3626+170 s10
+ paragraph 3797+159 s10
+ paragraph 3957+303 s10
+ paragraph 4261+9 s10
+ paragraph 4271+305 s10
+ paragraph 4577+629 s10
+ paragraph 5207+116 s10
+ paragraph 5324+104 s10
+ paragraph 5429+53 s10
+ paragraph 5483+45 s10
+ paragraph 5529+22 s10
+ paragraph 5552+234 s10
+ paragraph 5787+60 s10
+ paragraph 5848+771 s10
+ paragraph 6620+184 s10
+ paragraph 6805+113 s10
+ paragraph 6919+184 s10
+ paragraph 7104+322 s10
+ paragraph 7427+44 s10
+ paragraph 7472+327 s10
+ paragraph 7800+284 s10
+ paragraph 8085+34 s10
+ paragraph 8120+22 s10
+ paragraph 8143+39 s10
+ paragraph 8183+91 s10
+ paragraph 8275+602 s10
+ paragraph 8878+55 s10
+ paragraph 8934+616 s10
+ paragraph 9551+44 s10
+ paragraph 9596+65 s10
+ paragraph 9662+71 s10
+ paragraph 9734+44 s10
+ paragraph 9779+147 s10
+ paragraph 9927+121 s10
+ paragraph 10049+537 s10
+ paragraph 10587+583 s10
+ paragraph 11171+420 s10
+chapter 79 OPS/chapter_074.xhtml linear=1 length=9084 sha=c636fb4945fea29d title=Chapter 74. The Sperm Whale\u2019s Head\u2014Contrasted View.
+ heading1 3+51 s4
+  run 3+51 s5
+ paragraph 55+105 s9
+ paragraph 161+578 s10
+ paragraph 740+621 s10
+ paragraph 1362+371 s10
+ paragraph 1734+875 s10
+ paragraph 2610+1030 s10
+ paragraph 3641+1474 s10
+ paragraph 5116+408 s10
+ paragraph 5525+621 s10
+ paragraph 6147+423 s10
+ paragraph 6571+578 s10
+ paragraph 7150+920 s10
+ paragraph 8071+333 s10
+ paragraph 8405+678 s10
+chapter 80 OPS/chapter_075.xhtml linear=1 length=6812 sha=a0385b3465b6d129 title=Chapter 75. The Right Whale\u2019s Head\u2014Contrasted View.
+ heading1 3+51 s4
+  run 3+51 s5
+ paragraph 55+78 s9
+ paragraph 134+499 s10
+ paragraph 634+1381 s10
+ paragraph 2016+1538 s10
+ paragraph 3555+417 s10
+ paragraph 3973+282 s10
+ paragraph 4256+596 s10
+ paragraph 4853+643 s10
+ paragraph 5497+503 s10
+ paragraph 6001+176 s10
+ paragraph 6178+633 s10
+chapter 81 OPS/chapter_076.xhtml linear=1 length=5060 sha=3a2631621eb9ac41 title=Chapter 76. The Battering-Ram.
+ heading1 3+30 s4
+  run 3+30 s5
+ paragraph 34+590 s9
+ paragraph 625+1944 s10
+ paragraph 2570+1467 s10
+ paragraph 4038+1021 s10
+chapter 82 OPS/chapter_077.xhtml linear=1 length=3800 sha=6a13ea6ea2d13963 title=Chapter 77. The Great Heidelburgh Tun.
+ heading1 3+38 s4
+  run 3+38 s5
+ paragraph 42+148 s9
+ paragraph 191+530 s10
+ paragraph 722+281 s10
+ paragraph 1004+1349 s10
+ paragraph 2354+287 s10
+ paragraph 2642+426 s10
+ paragraph 3069+551 s10
+ paragraph 3621+178 s10
+chapter 83 OPS/chapter_078.xhtml linear=1 length=9286 sha=8ba6b93cdf6983a1 title=Chapter 78. Cistern and Buckets.
+ heading1 3+32 s4
+  run 3+32 s5
+ paragraph 36+2028 s9
+ paragraph 2065+824 s10
+ paragraph 2890+660 s10
+ paragraph 3551+580 s10
+ paragraph 4132+336 s10
+ paragraph 4469+177 s10
+ paragraph 4647+73 s10
+ paragraph 4721+981 s10
+ paragraph 5703+246 s10
+ paragraph 5950+334 s10
+ paragraph 6285+729 s10
+ paragraph 7015+367 s10
+ paragraph 7383+365 s10
+ paragraph 7749+955 s10
+ paragraph 8705+580 s10
+chapter 84 OPS/chapter_079.xhtml linear=1 length=5381 sha=0dce46ddf0741a79 title=Chapter 79. The Prairie.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+922 s9
+ paragraph 951+1255 s10
+ paragraph 2207+159 s10
+ paragraph 2367+1669 s10
+ paragraph 4037+844 s10
+ paragraph 4882+498 s10
+chapter 85 OPS/chapter_080.xhtml linear=1 length=5153 sha=863654bb25115d29 title=Chapter 80. The Nut.
+ heading1 3+20 s4
+  run 3+20 s5
+ paragraph 24+142 s9
+ paragraph 167+1235 s10
+ paragraph 1403+289 s10
+ paragraph 1693+750 s10
+ paragraph 2444+1197 s10
+ paragraph 3642+1009 s10
+ paragraph 4652+500 s10
+chapter 86 OPS/chapter_081.xhtml linear=1 length=24391 sha=f8a90be95398dd7b title=Chapter 81. The Pequod Meets The Virgin.
+ heading1 3+40 s4
+  run 3+40 s5
+ paragraph 44+100 s9
+ paragraph 145+229 s10
+ paragraph 375+239 s10
+ paragraph 615+128 s10
+ paragraph 744+236 s10
+ paragraph 981+111 s10
+ paragraph 1093+331 s10
+ paragraph 1425+638 s10
+ paragraph 2064+335 s10
+ paragraph 2400+453 s10
+ paragraph 2854+892 s10
+ paragraph 3747+316 s10
+ paragraph 4064+422 s10
+ paragraph 4487+131 s10
+ paragraph 4619+92 s10
+ paragraph 4712+815 s10
+ paragraph 5528+205 s10
+ paragraph 5734+581 s10
+ paragraph 6316+531 s10
+ paragraph 6848+271 s10
+ paragraph 7120+259 s10
+ paragraph 7380+45 s10
+ paragraph 7426+443 s10
+ paragraph 7870+727 s10
+ paragraph 8598+953 s10
+ paragraph 9552+255 s10
+ paragraph 9808+562 s10
+ paragraph 10371+724 s10
+ paragraph 11096+1850 s10
+ paragraph 12947+1188 s10
+ paragraph 14136+277 s10
+ paragraph 14414+449 s10
+ paragraph 14864+56 s10
+ paragraph 14921+235 s10
+ paragraph 15157+1424 s10
+ paragraph 16582+857 s10
+ paragraph 17440+63 s10
+ paragraph 17504+51 s10
+ paragraph 17556+949 s10
+ paragraph 18506+569 s10
+ paragraph 19076+787 s10
+ paragraph 19864+1326 s10
+ paragraph 21191+286 s10
+ paragraph 21478+348 s10
+ paragraph 21827+850 s10
+ paragraph 22678+982 s10
+ paragraph 23661+664 s10
+ paragraph 24326+64 s10
+chapter 87 OPS/chapter_082.xhtml linear=1 length=6505 sha=404f975d98e7ba72 title=Chapter 82. The Honour and Glory of Whaling.
+ heading1 3+44 s4
+  run 3+44 s5
+ paragraph 48+80 s9
+ paragraph 129+431 s10
+ paragraph 561+1306 s10
+ paragraph 1868+791 s10
+ paragraph 2660+1604 s10
+ paragraph 4265+579 s10
+ paragraph 4845+280 s10
+ paragraph 5126+1243 s10
+ paragraph 6370+134 s10
+chapter 88 OPS/chapter_083.xhtml linear=1 length=4535 sha=3ae13a53f7b2de0c title=Chapter 83. Jonah Historically Regarded.
+ heading1 3+40 s4
+  run 3+40 s5
+ paragraph 44+477 s9
+ paragraph 522+977 s10
+ paragraph 1500+1486 s10
+ paragraph 2987+728 s10
+ paragraph 3716+818 s10
+chapter 89 OPS/chapter_084.xhtml linear=1 length=4685 sha=1fdd8762edde9f85 title=Chapter 84. Pitchpoling.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+893 s9
+ paragraph 922+182 s10
+ paragraph 1105+509 s10
+ paragraph 1615+803 s10
+ paragraph 2419+452 s10
+ paragraph 2872+1082 s10
+ paragraph 3955+427 s10
+ paragraph 4383+301 s10
+chapter 90 OPS/chapter_085.xhtml linear=1 length=11469 sha=2b4227811a44d789 title=Chapter 85. The Fountain.
+ heading1 3+25 s4
+  run 3+25 s5
+ paragraph 29+701 s9
+ paragraph 731+906 s10
+ paragraph 1638+2786 s10
+ paragraph 4425+275 s10
+ paragraph 4701+726 s10
+ paragraph 5428+624 s10
+ paragraph 6053+1174 s10
+ paragraph 7228+400 s10
+ paragraph 7629+914 s10
+ paragraph 8544+949 s10
+ paragraph 9494+1103 s10
+ paragraph 10598+870 s10
+chapter 91 OPS/chapter_086.xhtml linear=1 length=10425 sha=8e9c539837633a5d title=Chapter 86. The Tail.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+160 s9
+ paragraph 186+713 s10
+ paragraph 900+652 s10
+ paragraph 1553+478 s10
+ paragraph 2032+1175 s10
+ paragraph 3208+240 s10
+ paragraph 3449+189 s10
+ paragraph 3639+478 s10
+ paragraph 4118+932 s10
+ paragraph 5051+994 s10
+ paragraph 6046+597 s10
+ paragraph 6644+1562 s10
+ paragraph 8207+757 s10
+ paragraph 8965+451 s10
+ paragraph 9417+1007 s10
+chapter 92 OPS/chapter_087.xhtml linear=1 length=27673 sha=141ebeda185751d7 title=Chapter 87. The Grand Armada.
+ heading1 3+29 s4
+  run 3+29 s5
+ paragraph 33+685 s9
+ paragraph 719+1219 s10
+ paragraph 1939+549 s10
+ paragraph 2489+749 s10
+ paragraph 3239+1250 s10
+ paragraph 4490+791 s10
+ paragraph 5282+765 s10
+ paragraph 6048+524 s10
+ paragraph 6573+340 s10
+ paragraph 6914+412 s10
+ paragraph 7327+737 s10
+ paragraph 8065+450 s10
+ paragraph 8516+1272 s10
+ paragraph 9789+972 s10
+ paragraph 10762+1780 s10
+ paragraph 12543+904 s10
+ paragraph 13448+457 s10
+ paragraph 13906+833 s10
+ paragraph 14740+1495 s10
+ paragraph 16236+1721 s10
+ paragraph 17958+1344 s10
+ paragraph 19303+1406 s10
+ paragraph 20710+135 s10
+ paragraph 20846+36 s10
+ paragraph 20883+44 s10
+ paragraph 20928+657 s10
+ paragraph 21586+773 s10
+ paragraph 22360+489 s10
+ paragraph 22850+1125 s10
+ paragraph 23976+831 s10
+ paragraph 24808+818 s10
+ paragraph 25627+293 s10
+ paragraph 25921+712 s10
+ paragraph 26634+734 s10
+ paragraph 27369+303 s10
+chapter 93 OPS/chapter_088.xhtml linear=1 length=7106 sha=ec46806bcca73f8f title=Chapter 88. Schools and Schoolmasters.
+ heading1 3+38 s4
+  run 3+38 s5
+ paragraph 42+160 s9
+ paragraph 203+411 s10
+ paragraph 615+818 s10
+ paragraph 1434+604 s10
+ paragraph 2039+1078 s10
+ paragraph 3118+1472 s10
+ paragraph 4591+757 s10
+ paragraph 5349+446 s10
+ paragraph 5796+484 s10
+ paragraph 6281+463 s10
+ paragraph 6745+360 s10
+chapter 94 OPS/chapter_089.xhtml linear=1 length=8172 sha=9d1051851bbaaa19 title=Chapter 89. Fast-Fish and Loose-Fish.
+ heading1 3+37 s4
+  run 3+37 s5
+ paragraph 41+204 s9
+ paragraph 246+730 s10
+ paragraph 977+623 s10
+ paragraph 1601+47 s10
+ paragraph 1649+67 s10
+ paragraph 1717+147 s10
+ paragraph 1865+517 s10
+ paragraph 2383+450 s10
+ paragraph 2834+934 s10
+ paragraph 3769+925 s10
+ paragraph 4695+131 s10
+ paragraph 4827+677 s10
+ paragraph 5505+576 s10
+ paragraph 6082+1227 s10
+ paragraph 7310+176 s10
+ paragraph 7487+287 s10
+ paragraph 7775+396 s10
+chapter 95 OPS/chapter_090.xhtml linear=1 length=5887 sha=22f52d451feff66e title=Chapter 90. Heads or Tails.
+ heading1 3+27 s4
+  run 3+27 s5
+ paragraph 31+86 s9
+ paragraph 118+933 s10
+ paragraph 1052+695 s10
+ paragraph 1748+1022 s10
+ paragraph 2771+38 s10
+ paragraph 2810+11 s10
+ paragraph 2822+55 s10
+ paragraph 2878+12 s10
+ paragraph 2891+164 s10
+ paragraph 3056+12 s10
+ paragraph 3069+90 s10
+ paragraph 3160+12 s10
+ paragraph 3173+82 s10
+ paragraph 3256+12 s10
+ paragraph 3269+53 s10
+ paragraph 3323+12 s10
+ paragraph 3336+813 s10
+ paragraph 4150+501 s10
+ paragraph 4652+93 s10
+ paragraph 4746+541 s10
+ paragraph 5288+598 s10
+chapter 96 OPS/chapter_091.xhtml linear=1 length=14056 sha=0c09575357dfe90e title=Chapter 91. The Pequod Meets The Rose-Bud.
+ heading1 3+42 s4
+  run 3+42 s5
+ paragraph 46+133 s9
+ paragraph 180+300 s10
+ paragraph 481+168 s10
+ paragraph 650+969 s10
+ paragraph 1620+567 s10
+ paragraph 2188+183 s10
+ paragraph 2372+1335 s10
+ paragraph 3708+763 s10
+ paragraph 4472+169 s10
+ paragraph 4642+123 s10
+ paragraph 4766+182 s10
+ paragraph 4949+150 s10
+ paragraph 5100+86 s10
+ paragraph 5187+67 s10
+ paragraph 5255+13 s10
+ paragraph 5269+59 s10
+ paragraph 5329+64 s10
+ paragraph 5394+65 s10
+ paragraph 5460+246 s10
+ paragraph 5707+141 s10
+ paragraph 5849+66 s10
+ paragraph 5916+183 s10
+ paragraph 6100+161 s10
+ paragraph 6262+98 s10
+ paragraph 6361+297 s10
+ paragraph 6659+245 s10
+ paragraph 6905+802 s10
+ paragraph 7708+484 s10
+ paragraph 8193+933 s10
+ paragraph 9127+392 s10
+ paragraph 9520+41 s10
+ paragraph 9562+182 s10
+ paragraph 9745+253 s10
+ paragraph 9999+64 s10
+ paragraph 10064+43 s10
+ paragraph 10108+207 s10
+ paragraph 10316+199 s10
+ paragraph 10516+197 s10
+ paragraph 10714+73 s10
+ paragraph 10788+144 s10
+ paragraph 10933+76 s10
+ paragraph 11010+177 s10
+ paragraph 11188+70 s10
+ paragraph 11259+126 s10
+ paragraph 11386+247 s10
+ paragraph 11634+445 s10
+ paragraph 12080+789 s10
+ paragraph 12870+469 s10
+ paragraph 13340+118 s10
+ paragraph 13459+596 s10
+chapter 97 OPS/chapter_092.xhtml linear=1 length=5521 sha=0ba277c6db34dd1c title=Chapter 92. Ambergris.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+1103 s9
+ paragraph 1130+457 s10
+ paragraph 1588+278 s10
+ paragraph 1867+496 s10
+ paragraph 2364+566 s10
+ paragraph 2931+777 s10
+ paragraph 3709+1811 s10
+chapter 98 OPS/chapter_093.xhtml linear=1 length=9250 sha=4fa328797ea7b924 title=Chapter 93. The Castaway.
+ heading1 3+25 s4
+  run 3+25 s5
+ paragraph 29+340 s9
+ paragraph 370+631 s10
+ paragraph 1002+1916 s10
+ paragraph 2919+182 s10
+ paragraph 3102+333 s10
+ paragraph 3436+736 s10
+ paragraph 4173+387 s10
+ paragraph 4561+75 s10
+ paragraph 4637+1243 s10
+ paragraph 5881+946 s10
+ paragraph 6828+399 s10
+ paragraph 7228+581 s10
+ paragraph 7810+1266 s10
+ paragraph 9077+172 s10
+chapter 99 OPS/chapter_094.xhtml linear=1 length=7303 sha=dec96caf1610aef2 title=Chapter 94. A Squeeze of the Hand.
+ heading1 3+34 s4
+  run 3+34 s5
+ paragraph 38+232 s9
+ paragraph 271+255 s10
+ paragraph 527+590 s10
+ paragraph 1118+901 s10
+ paragraph 2020+783 s10
+ paragraph 2804+567 s10
+ paragraph 3372+145 s10
+ paragraph 3518+379 s10
+ paragraph 3898+890 s10
+ paragraph 4789+497 s10
+ paragraph 5287+320 s10
+ paragraph 5608+477 s10
+ paragraph 6086+1216 s10
+chapter 100 OPS/chapter_095.xhtml linear=1 length=2823 sha=3e4a37dafb1773ca title=Chapter 95. The Cassock.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+1020 s9
+ paragraph 1049+994 s10
+ paragraph 2044+449 s10
+ paragraph 2494+328 s10
+chapter 101 OPS/chapter_096.xhtml linear=1 length=10252 sha=fb5168e9d4742f7e title=Chapter 96. The Try-Works.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+288 s9
+ paragraph 319+1407 s10
+ paragraph 1727+613 s10
+ paragraph 2341+151 s10
+ paragraph 2493+1050 s10
+ paragraph 3544+648 s10
+ paragraph 4193+1816 s10
+ paragraph 6010+489 s10
+ paragraph 6500+1506 s10
+ paragraph 8007+490 s10
+ paragraph 8498+1063 s10
+ paragraph 9562+689 s10
+chapter 102 OPS/chapter_097.xhtml linear=1 length=1353 sha=2e82eaafcd1b1219 title=Chapter 97. The Lamp.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+378 s9
+ paragraph 404+396 s10
+ paragraph 801+551 s10
+chapter 103 OPS/chapter_098.xhtml linear=1 length=5817 sha=af08aedd71e169af title=Chapter 98. Stowing Down and Clearing Up.
+ heading1 3+41 s4
+  run 3+41 s5
+ paragraph 45+913 s9
+ paragraph 959+499 s10
+ paragraph 1459+277 s10
+ paragraph 1737+497 s10
+ paragraph 2235+1393 s10
+ paragraph 3629+438 s10
+ paragraph 4068+1492 s10
+ paragraph 5561+255 s10
+chapter 104 OPS/chapter_099.xhtml linear=1 length=13344 sha=1cf8d1dbecddf228 title=Chapter 99. The Doubloon.
+ heading1 3+25 s4
+  run 3+25 s5
+ paragraph 29+819 s9
+ paragraph 849+503 s10
+ paragraph 1353+937 s10
+ paragraph 2291+396 s10
+ paragraph 2688+686 s10
+ paragraph 3375+77 s10
+ paragraph 3453+904 s10
+ paragraph 4358+928 s10
+ paragraph 5287+3626 s10
+ paragraph 8914+411 s10
+ paragraph 9326+545 s10
+ paragraph 9872+479 s10
+ paragraph 10352+1181 s10
+ paragraph 11534+58 s10
+ paragraph 11593+119 s10
+ paragraph 11713+58 s10
+ paragraph 11772+44 s10
+ paragraph 11817+58 s10
+ paragraph 11876+21 s10
+ paragraph 11898+317 s10
+ paragraph 12216+244 s10
+ paragraph 12461+882 s10
+chapter 105 OPS/chapter_100.xhtml linear=1 length=14865 sha=0d35a74c6cf11564 title=Chapter 100. Leg and Arm.
+ heading1 3+25 s4
+  run 3+25 s5
+ heading3 29+62 s42
+ paragraph 92+40 s9
+ paragraph 133+548 s10
+ paragraph 682+28 s10
+ paragraph 711+157 s10
+ paragraph 869+96 s10
+ paragraph 966+1078 s10
+ paragraph 2045+781 s10
+ paragraph 2827+1069 s10
+ paragraph 3897+192 s10
+ paragraph 4090+138 s10
+ paragraph 4229+59 s10
+ paragraph 4289+44 s10
+ paragraph 4334+540 s10
+ paragraph 4875+78 s10
+ paragraph 4954+50 s10
+ paragraph 5005+68 s10
+ paragraph 5074+204 s10
+ paragraph 5279+76 s10
+ paragraph 5356+2417 s10
+ paragraph 7774+630 s10
+ paragraph 8405+122 s10
+ paragraph 8528+106 s10
+ paragraph 8635+209 s10
+ paragraph 8845+559 s10
+ paragraph 9405+385 s10
+ paragraph 9791+158 s10
+ paragraph 9950+1063 s10
+ paragraph 11014+280 s10
+ paragraph 11295+137 s10
+ paragraph 11433+333 s10
+ paragraph 11767+35 s10
+ paragraph 11803+8 s10
+ paragraph 11812+23 s10
+ paragraph 11836+152 s10
+ paragraph 11989+1219 s10
+ paragraph 13209+437 s10
+ paragraph 13647+204 s10
+ paragraph 13852+299 s10
+ paragraph 14152+89 s10
+ paragraph 14242+163 s10
+ paragraph 14406+200 s10
+ paragraph 14607+257 s10
+chapter 106 OPS/chapter_101.xhtml linear=1 length=9919 sha=1c1541a7b190cf25 title=Chapter 101. The Decanter.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+1066 s9
+ paragraph 1097+1344 s10
+ paragraph 2442+206 s10
+ paragraph 2649+1262 s10
+ paragraph 3912+989 s10
+ paragraph 4902+465 s10
+ paragraph 5368+557 s10
+ paragraph 5926+1204 s10
+ paragraph 7131+287 s10
+ paragraph 7419+196 s10
+ paragraph 7616+837 s10
+ paragraph 8454+1109 s10
+ paragraph 9564+354 s10
+chapter 107 OPS/chapter_102.xhtml linear=1 length=9075 sha=a8e5b5acfe67c450 title=Chapter 102. A Bower in the Arsacides.
+ heading1 3+38 s4
+  run 3+38 s5
+ paragraph 42+520 s9
+ paragraph 563+778 s10
+ paragraph 1342+520 s10
+ paragraph 1863+506 s10
+ paragraph 2370+463 s10
+ paragraph 2834+466 s10
+ paragraph 3301+377 s10
+ paragraph 3679+1478 s10
+ paragraph 5158+482 s10
+ paragraph 5641+679 s10
+ paragraph 6321+528 s10
+ paragraph 6850+847 s10
+ paragraph 7698+842 s10
+ paragraph 8541+533 s10
+chapter 108 OPS/chapter_103.xhtml linear=1 length=5201 sha=a880140fdbd27c5d title=Chapter 103. Measurement of The Whale\u2019s Skeleton.
+ heading1 3+49 s4
+  run 3+49 s5
+ paragraph 53+201 s9
+ paragraph 255+583 s10
+ paragraph 839+139 s10
+ paragraph 979+605 s10
+ paragraph 1585+517 s10
+ paragraph 2103+321 s10
+ paragraph 2425+589 s10
+ paragraph 3015+901 s10
+ paragraph 3917+389 s10
+ paragraph 4307+185 s10
+ paragraph 4493+707 s10
+chapter 109 OPS/chapter_104.xhtml linear=1 length=8374 sha=53bbf6040ee70394 title=Chapter 104. The Fossil Whale.
+ heading1 3+30 s4
+  run 3+30 s5
+ paragraph 34+498 s9
+ paragraph 533+1050 s10
+ paragraph 1584+955 s10
+ paragraph 2540+995 s10
+ paragraph 3536+663 s10
+ paragraph 4200+966 s10
+ paragraph 5167+1215 s10
+ paragraph 6383+699 s10
+ paragraph 7083+192 s10
+ paragraph 7276+964 s10
+ paragraph 8241+132 s10
+chapter 110 OPS/chapter_105.xhtml linear=1 length=9066 sha=74a89809d6b3bbe8 title=Chapter 105. Does the Whale\u2019s Magnitude Diminish?\u2014Will He Perish?
+ heading1 3+65 s4
+  run 3+65 s5
+ paragraph 69+238 s9
+ paragraph 308+351 s10
+ paragraph 660+427 s10
+ paragraph 1088+196 s10
+ paragraph 1285+821 s10
+ paragraph 2107+832 s10
+ paragraph 2940+625 s10
+ paragraph 3566+483 s10
+ paragraph 4050+1023 s10
+ paragraph 5074+1073 s10
+ paragraph 6148+561 s10
+ paragraph 6710+490 s10
+ paragraph 7201+801 s10
+ paragraph 8003+534 s10
+ paragraph 8538+527 s10
+chapter 111 OPS/chapter_106.xhtml linear=1 length=5456 sha=04b081ec24da7d74 title=Chapter 106. Ahab\u2019s Leg.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+673 s9
+ paragraph 702+611 s10
+ paragraph 1314+1717 s10
+ paragraph 3032+1402 s10
+ paragraph 4435+258 s10
+ paragraph 4694+761 s10
+chapter 112 OPS/chapter_107.xhtml linear=1 length=6229 sha=fa95f8bc57177938 title=Chapter 107. The Carpenter.
+ heading1 3+27 s4
+  run 3+27 s5
+ paragraph 31+466 s9
+ paragraph 498+1056 s10
+ paragraph 1555+326 s10
+ paragraph 1882+1029 s10
+ paragraph 2912+2585 s10
+ paragraph 5498+730 s10
+chapter 113 OPS/chapter_108.xhtml linear=1 length=8526 sha=c1e555c4695436cc title=Chapter 108. Ahab and the Carpenter.
+ heading1 3+36 s4
+  run 3+36 s5
+ heading3 40+27 s42
+ paragraph 68+338 s9
+ paragraph 407+1374 s10
+ paragraph 1782+16 s39
+ paragraph 1799+69 s39
+ paragraph 1869+15 s10
+ paragraph 1885+91 s10
+ paragraph 1977+200 s10
+ paragraph 2178+44 s10
+ paragraph 2223+167 s10
+ paragraph 2391+46 s10
+ paragraph 2438+90 s10
+ paragraph 2529+65 s10
+ paragraph 2595+474 s10
+ paragraph 3070+4 s10
+ paragraph 3075+497 s10
+ paragraph 3573+116 s10
+ paragraph 3690+102 s10
+ paragraph 3793+66 s10
+ paragraph 3860+113 s10
+ paragraph 3974+44 s10
+ paragraph 4019+169 s10
+ paragraph 4189+65 s10
+ paragraph 4255+51 s10
+ paragraph 4307+26 s10
+ paragraph 4334+92 s10
+ paragraph 4427+34 s10
+ paragraph 4462+378 s10
+ paragraph 4841+264 s10
+ paragraph 5106+239 s10
+ paragraph 5346+37 s10
+ paragraph 5384+472 s10
+ paragraph 5857+116 s10
+ paragraph 5974+84 s10
+ paragraph 6059+21 s10
+ paragraph 6081+610 s10
+ paragraph 6692+30 s39
+ paragraph 6723+1802 s10
+chapter 114 OPS/chapter_109.xhtml linear=1 length=5097 sha=bd482aafe96b733a title=Chapter 109. Ahab and Starbuck in the Cabin.
+ heading1 3+44 s4
+  run 3+44 s5
+ paragraph 48+257 s9
+ paragraph 306+419 s10
+ paragraph 726+641 s10
+ paragraph 1368+96 s10
+ paragraph 1465+104 s10
+ paragraph 1570+116 s10
+ paragraph 1687+148 s10
+ paragraph 1836+35 s10
+ paragraph 1872+45 s10
+ paragraph 1918+435 s10
+ paragraph 2354+32 s10
+ paragraph 2387+329 s10
+ paragraph 2717+430 s10
+ paragraph 3148+76 s10
+ paragraph 3225+142 s10
+ paragraph 3368+245 s10
+ paragraph 3614+446 s10
+ paragraph 4061+395 s10
+ paragraph 4457+241 s10
+ paragraph 4699+397 s10
+chapter 115 OPS/chapter_110.xhtml linear=1 length=12556 sha=3266c6ef3d9352ec title=Chapter 110. Queequeg in His Coffin.
+ heading1 3+36 s4
+  run 3+36 s5
+ paragraph 40+1078 s9
+ paragraph 1119+155 s10
+ paragraph 1275+590 s10
+ paragraph 1866+1988 s10
+ paragraph 3855+1354 s10
+ paragraph 5210+654 s10
+ paragraph 5865+76 s10
+ paragraph 5942+299 s10
+ paragraph 6242+189 s10
+ paragraph 6432+425 s10
+ paragraph 6858+1073 s10
+ paragraph 7932+194 s10
+ paragraph 8127+496 s10
+ paragraph 8624+524 s10
+ paragraph 9149+724 s10
+ paragraph 9874+129 s10
+ paragraph 10004+833 s10
+ paragraph 10838+584 s10
+ paragraph 11423+1132 s10
+chapter 116 OPS/chapter_111.xhtml linear=1 length=2508 sha=97d5603f2ae84aac title=Chapter 111. The Pacific.
+ heading1 3+25 s4
+  run 3+25 s5
+ paragraph 29+294 s9
+ paragraph 324+649 s10
+ paragraph 974+764 s10
+ paragraph 1739+768 s10
+chapter 117 OPS/chapter_112.xhtml linear=1 length=5552 sha=3c6d3ff90a720b6d title=Chapter 112. The Blacksmith.
+ heading1 3+28 s4
+  run 3+28 s5
+ paragraph 32+1144 s9
+ paragraph 1177+335 s10
+ paragraph 1513+460 s10
+ paragraph 1974+1301 s10
+ paragraph 3276+573 s10
+ paragraph 3850+565 s10
+ paragraph 4416+979 s10
+ paragraph 5396+155 s10
+chapter 118 OPS/chapter_113.xhtml linear=1 length=6846 sha=ff1e0ad56240f4d7 title=Chapter 113. The Forge.
+ heading1 3+23 s4
+  run 3+23 s5
+ paragraph 27+594 s9
+ paragraph 622+196 s10
+ paragraph 819+160 s10
+ paragraph 980+354 s10
+ paragraph 1335+66 s10
+ paragraph 1402+88 s10
+ paragraph 1491+18 s10
+ paragraph 1510+106 s10
+ paragraph 1617+55 s10
+ paragraph 1673+383 s10
+ paragraph 2057+67 s10
+ paragraph 2125+613 s10
+ paragraph 2739+123 s10
+ paragraph 2863+299 s10
+ paragraph 3163+203 s10
+ paragraph 3367+486 s10
+ paragraph 3854+202 s10
+ paragraph 4057+197 s10
+ paragraph 4255+122 s10
+ paragraph 4378+98 s10
+ paragraph 4477+184 s10
+ paragraph 4662+86 s10
+ paragraph 4749+104 s10
+ paragraph 4854+256 s10
+ paragraph 5111+333 s10
+ paragraph 5445+150 s10
+ paragraph 5596+448 s10
+ paragraph 6045+800 s10
+chapter 119 OPS/chapter_114.xhtml linear=1 length=3766 sha=5db53cf6079c4d58 title=Chapter 114. The Gilder.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+442 s9
+ paragraph 471+492 s10
+ paragraph 964+476 s10
+ paragraph 1441+377 s10
+ paragraph 1819+238 s10
+ paragraph 2058+1189 s10
+ paragraph 3248+113 s10
+ paragraph 3362+221 s10
+ paragraph 3584+82 s10
+ paragraph 3667+98 s10
+chapter 120 OPS/chapter_115.xhtml linear=1 length=5154 sha=b257de6de7bd0fb5 title=Chapter 115. The Pequod Meets The Bachelor.
+ heading1 3+43 s4
+  run 3+43 s5
+ paragraph 47+140 s9
+ paragraph 188+306 s10
+ paragraph 495+553 s10
+ paragraph 1049+1189 s10
+ paragraph 2239+1022 s10
+ paragraph 3262+214 s10
+ paragraph 3477+313 s10
+ paragraph 3791+104 s10
+ paragraph 3896+51 s10
+ paragraph 3948+103 s10
+ paragraph 4052+56 s10
+ paragraph 4109+206 s10
+ paragraph 4316+258 s10
+ paragraph 4575+578 s10
+chapter 121 OPS/chapter_116.xhtml linear=1 length=2994 sha=eafc801cd3397bf5 title=Chapter 116. The Dying Whale.
+ heading1 3+29 s4
+  run 3+29 s5
+ paragraph 33+345 s9
+ paragraph 379+473 s10
+ paragraph 853+385 s10
+ paragraph 1239+708 s10
+ paragraph 1948+383 s10
+ paragraph 2332+455 s10
+ paragraph 2788+205 s10
+chapter 122 OPS/chapter_117.xhtml linear=1 length=2534 sha=a001131d0672698c title=Chapter 117. The Whale Watch.
+ heading1 3+29 s4
+  run 3+29 s5
+ paragraph 33+327 s9
+ paragraph 361+277 s10
+ paragraph 639+322 s10
+ paragraph 962+186 s10
+ paragraph 1149+88 s10
+ paragraph 1238+42 s10
+ paragraph 1281+215 s10
+ paragraph 1497+166 s10
+ paragraph 1664+65 s10
+ paragraph 1730+41 s10
+ paragraph 1772+69 s10
+ paragraph 1842+264 s10
+ paragraph 2107+127 s10
+ paragraph 2235+132 s10
+ paragraph 2368+165 s10
+chapter 123 OPS/chapter_118.xhtml linear=1 length=5047 sha=92a200e0498c5967 title=Chapter 118. The Quadrant.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+569 s9
+ paragraph 600+1695 s10
+ paragraph 2296+1333 s10
+ paragraph 3630+460 s10
+ paragraph 4091+225 s10
+ paragraph 4317+133 s10
+ paragraph 4451+272 s10
+ paragraph 4724+322 s10
+chapter 124 OPS/chapter_119.xhtml linear=1 length=13984 sha=b9e6d412e35b3113 title=Chapter 119. The Candles.
+ heading1 3+25 s4
+  run 3+25 s5
+ paragraph 29+465 s9
+ paragraph 495+381 s10
+ paragraph 877+603 s10
+ paragraph 1481+406 s10
+ paragraph 1889+460 s36
+  run 1889+460 s37
+ paragraph 2350+149 s9
+ paragraph 2500+288 s10
+ paragraph 2789+62 s10
+ paragraph 2852+89 s10
+ paragraph 2942+425 s10
+ paragraph 3368+49 s10
+ paragraph 3418+375 s10
+ paragraph 3794+188 s10
+ paragraph 3983+14 s10
+ paragraph 3998+154 s10
+ paragraph 4153+773 s10
+ paragraph 4927+229 s10
+ paragraph 5157+217 s10
+ paragraph 5375+63 s10
+ paragraph 5439+255 s10
+ paragraph 5695+355 s10
+ paragraph 6051+414 s10
+ paragraph 6466+634 s10
+ paragraph 7101+307 s10
+ paragraph 7409+560 s10
+ paragraph 7970+244 s10
+ paragraph 8215+58 s10
+ paragraph 8274+567 s10
+ paragraph 8842+234 s10
+ paragraph 9077+203 s10
+ paragraph 9281+1137 s10
+ paragraph 10419+182 s10
+ paragraph 10602+1549 s10
+ paragraph 12152+66 s10
+ paragraph 12219+624 s10
+ paragraph 12844+545 s10
+ paragraph 13390+283 s10
+ paragraph 13674+309 s10
+chapter 125 OPS/chapter_120.xhtml linear=1 length=1032 sha=15d8a9dea64f49c4 title=Chapter 120. The Deck Towards the End of the First Night Watch.
+ heading1 3+63 s4
+  run 3+63 s5
+ heading3 67+52 s42
+ paragraph 120+133 s9
+ paragraph 254+73 s10
+ paragraph 328+26 s10
+ paragraph 355+7 s10
+ paragraph 363+57 s10
+ paragraph 421+610 s10
+chapter 126 OPS/chapter_121.xhtml linear=1 length=3440 sha=f88b7218e390775d title=Chapter 121. Midnight.\u2014The Forecastle Bulwarks.
+ heading1 3+47 s4
+  run 3+47 s5
+ paragraph 51+96 s9
+ paragraph 148+417 s10
+ paragraph 566+1550 s10
+ paragraph 2117+62 s10
+ paragraph 2180+1259 s10
+chapter 127 OPS/chapter_122.xhtml linear=1 length=297 sha=32356fc381310937 title=Chapter 122. Midnight Aloft.\u2014Thunder and Lightning.
+ heading1 3+51 s4
+  run 3+51 s5
+ paragraph 55+64 s39
+ paragraph 120+176 s10
+chapter 128 OPS/chapter_123.xhtml linear=1 length=6798 sha=396e8604f11e1a05 title=Chapter 123. The Musket.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+289 s9
+ paragraph 318+419 s10
+ paragraph 738+395 s10
+ paragraph 1134+572 s10
+ paragraph 1707+214 s10
+ paragraph 1922+331 s10
+ paragraph 2254+785 s10
+ paragraph 3040+2768 s10
+ paragraph 5809+455 s10
+ paragraph 6265+54 s10
+ paragraph 6320+147 s10
+ paragraph 6468+196 s10
+ paragraph 6665+132 s10
+chapter 129 OPS/chapter_124.xhtml linear=1 length=6953 sha=b6c6422188ffb21b title=Chapter 124. The Needle.
+ heading1 3+24 s4
+  run 3+24 s5
+ paragraph 28+619 s9
+ paragraph 648+350 s10
+ paragraph 999+207 s10
+ paragraph 1207+122 s10
+ paragraph 1330+52 s10
+ paragraph 1383+113 s10
+ paragraph 1497+185 s10
+ paragraph 1683+282 s10
+ paragraph 1966+267 s10
+ paragraph 2234+81 s10
+ paragraph 2316+890 s10
+ paragraph 3207+451 s10
+ paragraph 3659+533 s10
+ paragraph 4193+198 s10
+ paragraph 4392+284 s10
+ paragraph 4677+470 s10
+ paragraph 5148+238 s10
+ paragraph 5387+175 s10
+ paragraph 5563+1162 s10
+ paragraph 6726+144 s10
+ paragraph 6871+81 s10
+chapter 130 OPS/chapter_125.xhtml linear=1 length=6146 sha=1898d7dd6a8ef483 title=Chapter 125. The Log and Line.
+ heading1 3+30 s4
+  run 3+30 s5
+ paragraph 34+1088 s9
+ paragraph 1123+32 s10
+ paragraph 1156+106 s10
+ paragraph 1263+175 s10
+ paragraph 1439+212 s10
+ paragraph 1652+215 s10
+ paragraph 1868+82 s10
+ paragraph 1951+143 s10
+ paragraph 2095+165 s10
+ paragraph 2261+146 s10
+ paragraph 2408+39 s10
+ paragraph 2448+43 s10
+ paragraph 2492+40 s10
+ paragraph 2533+260 s10
+ paragraph 2794+278 s10
+ paragraph 3073+12 s10
+ paragraph 3086+86 s10
+ paragraph 3173+243 s10
+ paragraph 3417+253 s10
+ paragraph 3671+398 s10
+ paragraph 4070+98 s10
+ paragraph 4169+132 s10
+ paragraph 4302+36 s10
+ paragraph 4339+173 s10
+ paragraph 4513+205 s10
+ paragraph 4719+351 s10
+ paragraph 5071+381 s10
+ paragraph 5453+433 s10
+ paragraph 5887+258 s10
+chapter 131 OPS/chapter_126.xhtml linear=1 length=7507 sha=8ccf72214666a33c title=Chapter 126. The Life-Buoy.
+ heading1 3+27 s4
+  run 3+27 s5
+ paragraph 31+419 s9
+ paragraph 451+850 s10
+ paragraph 1302+225 s10
+ paragraph 1528+672 s10
+ paragraph 2201+619 s10
+ paragraph 2821+412 s10
+ paragraph 3234+555 s10
+ paragraph 3790+508 s10
+ paragraph 4299+52 s10
+ paragraph 4352+47 s10
+ paragraph 4400+89 s10
+ paragraph 4490+173 s10
+ paragraph 4664+71 s10
+ paragraph 4736+6 s10
+ paragraph 4743+76 s10
+ paragraph 4820+6 s10
+ paragraph 4827+90 s10
+ paragraph 4918+125 s10
+ paragraph 5044+2462 s10
+chapter 132 OPS/chapter_127.xhtml linear=1 length=3916 sha=7a3fc18066a20777 title=Chapter 127. The Deck.
+ heading1 3+22 s4
+  run 3+22 s5
+ paragraph 26+289 s39
+ paragraph 316+161 s10
+ paragraph 478+76 s10
+ paragraph 555+52 s10
+ paragraph 608+53 s10
+ paragraph 662+74 s10
+ paragraph 737+53 s10
+ paragraph 791+52 s10
+ paragraph 844+124 s10
+ paragraph 969+300 s10
+ paragraph 1270+48 s10
+ paragraph 1319+229 s10
+ paragraph 1549+221 s10
+ paragraph 1771+315 s10
+ paragraph 2087+19 s10
+ paragraph 2107+21 s10
+ paragraph 2129+72 s10
+ paragraph 2202+16 s10
+ paragraph 2219+32 s10
+ paragraph 2252+132 s10
+ paragraph 2385+452 s10
+ paragraph 2838+18 s39
+ paragraph 2857+1058 s10
+chapter 133 OPS/chapter_128.xhtml linear=1 length=7842 sha=ec3b4f6277062856 title=Chapter 128. The Pequod Meets The Rachel.
+ heading1 3+41 s4
+  run 3+41 s5
+ paragraph 45+367 s9
+ paragraph 413+184 s10
+ paragraph 598+28 s10
+ paragraph 627+51 s10
+ paragraph 679+423 s10
+ paragraph 1103+84 s10
+ paragraph 1188+1871 s10
+ paragraph 3060+279 s10
+ paragraph 3340+422 s10
+ paragraph 3763+383 s10
+ paragraph 4147+123 s10
+ paragraph 4271+137 s10
+ paragraph 4409+1523 s10
+ paragraph 5933+173 s10
+ paragraph 6107+324 s10
+ paragraph 6432+409 s10
+ paragraph 6842+309 s10
+ paragraph 7152+479 s10
+ paragraph 7632+209 s10
+chapter 134 OPS/chapter_129.xhtml linear=1 length=3035 sha=d02885caee577506 title=Chapter 129. The Cabin.
+ heading1 3+23 s4
+  run 3+23 s5
+ paragraph 27+67 s39
+ paragraph 95+469 s10
+ paragraph 565+155 s10
+ paragraph 721+184 s10
+ paragraph 906+217 s10
+ paragraph 1124+102 s10
+ paragraph 1227+32 s10
+ paragraph 1260+353 s10
+ paragraph 1614+40 s39
+ paragraph 1655+1379 s10
+chapter 135 OPS/chapter_130.xhtml linear=1 length=9606 sha=1639f9d84a979b5b title=Chapter 130. The Hat.
+ heading1 3+21 s4
+  run 3+21 s5
+ paragraph 25+1127 s9
+ paragraph 1153+398 s10
+ paragraph 1552+840 s10
+ paragraph 2393+1060 s10
+ paragraph 3454+1076 s10
+ paragraph 4531+366 s10
+ paragraph 4898+273 s10
+ paragraph 5172+479 s10
+ paragraph 5652+1119 s10
+ paragraph 6772+1261 s10
+ paragraph 8034+446 s10
+ paragraph 8481+289 s10
+ paragraph 8771+212 s10
+ paragraph 8984+149 s10
+ paragraph 9134+471 s10
+chapter 136 OPS/chapter_131.xhtml linear=1 length=2474 sha=b0e2d798b7070e70 title=Chapter 131. The Pequod Meets The Delight.
+ heading1 3+42 s4
+  run 3+42 s5
+ paragraph 46+398 s9
+ paragraph 445+261 s10
+ paragraph 707+28 s10
+ paragraph 736+107 s10
+ paragraph 844+18 s10
+ paragraph 863+200 s10
+ paragraph 1064+337 s10
+ paragraph 1402+453 s10
+ paragraph 1856+63 s10
+ paragraph 1920+250 s10
+ paragraph 2171+127 s10
+ paragraph 2299+174 s10
+chapter 137 OPS/chapter_132.xhtml linear=1 length=8775 sha=6ffb32498536a587 title=Chapter 132. The Symphony.
+ heading1 3+26 s4
+  run 3+26 s5
+ paragraph 30+295 s9
+ paragraph 326+328 s10
+ paragraph 655+168 s10
+ paragraph 824+326 s10
+ paragraph 1151+291 s10
+ paragraph 1443+399 s10
+ paragraph 1843+767 s10
+ paragraph 2611+282 s10
+ paragraph 2894+12 s10
+ paragraph 2907+11 s10
+ paragraph 2919+6 s10
+ paragraph 2926+2789 s10
+ paragraph 5716+594 s10
+ paragraph 6311+286 s10
+ paragraph 6598+333 s10
+ paragraph 6932+114 s10
+ paragraph 7047+1487 s10
+ paragraph 8535+70 s10
+ paragraph 8606+168 s10
+chapter 138 OPS/chapter_133.xhtml linear=1 length=20329 sha=a961a89d387cd2a6 title=Chapter 133. The Chase\u2014First Day.
+ heading1 3+33 s4
+  run 3+33 s5
+ paragraph 37+711 s9
+ paragraph 749+324 s10
+ paragraph 1074+37 s10
+ paragraph 1112+244 s10
+ paragraph 1357+60 s10
+ paragraph 1418+60 s10
+ paragraph 1479+64 s10
+ paragraph 1544+423 s10
+ paragraph 1968+690 s10
+ paragraph 2659+87 s10
+ paragraph 2747+97 s10
+ paragraph 2845+733 s10
+ paragraph 3579+107 s10
+ paragraph 3687+119 s10
+ paragraph 3807+256 s10
+ paragraph 4064+1404 s10
+ paragraph 5469+427 s10
+ paragraph 5897+534 s10
+ paragraph 6432+666 s10
+ paragraph 7099+139 s10
+ paragraph 7239+321 s10
+ paragraph 7561+39 s10
+ paragraph 7601+1119 s10
+ paragraph 8721+364 s10
+ paragraph 9086+699 s10
+ paragraph 9786+1088 s10
+ paragraph 10875+495 s10
+ paragraph 11371+601 s10
+ paragraph 11973+330 s10
+ paragraph 12304+1421 s10
+ paragraph 13726+425 s10
+ paragraph 14152+179 s10
+ paragraph 14332+387 s10
+ paragraph 14720+542 s10
+ paragraph 15263+97 s10
+ paragraph 15361+70 s10
+ paragraph 15432+36 s10
+ paragraph 15469+80 s10
+ paragraph 15550+224 s10
+ paragraph 15775+1716 s10
+ paragraph 17492+547 s10
+ paragraph 18040+278 s10
+ paragraph 18319+214 s10
+ paragraph 18534+87 s10
+ paragraph 18622+516 s10
+ paragraph 19139+139 s10
+ paragraph 19279+68 s10
+ paragraph 19348+29 s10
+ paragraph 19378+38 s10
+ paragraph 19417+732 s10
+ paragraph 20150+178 s10
+chapter 139 OPS/chapter_134.xhtml linear=1 length=18558 sha=504087d1f2af523b title=Chapter 134. The Chase\u2014Second Day.
+ heading1 3+34 s4
+  run 3+34 s5
+ paragraph 38+65 s9
+ paragraph 104+81 s10
+ paragraph 186+19 s10
+ paragraph 206+190 s10
+ paragraph 397+2489 s10
+ paragraph 2887+135 s10
+ paragraph 3023+310 s10
+ paragraph 3334+79 s10
+ paragraph 3414+241 s10
+ paragraph 3656+898 s10
+ paragraph 4555+549 s10
+ paragraph 5105+460 s10
+ paragraph 5566+245 s10
+ paragraph 5812+1079 s10
+ paragraph 6892+475 s10
+ paragraph 7368+166 s10
+ paragraph 7535+215 s10
+ paragraph 7751+194 s10
+ paragraph 7946+1113 s10
+ paragraph 9060+596 s10
+ paragraph 9657+996 s10
+ paragraph 10654+864 s10
+ paragraph 11519+671 s10
+ paragraph 12191+681 s10
+ paragraph 12873+276 s10
+ paragraph 13150+129 s10
+ paragraph 13280+101 s10
+ paragraph 13382+65 s10
+ paragraph 13448+389 s10
+ paragraph 13838+23 s10
+ paragraph 13862+148 s10
+ paragraph 14011+51 s10
+ paragraph 14063+135 s10
+ paragraph 14199+6 s10
+ paragraph 14206+193 s10
+ paragraph 14400+92 s10
+ paragraph 14493+56 s10
+ paragraph 14550+103 s10
+ paragraph 14654+90 s10
+ paragraph 14745+98 s10
+ paragraph 14844+623 s10
+ paragraph 15468+339 s10
+ paragraph 15808+250 s10
+ paragraph 16059+1241 s10
+ paragraph 17301+32 s10
+ paragraph 17334+564 s10
+ paragraph 17899+61 s10
+ paragraph 17961+596 s10
+chapter 140 OPS/chapter_135.xhtml linear=1 length=25022 sha=b72837b3804712c4 title=Chapter 135. The Chase.\u2014Third Day.
+ heading1 3+34 s4
+  run 3+34 s5
+ paragraph 38+205 s9
+ paragraph 244+63 s10
+ paragraph 308+2663 s10
+ paragraph 2972+15 s10
+ paragraph 2988+374 s10
+ paragraph 3363+223 s10
+ paragraph 3587+277 s10
+ paragraph 3865+96 s10
+ paragraph 3962+95 s10
+ paragraph 4058+289 s10
+ paragraph 4348+1874 s10
+ paragraph 6223+107 s10
+ paragraph 6331+207 s10
+ paragraph 6539+11 s10
+ paragraph 6551+6 s10
+ paragraph 6558+70 s10
+ paragraph 6629+33 s10
+ paragraph 6663+78 s10
+ paragraph 6742+28 s10
+ paragraph 6771+181 s10
+ paragraph 6953+64 s10
+ paragraph 7018+134 s10
+ paragraph 7153+79 s10
+ paragraph 7233+63 s10
+ paragraph 7297+106 s10
+ paragraph 7404+87 s10
+ paragraph 7492+898 s10
+ paragraph 8391+1161 s10
+ paragraph 9553+241 s10
+ paragraph 9795+361 s10
+ paragraph 10157+195 s10
+ paragraph 10353+724 s10
+ paragraph 11078+600 s10
+ paragraph 11679+495 s10
+ paragraph 12175+34 s10
+ paragraph 12210+580 s10
+ paragraph 12791+498 s10
+ paragraph 13290+158 s10
+ paragraph 13449+1099 s10
+ paragraph 14549+640 s10
+ paragraph 15190+136 s10
+ paragraph 15327+67 s10
+ paragraph 15395+303 s10
+ paragraph 15699+1224 s10
+ paragraph 16924+406 s10
+ paragraph 17331+88 s10
+ paragraph 17420+396 s10
+ paragraph 17817+130 s10
+ paragraph 17948+50 s10
+ paragraph 17999+206 s10
+ paragraph 18206+326 s10
+ paragraph 18533+354 s10
+ paragraph 18888+487 s10
+ paragraph 19376+825 s10
+ paragraph 20202+180 s10
+ paragraph 20383+819 s10
+ paragraph 21203+103 s10
+ paragraph 21307+232 s10
+ paragraph 21540+969 s10
+ paragraph 22510+495 s10
+ paragraph 23006+653 s10
+ paragraph 23660+1153 s10
+ paragraph 24814+207 s10
+chapter 141 OPS/chapter_136.xhtml linear=1 length=1511 sha=ebb9e274f2180f50 title=Epilogue
+ heading1 3+8 s12
+  run 3+8 s5
+ paragraph 13+42 s15
+  run 13+42 s9
+ style 43 sans-serif size=17.6 weight=400 italic=0 caps=1 line=1.33 align=end indent=23.408 margin=0,20,54,20 padding=0,0,0,0 min=0 letter=0 case=lowercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 56+5 s43
+  run 56+5 s17
+ paragraph 64+91 s9
+ paragraph 156+1355 s10
+chapter 142 OPS/copyright.xhtml linear=1 length=558 sha=549e366b86a712c7 title=Moby-Dick
+ style 44 sans-serif size=12.8 weight=400 italic=0 caps=0 line=1 align=justify indent=0 margin=25.6,0,12.8,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4+74 s44
+ style 45 sans-serif size=12.8 weight=400 italic=0 caps=0 line=1 align=justify indent=0 margin=0,0,12.8,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 4+74 s45
+ paragraph 81+247 s45
+  run 81+230 s45
+ style 46 sans-serif size=12.8 weight=400 italic=0 caps=0 line=1 align=justify indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0,0,0,1 back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 311+17 s46 link=http://www.gutenberg.org
+ paragraph 331+30 s45
+ paragraph 364+23 s45
+ paragraph 390+29 s45
+ paragraph 422+45 s45
+ paragraph 470+24 s45
+ paragraph 497+17 s45
+ paragraph 517+38 s45
+chapter 143 OPS/toc.xhtml linear=0 length=4626 sha=cd01e89f3707b9de title=Contents
+ at toc 13
+ at toc-titlepage 15
+ at toc-preface_001 27
+ at toc-introduction_001 59
+ at toc-epigraph_001 72
+ at toc-chapter_001 118
+ at toc-chapter_002 141
+ at toc-chapter_003 170
+ at toc-chapter_004 200
+ at toc-chapter_005 230
+ at toc-chapter_006 254
+ at toc-chapter_007 279
+ at toc-chapter_008 304
+ at toc-chapter_009 329
+ at toc-chapter_010 354
+ at toc-chapter_011 384
+ at toc-chapter_012 409
+ at toc-chapter_013 437
+ at toc-chapter_014 464
+ at toc-chapter_015 489
+ at toc-chapter_016 512
+ at toc-chapter_017 536
+ at toc-chapter_018 563
+ at toc-chapter_019 587
+ at toc-chapter_020 614
+ at toc-chapter_021 639
+ at toc-chapter_022 667
+ at toc-chapter_023 698
+ at toc-chapter_024 727
+ at toc-chapter_025 755
+ at toc-chapter_026 781
+ at toc-chapter_027 816
+ at toc-chapter_028 851
+ at toc-chapter_029 871
+ at toc-chapter_030 912
+ at toc-chapter_031 936
+ at toc-chapter_032 961
+ at toc-chapter_033 985
+ at toc-chapter_034 1016
+ at toc-chapter_035 1047
+ at toc-chapter_036 1076
+ at toc-chapter_037 1108
+ at toc-chapter_038 1130
+ at toc-chapter_039 1150
+ at toc-chapter_040 1183
+ at toc-chapter_041 1219
+ at toc-chapter_042 1244
+ at toc-chapter_043 1286
+ at toc-chapter_044 1306
+ at toc-chapter_045 1331
+ at toc-chapter_046 1360
+ at toc-chapter_047 1384
+ at toc-chapter_048 1413
+ at toc-chapter_049 1447
+ at toc-chapter_050 1472
+ at toc-chapter_051 1518
+ at toc-chapter_052 1550
+ at toc-chapter_053 1579
+ at toc-chapter_054 1602
+ at toc-chapter_055 1637
+ at toc-chapter_056 1688
+ at toc-chapter_057 1757
+ at toc-chapter_058 1828
+ at toc-chapter_059 1848
+ at toc-chapter_060 1869
+ at toc-chapter_061 1893
+ at toc-chapter_062 1928
+ at toc-chapter_063 1952
+ at toc-chapter_064 1978
+ at toc-chapter_065 2008
+ at toc-chapter_066 2043
+ at toc-chapter_067 2077
+ at toc-chapter_068 2103
+ at toc-chapter_069 2130
+ at toc-chapter_070 2157
+ at toc-chapter_071 2183
+ at toc-chapter_072 2219
+ at toc-chapter_073 2250
+ at toc-chapter_074 2321
+ at toc-chapter_075 2375
+ at toc-chapter_076 2429
+ at toc-chapter_077 2462
+ at toc-chapter_078 2503
+ at toc-chapter_079 2538
+ at toc-chapter_080 2565
+ at toc-chapter_081 2588
+ at toc-chapter_082 2631
+ at toc-chapter_083 2678
+ at toc-chapter_084 2721
+ at toc-chapter_085 2748
+ at toc-chapter_086 2776
+ at toc-chapter_087 2800
+ at toc-chapter_088 2832
+ at toc-chapter_089 2873
+ at toc-chapter_090 2913
+ at toc-chapter_091 2943
+ at toc-chapter_092 2988
+ at toc-chapter_093 3013
+ at toc-chapter_094 3041
+ at toc-chapter_095 3078
+ at toc-chapter_096 3105
+ at toc-chapter_097 3134
+ at toc-chapter_098 3158
+ at toc-chapter_099 3202
+ at toc-chapter_100 3230
+ at toc-chapter_101 3258
+ at toc-chapter_102 3287
+ at toc-chapter_103 3328
+ at toc-chapter_104 3380
+ at toc-chapter_105 3413
+ at toc-chapter_106 3481
+ at toc-chapter_107 3508
+ at toc-chapter_108 3538
+ at toc-chapter_109 3577
+ at toc-chapter_110 3624
+ at toc-chapter_111 3663
+ at toc-chapter_112 3691
+ at toc-chapter_113 3722
+ at toc-chapter_114 3748
+ at toc-chapter_115 3775
+ at toc-chapter_116 3821
+ at toc-chapter_117 3853
+ at toc-chapter_118 3885
+ at toc-chapter_119 3914
+ at toc-chapter_120 3942
+ at toc-chapter_121 4008
+ at toc-chapter_122 4058
+ at toc-chapter_123 4112
+ at toc-chapter_124 4139
+ at toc-chapter_125 4166
+ at toc-chapter_126 4199
+ at toc-chapter_127 4229
+ at toc-chapter_128 4254
+ at toc-chapter_129 4298
+ at toc-chapter_130 4324
+ at toc-chapter_131 4348
+ at toc-chapter_132 4393
+ at toc-chapter_133 4422
+ at toc-chapter_134 4458
+ at toc-chapter_135 4495
+ at toc-chapter_136 4532
+ at guide 4562
+ heading1 3+8 s4
+  run 3+8 s5
+ item() 16+9 s6 id=toc-titlepage
+  run 16+9 s7 link=OPS/titlepage.xhtml
+ item() 28+29 s6 id=toc-preface_001
+  run 28+29 s7 link=OPS/preface_001.xhtml
+ item() 60+10 s6 id=toc-introduction_001
+  run 60+10 s7 link=OPS/introduction_001.xhtml
+ item() 73+43 s6 id=toc-epigraph_001
+  run 73+43 s7 link=OPS/epigraph_001.xhtml
+ item() 119+20 s6 id=toc-chapter_001
+  run 119+20 s7 link=OPS/chapter_001.xhtml
+ item() 142+26 s6 id=toc-chapter_002
+  run 142+26 s7 link=OPS/chapter_002.xhtml
+ item() 171+27 s6 id=toc-chapter_003
+  run 171+27 s7 link=OPS/chapter_003.xhtml
+ item() 201+27 s6 id=toc-chapter_004
+  run 201+27 s7 link=OPS/chapter_004.xhtml
+ item() 231+21 s6 id=toc-chapter_005
+  run 231+21 s7 link=OPS/chapter_005.xhtml
+ item() 255+22 s6 id=toc-chapter_006
+  run 255+22 s7 link=OPS/chapter_006.xhtml
+ item() 280+22 s6 id=toc-chapter_007
+  run 280+22 s7 link=OPS/chapter_007.xhtml
+ item() 305+22 s6 id=toc-chapter_008
+  run 305+22 s7 link=OPS/chapter_008.xhtml
+ item() 330+22 s6 id=toc-chapter_009
+  run 330+22 s7 link=OPS/chapter_009.xhtml
+ item() 355+27 s6 id=toc-chapter_010
+  run 355+27 s7 link=OPS/chapter_010.xhtml
+ item() 385+22 s6 id=toc-chapter_011
+  run 385+22 s7 link=OPS/chapter_011.xhtml
+ item() 410+25 s6 id=toc-chapter_012
+  run 410+25 s7 link=OPS/chapter_012.xhtml
+ item() 438+24 s6 id=toc-chapter_013
+  run 438+24 s7 link=OPS/chapter_013.xhtml
+ item() 465+22 s6 id=toc-chapter_014
+  run 465+22 s7 link=OPS/chapter_014.xhtml
+ item() 490+20 s6 id=toc-chapter_015
+  run 490+20 s7 link=OPS/chapter_015.xhtml
+ item() 513+21 s6 id=toc-chapter_016
+  run 513+21 s7 link=OPS/chapter_016.xhtml
+ item() 537+24 s6 id=toc-chapter_017
+  run 537+24 s7 link=OPS/chapter_017.xhtml
+ item() 564+21 s6 id=toc-chapter_018
+  run 564+21 s7 link=OPS/chapter_018.xhtml
+ item() 588+24 s6 id=toc-chapter_019
+  run 588+24 s7 link=OPS/chapter_019.xhtml
+ item() 615+22 s6 id=toc-chapter_020
+  run 615+22 s7 link=OPS/chapter_020.xhtml
+ item() 640+25 s6 id=toc-chapter_021
+  run 640+25 s7 link=OPS/chapter_021.xhtml
+ item() 668+28 s6 id=toc-chapter_022
+  run 668+28 s7 link=OPS/chapter_022.xhtml
+ item() 699+26 s6 id=toc-chapter_023
+  run 699+26 s7 link=OPS/chapter_023.xhtml
+ item() 728+25 s6 id=toc-chapter_024
+  run 728+25 s7 link=OPS/chapter_024.xhtml
+ item() 756+23 s6 id=toc-chapter_025
+  run 756+23 s7 link=OPS/chapter_025.xhtml
+ item() 782+32 s6 id=toc-chapter_026
+  run 782+32 s7 link=OPS/chapter_026.xhtml
+ item() 817+32 s6 id=toc-chapter_027
+  run 817+32 s7 link=OPS/chapter_027.xhtml
+ item() 852+17 s6 id=toc-chapter_028
+  run 852+17 s7 link=OPS/chapter_028.xhtml
+ item() 872+38 s6 id=toc-chapter_029
+  run 872+38 s7 link=OPS/chapter_029.xhtml
+ item() 913+21 s6 id=toc-chapter_030
+  run 913+21 s7 link=OPS/chapter_030.xhtml
+ item() 937+22 s6 id=toc-chapter_031
+  run 937+22 s7 link=OPS/chapter_031.xhtml
+ item() 962+21 s6 id=toc-chapter_032
+  run 962+21 s7 link=OPS/chapter_032.xhtml
+ item() 986+28 s6 id=toc-chapter_033
+  run 986+28 s7 link=OPS/chapter_033.xhtml
+ item() 1017+28 s6 id=toc-chapter_034
+  run 1017+28 s7 link=OPS/chapter_034.xhtml
+ item() 1048+26 s6 id=toc-chapter_035
+  run 1048+26 s7 link=OPS/chapter_035.xhtml
+ item() 1077+29 s6 id=toc-chapter_036
+  run 1077+29 s7 link=OPS/chapter_036.xhtml
+ item() 1109+19 s6 id=toc-chapter_037
+  run 1109+19 s7 link=OPS/chapter_037.xhtml
+ item() 1131+17 s6 id=toc-chapter_038
+  run 1131+17 s7 link=OPS/chapter_038.xhtml
+ item() 1151+30 s6 id=toc-chapter_039
+  run 1151+30 s7 link=OPS/chapter_039.xhtml
+ item() 1184+33 s6 id=toc-chapter_040
+  run 1184+33 s7 link=OPS/chapter_040.xhtml
+ item() 1220+22 s6 id=toc-chapter_041
+  run 1220+22 s7 link=OPS/chapter_041.xhtml
+ item() 1245+39 s6 id=toc-chapter_042
+  run 1245+39 s7 link=OPS/chapter_042.xhtml
+ item() 1287+17 s6 id=toc-chapter_043
+  run 1287+17 s7 link=OPS/chapter_043.xhtml
+ item() 1307+22 s6 id=toc-chapter_044
+  run 1307+22 s7 link=OPS/chapter_044.xhtml
+ item() 1332+26 s6 id=toc-chapter_045
+  run 1332+26 s7 link=OPS/chapter_045.xhtml
+ item() 1361+21 s6 id=toc-chapter_046
+  run 1361+21 s7 link=OPS/chapter_046.xhtml
+ item() 1385+26 s6 id=toc-chapter_047
+  run 1385+26 s7 link=OPS/chapter_047.xhtml
+ item() 1414+31 s6 id=toc-chapter_048
+  run 1414+31 s7 link=OPS/chapter_048.xhtml
+ item() 1448+22 s6 id=toc-chapter_049
+  run 1448+22 s7 link=OPS/chapter_049.xhtml
+ item() 1473+43 s6 id=toc-chapter_050
+  run 1473+43 s7 link=OPS/chapter_050.xhtml
+ item() 1519+29 s6 id=toc-chapter_051
+  run 1519+29 s7 link=OPS/chapter_051.xhtml
+ item() 1551+26 s6 id=toc-chapter_052
+  run 1551+26 s7 link=OPS/chapter_052.xhtml
+ item() 1580+20 s6 id=toc-chapter_053
+  run 1580+20 s7 link=OPS/chapter_053.xhtml
+ item() 1603+32 s6 id=toc-chapter_054
+  run 1603+32 s7 link=OPS/chapter_054.xhtml
+ item() 1638+48 s6 id=toc-chapter_055
+  run 1638+48 s7 link=OPS/chapter_055.xhtml
+ item() 1689+66 s6 id=toc-chapter_056
+  run 1689+66 s7 link=OPS/chapter_056.xhtml
+ item() 1758+68 s6 id=toc-chapter_057
+  run 1758+68 s7 link=OPS/chapter_057.xhtml
+ item() 1829+17 s6 id=toc-chapter_058
+  run 1829+17 s7 link=OPS/chapter_058.xhtml
+ item() 1849+18 s6 id=toc-chapter_059
+  run 1849+18 s7 link=OPS/chapter_059.xhtml
+ item() 1870+21 s6 id=toc-chapter_060
+  run 1870+21 s7 link=OPS/chapter_060.xhtml
+ item() 1894+32 s6 id=toc-chapter_061
+  run 1894+32 s7 link=OPS/chapter_061.xhtml
+ item() 1929+21 s6 id=toc-chapter_062
+  run 1929+21 s7 link=OPS/chapter_062.xhtml
+ item() 1953+23 s6 id=toc-chapter_063
+  run 1953+23 s7 link=OPS/chapter_063.xhtml
+ item() 1979+27 s6 id=toc-chapter_064
+  run 1979+27 s7 link=OPS/chapter_064.xhtml
+ item() 2009+32 s6 id=toc-chapter_065
+  run 2009+32 s7 link=OPS/chapter_065.xhtml
+ item() 2044+31 s6 id=toc-chapter_066
+  run 2044+31 s7 link=OPS/chapter_066.xhtml
+ item() 2078+23 s6 id=toc-chapter_067
+  run 2078+23 s7 link=OPS/chapter_067.xhtml
+ item() 2104+24 s6 id=toc-chapter_068
+  run 2104+24 s7 link=OPS/chapter_068.xhtml
+ item() 2131+24 s6 id=toc-chapter_069
+  run 2131+24 s7 link=OPS/chapter_069.xhtml
+ item() 2158+23 s6 id=toc-chapter_070
+  run 2158+23 s7 link=OPS/chapter_070.xhtml
+ item() 2184+33 s6 id=toc-chapter_071
+  run 2184+33 s7 link=OPS/chapter_071.xhtml
+ item() 2220+28 s6 id=toc-chapter_072
+  run 2220+28 s7 link=OPS/chapter_072.xhtml
+ item() 2251+68 s6 id=toc-chapter_073
+  run 2251+68 s7 link=OPS/chapter_073.xhtml
+ item() 2322+51 s6 id=toc-chapter_074
+  run 2322+51 s7 link=OPS/chapter_074.xhtml
+ item() 2376+51 s6 id=toc-chapter_075
+  run 2376+51 s7 link=OPS/chapter_075.xhtml
+ item() 2430+30 s6 id=toc-chapter_076
+  run 2430+30 s7 link=OPS/chapter_076.xhtml
+ item() 2463+38 s6 id=toc-chapter_077
+  run 2463+38 s7 link=OPS/chapter_077.xhtml
+ item() 2504+32 s6 id=toc-chapter_078
+  run 2504+32 s7 link=OPS/chapter_078.xhtml
+ item() 2539+24 s6 id=toc-chapter_079
+  run 2539+24 s7 link=OPS/chapter_079.xhtml
+ item() 2566+20 s6 id=toc-chapter_080
+  run 2566+20 s7 link=OPS/chapter_080.xhtml
+ item() 2589+40 s6 id=toc-chapter_081
+  run 2589+40 s7 link=OPS/chapter_081.xhtml
+ item() 2632+44 s6 id=toc-chapter_082
+  run 2632+44 s7 link=OPS/chapter_082.xhtml
+ item() 2679+40 s6 id=toc-chapter_083
+  run 2679+40 s7 link=OPS/chapter_083.xhtml
+ item() 2722+24 s6 id=toc-chapter_084
+  run 2722+24 s7 link=OPS/chapter_084.xhtml
+ item() 2749+25 s6 id=toc-chapter_085
+  run 2749+25 s7 link=OPS/chapter_085.xhtml
+ item() 2777+21 s6 id=toc-chapter_086
+  run 2777+21 s7 link=OPS/chapter_086.xhtml
+ item() 2801+29 s6 id=toc-chapter_087
+  run 2801+29 s7 link=OPS/chapter_087.xhtml
+ item() 2833+38 s6 id=toc-chapter_088
+  run 2833+38 s7 link=OPS/chapter_088.xhtml
+ item() 2874+37 s6 id=toc-chapter_089
+  run 2874+37 s7 link=OPS/chapter_089.xhtml
+ item() 2914+27 s6 id=toc-chapter_090
+  run 2914+27 s7 link=OPS/chapter_090.xhtml
+ item() 2944+42 s6 id=toc-chapter_091
+  run 2944+42 s7 link=OPS/chapter_091.xhtml
+ item() 2989+22 s6 id=toc-chapter_092
+  run 2989+22 s7 link=OPS/chapter_092.xhtml
+ item() 3014+25 s6 id=toc-chapter_093
+  run 3014+25 s7 link=OPS/chapter_093.xhtml
+ item() 3042+34 s6 id=toc-chapter_094
+  run 3042+34 s7 link=OPS/chapter_094.xhtml
+ item() 3079+24 s6 id=toc-chapter_095
+  run 3079+24 s7 link=OPS/chapter_095.xhtml
+ item() 3106+26 s6 id=toc-chapter_096
+  run 3106+26 s7 link=OPS/chapter_096.xhtml
+ item() 3135+21 s6 id=toc-chapter_097
+  run 3135+21 s7 link=OPS/chapter_097.xhtml
+ item() 3159+41 s6 id=toc-chapter_098
+  run 3159+41 s7 link=OPS/chapter_098.xhtml
+ item() 3203+25 s6 id=toc-chapter_099
+  run 3203+25 s7 link=OPS/chapter_099.xhtml
+ item() 3231+25 s6 id=toc-chapter_100
+  run 3231+25 s7 link=OPS/chapter_100.xhtml
+ item() 3259+26 s6 id=toc-chapter_101
+  run 3259+26 s7 link=OPS/chapter_101.xhtml
+ item() 3288+38 s6 id=toc-chapter_102
+  run 3288+38 s7 link=OPS/chapter_102.xhtml
+ item() 3329+49 s6 id=toc-chapter_103
+  run 3329+49 s7 link=OPS/chapter_103.xhtml
+ item() 3381+30 s6 id=toc-chapter_104
+  run 3381+30 s7 link=OPS/chapter_104.xhtml
+ item() 3414+65 s6 id=toc-chapter_105
+  run 3414+65 s7 link=OPS/chapter_105.xhtml
+ item() 3482+24 s6 id=toc-chapter_106
+  run 3482+24 s7 link=OPS/chapter_106.xhtml
+ item() 3509+27 s6 id=toc-chapter_107
+  run 3509+27 s7 link=OPS/chapter_107.xhtml
+ item() 3539+36 s6 id=toc-chapter_108
+  run 3539+36 s7 link=OPS/chapter_108.xhtml
+ item() 3578+44 s6 id=toc-chapter_109
+  run 3578+44 s7 link=OPS/chapter_109.xhtml
+ item() 3625+36 s6 id=toc-chapter_110
+  run 3625+36 s7 link=OPS/chapter_110.xhtml
+ item() 3664+25 s6 id=toc-chapter_111
+  run 3664+25 s7 link=OPS/chapter_111.xhtml
+ item() 3692+28 s6 id=toc-chapter_112
+  run 3692+28 s7 link=OPS/chapter_112.xhtml
+ item() 3723+23 s6 id=toc-chapter_113
+  run 3723+23 s7 link=OPS/chapter_113.xhtml
+ item() 3749+24 s6 id=toc-chapter_114
+  run 3749+24 s7 link=OPS/chapter_114.xhtml
+ item() 3776+43 s6 id=toc-chapter_115
+  run 3776+43 s7 link=OPS/chapter_115.xhtml
+ item() 3822+29 s6 id=toc-chapter_116
+  run 3822+29 s7 link=OPS/chapter_116.xhtml
+ item() 3854+29 s6 id=toc-chapter_117
+  run 3854+29 s7 link=OPS/chapter_117.xhtml
+ item() 3886+26 s6 id=toc-chapter_118
+  run 3886+26 s7 link=OPS/chapter_118.xhtml
+ item() 3915+25 s6 id=toc-chapter_119
+  run 3915+25 s7 link=OPS/chapter_119.xhtml
+ item() 3943+63 s6 id=toc-chapter_120
+  run 3943+63 s7 link=OPS/chapter_120.xhtml
+ item() 4009+47 s6 id=toc-chapter_121
+  run 4009+47 s7 link=OPS/chapter_121.xhtml
+ item() 4059+51 s6 id=toc-chapter_122
+  run 4059+51 s7 link=OPS/chapter_122.xhtml
+ item() 4113+24 s6 id=toc-chapter_123
+  run 4113+24 s7 link=OPS/chapter_123.xhtml
+ item() 4140+24 s6 id=toc-chapter_124
+  run 4140+24 s7 link=OPS/chapter_124.xhtml
+ item() 4167+30 s6 id=toc-chapter_125
+  run 4167+30 s7 link=OPS/chapter_125.xhtml
+ item() 4200+27 s6 id=toc-chapter_126
+  run 4200+27 s7 link=OPS/chapter_126.xhtml
+ item() 4230+22 s6 id=toc-chapter_127
+  run 4230+22 s7 link=OPS/chapter_127.xhtml
+ item() 4255+41 s6 id=toc-chapter_128
+  run 4255+41 s7 link=OPS/chapter_128.xhtml
+ item() 4299+23 s6 id=toc-chapter_129
+  run 4299+23 s7 link=OPS/chapter_129.xhtml
+ item() 4325+21 s6 id=toc-chapter_130
+  run 4325+21 s7 link=OPS/chapter_130.xhtml
+ item() 4349+42 s6 id=toc-chapter_131
+  run 4349+42 s7 link=OPS/chapter_131.xhtml
+ item() 4394+26 s6 id=toc-chapter_132
+  run 4394+26 s7 link=OPS/chapter_132.xhtml
+ item() 4423+33 s6 id=toc-chapter_133
+  run 4423+33 s7 link=OPS/chapter_133.xhtml
+ item() 4459+34 s6 id=toc-chapter_134
+  run 4459+34 s7 link=OPS/chapter_134.xhtml
+ item() 4496+34 s6 id=toc-chapter_135
+  run 4496+34 s7 link=OPS/chapter_135.xhtml
+ item() 4533+8 s6 id=toc-chapter_136
+  run 4533+8 s7 link=OPS/chapter_136.xhtml
+ item() 4544+14 s6
+  run 4544+14 s7 link=OPS/copyright.xhtml

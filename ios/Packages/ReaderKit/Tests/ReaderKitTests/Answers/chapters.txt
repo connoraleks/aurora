@@ -1,0 +1,710 @@
+# hidden text counts
+chapter 0 OEBPS/c.xhtml linear=1 length=29 sha=312144abb90cfddd title=Title
+ text "Title Hello, world!secretA\nB\ufffc"
+ at h 0
+ style 0 serif size=32 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=21.44,0,21.44,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading1 0+5 s0 id=h
+  run 0+5 s0 "Title"
+ style 1 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 6+13 s1
+  run 6+7 s1 "Hello, "
+ style 2 serif size=16 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 13+5 s2 "world"
+  run 18+1 s1 "!"
+ paragraph 25+4 s1
+  run 25+1 s1 "A"
+ style 3 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 26+1 s3 "\u2028"
+  run 27+1 s1 "B"
+  run 28+1 s3 "\ufffc" image=OEBPS/i.png,-,-,pic
+# notes leave, lists stay
+chapter 0 OEBPS/c.xhtml linear=1 length=36 sha=1fd5c4006b87baca title=Head
+ text "HeadSee1 hereNote textOneTwoNew page"
+ at h 0
+ at n1 13
+ style 4 serif size=24 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=19.92,0,19.92,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading2 0+4 s4 id=h
+  run 0+4 s4 "Head"
+ paragraph 4+9 s1
+  run 4+3 s1 "See"
+  run 7+1 s3 "1" link=OEBPS/c.xhtml#n1 note
+  run 8+5 s1 " here"
+ style 5 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,0,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=disc break=00 vertical=baseline width=- height=- pre=0
+ item(•) 22+3 s5
+ style 6 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=disc break=00 vertical=baseline width=- height=- pre=0
+  run 22+3 s6 "One"
+ style 7 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=disc break=00 vertical=baseline width=- height=- pre=0
+ item(•) 25+3 s7
+  run 25+3 s6 "Two"
+ paragraph 28+8 s1 break
+  run 28+8 s1 "New page"
+ foot n1
+ paragraph 13+9 s1
+  run 13+9 s1 "Note text"
+# endnotes stay
+chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=98273f2eef51be42 title=T
+ text "Text1SideEnd text"
+ at n1 5
+ at e1 9
+ paragraph 0+5 s1
+  run 0+4 s1 "Text"
+  run 4+1 s3 "1" link=OEBPS/c.xhtml#n1 note
+ style 8 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=decimal break=00 vertical=baseline width=- height=- pre=0
+ paragraph 9+8 s8
+ style 9 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=decimal break=00 vertical=baseline width=- height=- pre=0
+  run 9+8 s9 "End text"
+ foot n1
+ paragraph 5+4 s1
+  run 5+4 s1 "Side"
+# spaces
+chapter 0 OEBPS/c.xhtml linear=1 length=42 sha=a60918bc67ebb1aa title=T
+ text " One  two  three  four\u00a0 five\u2003 six   a b  c"
+ paragraph 1+15 s1
+  run 1+4 s1 "One "
+ style 10 serif size=16 weight=400 italic=1 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 6+4 s10 "two "
+  run 11+5 s1 "three"
+ paragraph 18+15 s1
+  run 18+15 s1 "four\u00a0 five\u2003 six"
+ paragraph 36+6 s1
+  run 36+1 s1 "a"
+  run 37+2 s2 " b"
+  run 39+1 s1 " "
+  run 41+1 s10 "c"
+# pre
+chapter 0 OEBPS/c.xhtml linear=1 length=21 sha=8a9f0cb357ddbb16 title=T
+ text "  x\n  y\u0009\u0009z\na b cafter"
+ style 11 monospace size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=1
+ pre 0+11 s11
+  run 0+11 s11 "  x\n  y\u0009\u0009z\n"
+ style 12 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=1
+ paragraph 11+5 s12
+  run 11+5 s12 "a b c"
+ paragraph 16+5 s1
+  run 16+5 s1 "after"
+# breaks
+chapter 0 OEBPS/c.xhtml linear=1 length=21 sha=a5d72a84a2ccc0ab title=T
+ text "One\ntwo \n three\n\nx\n\ny"
+ paragraph 0+15 s1
+  run 0+3 s1 "One"
+  run 3+1 s3 "\u2028"
+  run 4+4 s1 "two "
+  run 8+1 s3 "\u2028"
+  run 10+5 s1 "three"
+ paragraph 17+4 s1
+  run 17+1 s1 "x"
+  run 18+1 s3 "\u2028"
+  run 19+1 s3 "\u2028"
+  run 20+1 s1 "y"
+# words from CSS
+chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=dd31c8beda6fe19d title=48
+ text "48Textxy"
+ heading1 0+2 s0
+ style 13 serif size=32 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 0+0 s13 "[ "
+  run 0+2 s0 "48"
+  run 2+0 s13 " ]"
+ paragraph 2+4 s1
+  run 2+0 s3 "\u201c"
+  run 2+4 s1 "Text"
+  run 6+0 s3 "\u201d"
+ paragraph 6+1 s1
+  run 6+0 s3 "\u201cTz"
+  run 6+1 s1 "x"
+ paragraph 7+1 s1
+  run 7+1 s1 "y"
+# opener
+chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=c0658b515d1038cd title=48
+ text "48Body"
+ style 14 serif size=16 weight=700 italic=0 caps=0 line=1.2 align=center indent=0 margin=74.4,0,130.4,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading1 0+2 s14
+ style 15 serif size=16 weight=700 italic=0 caps=0 line=1.2 align=center indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 0+2 s15 "48"
+ style 16 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 2+4 s16
+  run 2+4 s16 "Body"
+# margins collapse
+chapter 0 OEBPS/c.xhtml linear=1 length=15 sha=2ec50588bf1427ea title=T
+ text "OneTwoThreeFour"
+ style 17 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=20,0,30,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+3 s17
+ style 18 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=10,0,10,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 0+3 s18 "One"
+ style 19 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=5,0,5,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 3+3 s19
+  run 3+3 s19 "Two"
+ style 20 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=10,0,12,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 6+5 s20
+ style 21 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=3,0,3,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 6+5 s21 "Three"
+ style 22 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 11+4 s22
+ style 23 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=-4,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 11+4 s23 "Four"
+# picture widths
+chapter 0 OEBPS/c.xhtml linear=1 length=13 sha=57319e4d1635f86f title=T
+ text "\ufffc\ufffc\ufffcIn \ufffc line\ufffc"
+ image 0+1 s16
+ style 24 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=100% height=- pre=0
+  run 0+1 s24 "\ufffc" image=OEBPS/rule.svg,50.355px,-,-
+ image 1+1 s1
+ style 25 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=50% height=- pre=0
+  run 1+1 s25 "\ufffc" image=OEBPS/wide.png,50%,-,-
+ style 26 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=50% height=- pre=0
+ image 2+1 s26
+  run 2+1 s3 "\ufffc" image=OEBPS/a.png,20%,12px,-
+ paragraph 3+9 s1
+  run 3+3 s1 "In "
+  run 6+1 s3 "\ufffc" image=OEBPS/b.png,20px,-,b
+  run 7+5 s1 " line"
+ image 12+1 s16
+  run 12+1 s3 "\ufffc" image=OEBPS/c.jpg,-,-,-
+# lists
+chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=12c9d921947c8d74 title=T
+ text "xyinp1p2abcdefgtd"
+ style 27 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,0,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=decimal break=00 vertical=baseline width=- height=- pre=0
+ item(3.) 0+1 s27
+ style 28 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=decimal break=00 vertical=baseline width=- height=- pre=0
+  run 0+1 s28 "x"
+ style 29 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=decimal break=00 vertical=baseline width=- height=- pre=0
+ item(4.) 1+1 s29
+  run 1+1 s28 "y"
+ style 30 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,0,80 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=disc break=00 vertical=baseline width=- height=- pre=0
+ item(•) 2+2 s30
+  run 2+2 s6 "in"
+ style 31 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,80 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=disc break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4+2 s31
+ style 32 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=disc break=00 vertical=baseline width=- height=- pre=0
+  run 4+2 s32 "p1"
+ paragraph 6+2 s31
+  run 6+2 s32 "p2"
+ style 33 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=lowerAlpha break=00 vertical=baseline width=- height=- pre=0
+ item(a.) 8+1 s33
+ style 34 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=lowerAlpha break=00 vertical=baseline width=- height=- pre=0
+  run 8+1 s34 "a"
+ style 35 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=upperAlpha break=00 vertical=baseline width=- height=- pre=0
+ item(AA.) 9+1 s35
+ style 36 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=upperAlpha break=00 vertical=baseline width=- height=- pre=0
+  run 9+1 s36 "b"
+ style 37 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=lowerRoman break=00 vertical=baseline width=- height=- pre=0
+ item(mcmxciv.) 10+1 s37
+ style 38 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=lowerRoman break=00 vertical=baseline width=- height=- pre=0
+  run 10+1 s38 "c"
+ style 39 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=upperRoman break=00 vertical=baseline width=- height=- pre=0
+ item(I.) 11+1 s39
+ style 40 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=upperRoman break=00 vertical=baseline width=- height=- pre=0
+  run 11+1 s40 "d"
+ style 41 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=circle break=00 vertical=baseline width=- height=- pre=0
+ item(◦) 12+1 s41
+ style 42 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=circle break=00 vertical=baseline width=- height=- pre=0
+  run 12+1 s42 "e"
+ style 43 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=square break=00 vertical=baseline width=- height=- pre=0
+ item(▪) 13+1 s43
+ style 44 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=square break=00 vertical=baseline width=- height=- pre=0
+  run 13+1 s44 "f"
+ style 45 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=none break=00 vertical=baseline width=- height=- pre=0
+ item() 14+1 s45
+ style 46 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=none break=00 vertical=baseline width=- height=- pre=0
+  run 14+1 s46 "g"
+ paragraph 15+1 s16
+  run 15+1 s16 "t"
+ style 47 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 16+1 s47
+  run 16+1 s47 "d"
+# tables
+chapter 0 OEBPS/c.xhtml linear=1 length=13 sha=fed4978231fd1148 title=T
+ text "CapAB1 2 3inx"
+ style 48 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+3 s48
+  run 0+3 s16 "Cap"
+ style 49 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=tableRow list=none break=00 vertical=baseline width=- height=- pre=0
+ row 3+2 s49
+ style 50 serif size=16 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=tableCell list=none break=00 vertical=baseline width=- height=- pre=0
+  run 3+1 s50 "A"
+  run 4+0 s50 "\u0009"
+  run 4+1 s50 "B"
+ row 5+5 s49
+ style 51 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=tableCell list=none break=00 vertical=baseline width=- height=- pre=0
+  run 5+1 s51 "1"
+  run 6+0 s51 "\u0009"
+  run 7+2 s51 "2 "
+  run 9+0 s51 "\u0009"
+  run 9+0 s51 "\u0009"
+  run 9+1 s51 "3"
+ paragraph 10+2 s1
+  run 10+2 s1 "in"
+ style 52 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=tableRow list=none break=00 vertical=baseline width=- height=- pre=0
+ row 12+1 s52
+  run 12+1 s51 "x"
+# rules
+chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=51122a65e52117c0 title=T
+ text "OneTwoThree"
+ at r 3
+ paragraph 0+3 s1
+  run 0+3 s1 "One"
+ style 53 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=8,0,8,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ rule 3+0 s53
+ style 54 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=32,0,32,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=01 vertical=baseline width=- height=- pre=0
+ rule 3+0 s54 id=r end
+ paragraph 3+3 s1 break
+  run 3+3 s1 "Two"
+ style 55 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,40,8,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ rule 6+0 s55
+ style 56 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,40,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 6+5 s56
+  run 6+5 s1 "Three"
+# page breaks
+chapter 0 OEBPS/c.xhtml linear=1 length=27 sha=b6556c712c6be9be title=Four
+ text "OneTwoThreeFourFiveSixSeven"
+ paragraph 0+3 s1 end
+  run 0+3 s1 "One"
+ paragraph 3+3 s1 break
+  run 3+3 s1 "Two"
+ style 57 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=10 vertical=baseline width=- height=- pre=0
+ paragraph 6+5 s57 break
+  run 6+5 s57 "Three"
+ style 58 serif size=32 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=21.44,0,21.44,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=10 vertical=baseline width=- height=- pre=0
+ heading1 11+4 s58 break
+  run 11+4 s58 "Four"
+ paragraph 15+4 s57 break
+  run 15+4 s57 "Five"
+ paragraph 19+3 s1 end
+  run 19+3 s1 "Six"
+ paragraph 22+5 s1 break
+  run 22+5 s1 "Seven"
+# indents
+chapter 0 OEBPS/c.xhtml linear=1 length=24 sha=9b6fddd100166ec4 title=T
+ text "Quote whoDeepHangInPadPc"
+ paragraph 0+9 s56
+  run 0+6 s1 "Quote "
+  run 6+3 s10 "who"
+ style 59 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,80,16,80 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 9+4 s59
+  run 9+4 s1 "Deep"
+ style 60 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=-32 margin=16,0,16,32 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 13+4 s60
+  run 13+4 s60 "Hang"
+ style 61 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=24 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 17+2 s61
+  run 17+2 s61 "In"
+ style 62 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,16,16,10 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 19+3 s62
+  run 19+3 s1 "Pad"
+ style 63 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=3.2,6.4,9.6,12.8 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 22+2 s63
+  run 22+2 s63 "Pc"
+# marks inside words
+chapter 0 OEBPS/c.xhtml linear=1 length=12 sha=d682ed4ca4d989c1 title=T
+ text "abcdefghijkl"
+ paragraph 0+12 s1
+  run 0+1 s1 "a"
+  run 1+1 s2 "b"
+  run 2+1 s10 "c"
+ style 64 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=1 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 3+1 s64 "d"
+ style 65 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=1 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 4+1 s65 "e"
+ style 66 monospace size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 5+1 s66 "f"
+ style 67 serif size=13.28 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=sup width=- height=- pre=0
+  run 6+1 s67 "g"
+ style 68 serif size=13.28 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=sub width=- height=- pre=0
+  run 7+1 s68 "h"
+ style 69 serif size=13.28 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 8+1 s69 "i"
+ style 70 serif size=18.72 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 9+1 s70 "j"
+ style 71 serif size=16 weight=700 italic=1 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 10+1 s71 "k"
+ style 72 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=1.6 case=none under=1 strike=1 color=0.667,0.2,0.2,1 back=1,1,0,1 display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 11+1 s72 "l"
+# small capitals and cases
+chapter 0 OEBPS/c.xhtml linear=1 length=54 sha=d52dab4ee3f348ec title=Head
+ text "Small Caps \u00df \u00e9 upper \u00df LOWER the cat's 2nd o\u2019clockHead"
+ paragraph 0+50 s1
+ style 73 serif size=16 weight=400 italic=0 caps=1 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 0+14 s73 "Small Caps \u00df \u00e9"
+  run 14+1 s1 " "
+ style 74 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=uppercase under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 15+7 s74 "upper \u00df"
+  run 22+1 s1 " "
+ style 75 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=lowercase under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 23+5 s75 "LOWER"
+  run 28+1 s1 " "
+ style 76 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=capitalize under=0 strike=0 color=- back=- display=inline list=none break=00 vertical=baseline width=- height=- pre=0
+  run 29+21 s76 "the cat's 2nd o\u2019clock"
+ style 77 serif size=18.72 weight=700 italic=0 caps=1 line=- align=start indent=0 margin=18.72,0,18.72,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading3 50+4 s77
+  run 50+4 s77 "Head"
+# sizes
+chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=e29a8aeb518719d8 title=T
+ text "abcdefgh456"
+ style 78 serif size=24 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=24,0,24,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s78
+  run 0+1 s78 "a"
+ style 79 serif size=19.2 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=19.2,0,19.2,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 1+1 s79
+  run 1+1 s79 "b"
+ style 80 serif size=13.28 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=13.28,0,13.28,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 2+1 s80
+  run 2+1 s80 "c"
+ paragraph 3+1 s78
+  run 3+1 s78 "d"
+ style 81 serif size=9 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=9,0,9,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4+1 s81
+  run 4+1 s81 "e"
+ style 82 serif size=1 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=1,0,1,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 5+1 s82
+  run 5+1 s82 "f"
+ style 83 serif size=23.04 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=23.04,0,23.04,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 6+1 s83
+  run 6+1 s83 "g"
+ style 84 Some Font,serif size=14 weight=700 italic=1 caps=0 line=1.5 align=start indent=0 margin=14,0,14,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 7+1 s84
+  run 7+1 s84 "h"
+ style 85 serif size=16 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=21.28,0,21.28,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading4 8+1 s85
+  run 8+1 s85 "4"
+ style 86 serif size=13.28 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=22.178,0,22.178,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading5 9+1 s86
+  run 9+1 s86 "5"
+ style 87 serif size=10.72 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=24.978,0,24.978,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading6 10+1 s87
+  run 10+1 s87 "6"
+# line heights
+chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=bef57ec7f53a6d40 title=T
+ text "abcdef"
+ style 88 serif size=16 weight=400 italic=0 caps=0 line=1.5 align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s88
+  run 0+1 s88 "a"
+ paragraph 1+1 s88
+  run 1+1 s88 "b"
+ style 89 serif size=16 weight=400 italic=0 caps=0 line=1.25 align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 2+1 s89
+  run 2+1 s89 "c"
+ paragraph 3+1 s1
+  run 3+1 s1 "d"
+ style 90 serif size=16 weight=400 italic=0 caps=0 line=0.5 align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4+1 s90
+  run 4+1 s90 "e"
+ style 91 serif size=32 weight=400 italic=0 caps=0 line=1.25 align=start indent=0 margin=32,0,32,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 5+1 s91
+  run 5+1 s91 "f"
+# who wins
+chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=c59a5e7fc812a603 title=T
+ text "12345s67"
+ at x 0
+ style 92 serif size=16 weight=700 italic=1 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0,0.502,0,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s92 id=x
+  run 0+1 s92 "1"
+ style 93 serif size=16 weight=400 italic=1 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.004,0.008,0.012,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 1+1 s93
+  run 1+1 s93 "2"
+ paragraph 2+1 s93
+  run 2+1 s93 "3"
+ style 94 serif size=16 weight=400 italic=0 caps=0 line=- align=end indent=48 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=1,0,0,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 3+1 s94
+  run 3+1 s94 "4"
+ style 95 serif size=16 weight=400 italic=0 caps=0 line=- align=center indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=1,0,0,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4+1 s95
+  run 4+1 s95 "5"
+ paragraph 5+1 s16
+  run 5+1 s3 "s"
+ style 96 serif size=16 weight=700 italic=0 caps=0 line=- align=start indent=0 margin=16,0,8,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=1,0,0,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 7+1 s96
+  run 7+1 s96 "7"
+# selectors
+chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=8d969eef6ecad3c2 title=3
+ text "123456"
+ style 97 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,2,16,1 padding=0,0,0,0 min=0 letter=1 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s97
+  run 0+1 s97 "1"
+ style 98 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=4 margin=5,0,6,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 1+1 s98
+  run 1+1 s98 "2"
+ heading2 2+1 s4
+  run 2+1 s4 "3"
+ style 99 serif size=16 weight=700 italic=1 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=1 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 3+1 s99
+  run 3+1 s99 "4"
+ style 100 serif size=16 weight=400 italic=1 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=1 case=none under=0 strike=0 color=0,0.502,0.502,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4+1 s100
+  run 4+1 s100 "5"
+ style 101 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=1 case=none under=0 strike=0 color=0,0,0.502,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 5+1 s101
+  run 5+1 s101 "6"
+# at rules
+chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=ba7816bf8f01cfea title=T
+ text "abc"
+ paragraph 0+1 s1
+  run 0+1 s1 "a"
+ style 102 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0,0,1,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 1+1 s102
+  run 1+1 s102 "b"
+ style 103 F,G H,sans-serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 2+1 s103
+  run 2+1 s103 "c"
+# colors
+chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=bef57ec7f53a6d40 title=T
+ text "abcdef"
+ style 104 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.667,0.733,0.8,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s104
+  run 0+1 s104 "a"
+ paragraph 1+1 s104
+  run 1+1 s104 "b"
+ style 105 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.004,0.008,0.012,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 2+1 s105
+  run 2+1 s105 "c"
+ style 106 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.1,0.2,0.3,0.5 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 3+1 s106
+  run 3+1 s106 "d"
+ style 107 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0,0,0,0 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 4+1 s107
+  run 4+1 s107 "e"
+ paragraph 5+1 s1
+  run 5+1 s1 "f"
+# links
+chapter 0 OEBPS/c.xhtml linear=1 length=31 sha=3347776335de069e title=T
+ text "web near up here mail none bold"
+ at here 12
+ paragraph 0+31 s1
+  run 0+3 s3 "web" link=http://example.com/a?b=c&d
+  run 3+1 s1 " "
+  run 4+4 s3 "near" link=OEBPS/d.xhtml#p 1
+  run 8+1 s1 " "
+  run 9+2 s3 "up" link=Text/e.xhtml
+  run 11+1 s1 " "
+  run 12+4 s3 "here" link=OEBPS/c.xhtml#here
+  run 16+1 s1 " "
+  run 17+4 s3 "mail" link=MAILTO:x
+  run 21+1 s1 " "
+  run 22+4 s3 "none"
+  run 26+1 s1 " "
+  run 27+4 s2 "bold" link=OEBPS/f.xhtml
+# anchors
+chapter 0 OEBPS/c.xhtml linear=1 length=17 sha=a9f190702fd1c28c title=T
+ text "OneTwoAgainhidEnd"
+ at a 0
+ at b 0
+ at c 3
+ at d 3
+ at e 6
+ at f 11
+ at g 14
+ at h 14
+ paragraph 0+3 s1 id=b
+  run 0+3 s1 "One"
+ paragraph 3+3 s1 id=c
+  run 3+3 s1 "Two"
+ paragraph 6+5 s1 id=b
+  run 6+5 s1 "Again"
+ paragraph 14+3 s1 id=h
+  run 14+3 s1 "End"
+# entities
+chapter 0 OEBPS/c.xhtml linear=1 length=34 sha=75ff98228323ff0e title=T
+ text "caf\u00e9 & \u2014 \u00a0x &bogus; \u2014 \ud83d\ude00 <b> "q" '"
+ paragraph 0+34 s1
+  run 0+34 s1 "caf\u00e9 & \u2014 \u00a0x &bogus; \u2014 \ud83d\ude00 <b> "q" '"
+# outside the plane
+chapter 0 OEBPS/c.xhtml linear=1 length=27 sha=d103c06403192845 title=T
+ text "\ud83d\ude00 a\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 e\u0301 \ud55c\uae00 \u05e9\u05dc\u05d5\u05dd\ud83d\ude00\u00df\ufb01"
+ paragraph 0+23 s1
+  run 0+23 s1 "\ud83d\ude00 a\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 e\u0301 \ud55c\uae00 \u05e9\u05dc\u05d5\u05dd"
+ style 108 serif size=16 weight=400 italic=0 caps=1 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=uppercase under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 23+4 s108
+  run 23+4 s108 "\ud83d\ude00\u00df\ufb01"
+# nested inline and block
+chapter 0 OEBPS/c.xhtml linear=1 length=50 sha=5be4ed33f31ac50e title=T
+ text "Before Block in span afterLoose para tailOnly text"
+ paragraph 0+6 s48
+  run 0+6 s1 "Before"
+ paragraph 7+5 s16
+  run 7+5 s16 "Block"
+ paragraph 13+13 s22
+  run 13+7 s3 "in span"
+  run 20+6 s1 " after"
+ paragraph 26+5 s16
+  run 26+5 s16 "Loose"
+ paragraph 32+4 s1
+  run 32+4 s1 "para"
+ paragraph 37+4 s16
+  run 37+4 s16 "tail"
+ paragraph 41+9 s16
+  run 41+9 s16 "Only text"
+# empty things
+chapter 0 OEBPS/c.xhtml linear=1 length=11 sha=cb7bf7beeeb95847 title=Real
+ text " Left Real "
+ style 109 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=21.44,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 1+4 s109
+  run 1+4 s1 "Left"
+ heading2 6+4 s4
+  run 6+4 s4 "Real"
+# no body text
+chapter 0 OEBPS/c.xhtml linear=1 length=0 sha=e3b0c44298fc1c14 title=T
+ text ""
+# heights
+chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=ba7816bf8f01cfea title=T
+ text "abc"
+ style 110 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=56,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s110
+  run 0+1 s1 "a"
+ style 111 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=21,5,70.8,5 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 1+1 s111
+  run 1+1 s1 "b"
+ paragraph 2+1 s1
+  run 2+1 s1 "c"
+# table in a list in a quote
+chapter 0 OEBPS/c.xhtml linear=1 length=2 sha=6b51d431df5d7f14 title=T
+ text "12"
+ style 112 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,40,16,80 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=tableRow list=disc break=00 vertical=baseline width=- height=- pre=0
+ row 0+2 s112
+ style 113 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=tableCell list=disc break=00 vertical=baseline width=- height=- pre=0
+  run 0+1 s113 "1"
+  run 1+0 s113 "\u0009"
+  run 1+1 s113 "2"
+# generated at block edges
+chapter 0 OEBPS/c.xhtml linear=1 length=7 sha=ee2b20e356ad8202 title=T
+ text "OneTwox"
+ paragraph 0+0 s16
+  run 0+0 s3 ">"
+ paragraph 0+3 s1
+  run 0+3 s1 "One"
+ paragraph 3+3 s1
+  run 3+3 s1 "Two"
+ paragraph 6+0 s16
+  run 6+0 s3 "<"
+ style 114 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,0,40 padding=0,0,0,40 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=disc break=00 vertical=baseline width=- height=- pre=0
+ paragraph 6+0 s114
+ style 115 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=inline list=disc break=00 vertical=baseline width=- height=- pre=0
+  run 6+0 s115 ">"
+ style 116 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,0,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=disc break=00 vertical=baseline width=- height=- pre=0
+ item(•) 6+1 s116
+  run 6+0 s115 ">"
+  run 6+1 s6 "x"
+  run 7+0 s115 "<"
+ style 117 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=0,0,16,40 padding=0,0,0,40 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=disc break=00 vertical=baseline width=- height=- pre=0
+ paragraph 7+0 s117
+  run 7+0 s115 "<"
+# inherit
+chapter 0 OEBPS/c.xhtml linear=1 length=2 sha=fb8e20fc2e4c3f24 title=T
+ text "ab"
+ style 118 X size=16 weight=400 italic=0 caps=0 line=2 align=center indent=6 margin=16,0,16,22 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.071,0.204,0.337,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s118
+ style 119 X size=16 weight=400 italic=0 caps=0 line=2 align=center indent=6 margin=16,0,16,11 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.071,0.204,0.337,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 0+1 s119 "a"
+ paragraph 1+1 s119
+ style 120 X size=16 weight=400 italic=0 caps=0 line=2 align=center indent=6 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.071,0.204,0.337,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 1+1 s120 "b"
+# aurora headings
+chapter 0 OEBPS/c.xhtml linear=1 length=42 sha=8d4f4fac78f9f7aa title=One
+ text "OneFirstSecondTwoCenterThirditemcodeFourth"
+ heading1 0+3 s0
+  run 0+3 s0 "One"
+ paragraph 3+5 s1
+  run 3+5 s1 "First"
+ paragraph 8+6 s1
+  run 8+6 s1 "Second"
+ style 121 serif size=24 weight=700 italic=0 caps=0 line=- align=center indent=0 margin=19.92,0,19.92,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ heading2 14+3 s121
+  run 14+3 s121 "Two"
+ style 122 serif size=16 weight=400 italic=0 caps=0 line=- align=center indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 17+6 s122
+  run 17+6 s122 "Center"
+ paragraph 23+5 s1
+  run 23+5 s1 "Third"
+ style 123 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=16,0,16,40 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=listItem list=disc break=00 vertical=baseline width=- height=- pre=0
+ item(•) 28+4 s123
+  run 28+4 s6 "item"
+ pre 32+4 s11
+  run 32+4 s11 "code"
+ paragraph 36+6 s1
+  run 36+6 s1 "Fourth"
+# big spaces
+chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=ba7816bf8f01cfea title=T
+ text "abc"
+ style 124 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=900,0,900,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s124
+  run 0+1 s124 "a"
+ style 125 serif size=16 weight=400 italic=0 caps=0 line=- align=start indent=0 margin=160,0,48,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 1+1 s125
+  run 1+1 s125 "b"
+ paragraph 2+1 s1
+  run 2+1 s1 "c"
+# html habits
+unreadable
+# repaired
+chapter 0 OEBPS/c.xhtml linear=1 length=18 sha=bfd244febed0b823 title=T
+ text "a\nbc & d & e \u00a0f\ufffcgh"
+ paragraph 0+3 s1
+  run 0+1 s1 "a"
+  run 1+1 s3 "\u2028"
+  run 2+1 s1 "b"
+ rule 3+0 s53
+ paragraph 3+12 s1
+  run 3+12 s1 "c & d & e \u00a0f"
+ image 15+1 s16
+  run 15+1 s3 "\ufffc" image=OEBPS/x.png,-,-,-
+ paragraph 16+2 s1
+  run 16+2 s1 "gh"
+# comments and data
+chapter 0 OEBPS/c.xhtml linear=1 length=40 sha=d719f267c305685e title=T
+ text "ab <c> & d efvar a = 1;p { color: red }g"
+ paragraph 0+13 s1
+  run 0+13 s1 "ab <c> & d ef"
+ paragraph 39+1 s1
+  run 39+1 s1 "g"
+# lines in attributes
+chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=5d2b5bba97054a3c title=T
+ text "x r n "
+ style 126 serif size=16 weight=700 italic=1 caps=0 line=- align=start indent=0 margin=16,0,16,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=- back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+1 s126
+  run 0+1 s126 "x"
+ paragraph 2+3 s1
+  run 2+3 s1 "r n"
+# capital tags
+chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=Big title
+ text "x"
+ at A 0
+ paragraph 0+1 s1 id=A
+  run 0+1 s1 "x"
+# prefixed tags
+chapter 0 OEBPS/c.xhtml linear=1 length=3 sha=887fcea6a80333c6 title=Pre
+ text "x y"
+ paragraph 0+3 s1
+  run 0+2 s1 "x "
+  run 2+1 s2 "y"
+# doctype and entities
+chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=a3067e95dc566e05 title=-
+ text " \u201cHi\u201d "
+ paragraph 1+4 s1
+  run 1+4 s1 "\u201cHi\u201d"
+# own entities
+chapter 0 OEBPS/c.xhtml linear=1 length=8 sha=6620ef5efd753204 title=-
+ text "&me; \u00e9 &"
+ paragraph 0+8 s1
+  run 0+8 s1 "&me; \u00e9 &"
+# no html
+chapter 0 OEBPS/c.xhtml linear=1 length=1 sha=2d711642b726b044 title=-
+ text "x"
+ paragraph 0+1 s1
+  run 0+1 s1 "x"
+# body styles
+chapter 0 OEBPS/c.xhtml linear=1 length=6 sha=b564e814f221716a title=-
+ text "loosex"
+ at start 0
+ style 127 serif size=20 weight=400 italic=0 caps=0 line=- align=justify indent=0 margin=0,26,0,26 padding=0,10,0,10 min=0 letter=0 case=none under=0 strike=0 color=0.2,0.2,0.2,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 0+5 s127
+ style 128 serif size=20 weight=400 italic=0 caps=0 line=- align=justify indent=0 margin=16,16,16,16 padding=0,10,0,10 min=0 letter=0 case=none under=0 strike=0 color=0.2,0.2,0.2,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 0+5 s128 "loose"
+ style 129 serif size=20 weight=400 italic=0 caps=0 line=- align=justify indent=0 margin=20,26,20,26 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.2,0.2,0.2,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+ paragraph 5+1 s129
+ style 130 serif size=20 weight=400 italic=0 caps=0 line=- align=justify indent=0 margin=20,0,20,0 padding=0,0,0,0 min=0 letter=0 case=none under=0 strike=0 color=0.2,0.2,0.2,1 back=- display=block list=none break=00 vertical=baseline width=- height=- pre=0
+  run 5+1 s130 "x"
+# not XML
+unreadable
+# nothing
+unreadable
+# text after the end
+unreadable
+# namespace nobody declared
+unreadable

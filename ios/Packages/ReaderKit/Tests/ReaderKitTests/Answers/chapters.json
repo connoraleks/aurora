@@ -1,0 +1,227 @@
+[
+ {
+  "name": "hidden text counts",
+  "body": "<h1 id='h'>Title</h1>\n  <p>Hello,\n   <b>world</b>!</p><p class='hide'>secret</p><p>A<br/>B<img src='i.png' alt='pic'/></p>",
+  "css": ".hide { display: none }"
+ },
+ {
+  "name": "notes leave, lists stay",
+  "body": "<h2 id='h'>Head</h2><p>See<a epub:type='noteref' href='#n1'>1</a> here</p><aside epub:type='footnote' id='n1'><p>Note text</p></aside><ul><li>One</li><li>Two</li></ul><div style='page-break-before: always'><p>New page</p></div>"
+ },
+ {
+  "name": "endnotes stay",
+  "body": "<p>Text<a epub:type='noteref' href='#n1'>1</a></p><aside epub:type='footnote' id='n1'><p>Side</p></aside><ol><li epub:type='endnote' id='e1'><p>End text</p></li></ol>"
+ },
+ {
+  "name": "spaces",
+  "body": "<p>  One  <em> two </em> three </p>\n\t<p>four\u00a0 five\u2003 six</p><p> <b> </b> </p><p>a<b> b</b> <i> c</i></p>"
+ },
+ {
+  "name": "pre",
+  "body": "<pre>  x\n  y\t\tz\n</pre><p style='white-space: pre'>a  b\n c</p><p>after</p>"
+ },
+ {
+  "name": "breaks",
+  "body": "<p>One<br/>two <br/> three<br/></p><p><br/></p><p>x<br/><br/>y</p>"
+ },
+ {
+  "name": "words from CSS",
+  "body": "<h1 class='title open close'>48</h1><p class='q'>Text</p><p class='at' title='T'>x</p><p class='none'>y</p>",
+  "css": ".open:before { content: \"[ \" } .close::after { content: ' ]' } .q:before { content: open-quote } .q:after { content: close-quote } .at:before { content: \"\\201C\" attr(title) 'z' } .none:before { content: none } .none:after { content: counter(c) }"
+ },
+ {
+  "name": "opener",
+  "body": "<div class='heading'><div class='contents'><div><div class='number-block'></div><div><h1 class='title'>48</h1></div></div></div></div><p>Body</p>",
+  "css": ".heading { display: block; margin-bottom: 2em; min-height: 12em; text-align: center } .contents { display: block; padding-top: 3em } .number-block { display: block; min-height: 1.65em } .title { display: block; font-size: 1em; line-height: 1.2; margin: 0 } p { margin: 0 }"
+ },
+ {
+  "name": "margins collapse",
+  "body": "<div style='margin-top: 20px; margin-bottom: 30px'><p style='margin: 10px 0'>One</p></div><p style='margin: 5px 0'>Two</p><div style='padding: 7px 0 9px'><p style='margin: 3px 0'>Three</p></div><p style='margin-top: -4px'>Four</p>"
+ },
+ {
+  "name": "picture widths",
+  "body": "<div><span class='block'><span class='size'><img src='rule.svg'/></span></span></div><p><img src='wide.png' style='width: 50%'/></p><div class='half'><img src='a.png' width='40%' height='12'/></div><p>In <img src='b.png' width='20' alt='b'/> line</p><svg xmlns='http://www.w3.org/2000/svg'><image xlink:href='c.jpg'/></svg>",
+  "css": ".block { display: inline-block; width: 11.2em } .size { display: inline-block; width: 28.1% } .block img { width: 100% } .half { width: 50% }"
+ },
+ {
+  "name": "lists",
+  "body": "<ol start='3'><li>x</li><li>y<ul><li>in</li><li><p>p1</p><p>p2</p></li></ul></li></ol><ol class='a'><li>a</li></ol><ol class='A' start='27'><li>b</li></ol><ol class='r' start='1994'><li>c</li></ol><ol class='R'><li>d</li></ol><ul class='c'><li>e</li></ul><ul class='s'><li>f</li></ul><ul class='n'><li>g</li></ul><dl><dt>t</dt><dd>d</dd></dl>",
+  "css": ".a { list-style-type: lower-alpha } .A { list-style: upper-latin } .r { list-style-type: lower-roman } .R { list-style-type: upper-roman } .c { list-style-type: circle } .s { list-style-type: square } .n { list-style: none }"
+ },
+ {
+  "name": "tables",
+  "body": "<table><caption>Cap</caption><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td> 2 </td><td></td><td>3</td></tr><tr><td><p>in</p></td><td>x</td></tr></tbody></table>"
+ },
+ {
+  "name": "rules",
+  "body": "<p>One</p><hr/><hr class='b' id='r'/><p>Two</p><blockquote><hr/><p>Three</p></blockquote>",
+  "css": ".b { page-break-after: always; margin: 2em 0 }"
+ },
+ {
+  "name": "page breaks",
+  "body": "<div class='after'><p>One</p></div><p>Two</p><p class='before'>Three</p><h1>Four</h1><p class='left'>Five</p><p class='avoid'>Six</p><div class='after'></div><p>Seven</p>",
+  "css": ".after { page-break-after: always } .before { break-before: page } h1 { page-break-before: right } .left { page-break-before: left } .avoid { page-break-before: avoid; page-break-inside: avoid }"
+ },
+ {
+  "name": "indents",
+  "body": "<blockquote><p>Quote <cite>who</cite></p><blockquote><p>Deep</p></blockquote></blockquote><p class='hang'>Hang</p><p class='in'>In</p><div class='pad'><p>Pad</p></div><p class='pc'>Pc</p>",
+  "css": ".hang { margin-left: 2em; text-indent: -2em } .in { text-indent: 1.5em; margin: 0 } .pad { padding-left: 10pt; padding-right: 5% } .pc { margin: 1% 2% 3% 4% }"
+ },
+ {
+  "name": "marks inside words",
+  "body": "<p>a<b>b</b><i>c</i><u>d</u><s>e</s><code>f</code><sup>g</sup><sub>h</sub><small>i</small><big>j</big><strong><em>k</em></strong><span class='l'>l</span></p>",
+  "css": ".l { letter-spacing: 0.1em; text-decoration: underline line-through; color: #a33; background-color: yellow }"
+ },
+ {
+  "name": "small capitals and cases",
+  "body": "<p><span class='sc'>Small Caps \u00df \u00e9</span> <span class='u'>upper \u00df</span> <span class='lo'>LOWER</span> <span class='ca'>the cat's 2nd o\u2019clock</span></p><h3 class='sc'>Head</h3>",
+  "css": ".sc { font-variant: small-caps } .u { text-transform: uppercase } .lo { text-transform: lowercase } .ca { text-transform: capitalize }"
+ },
+ {
+  "name": "sizes",
+  "body": "<p class='a'>a</p><p class='b'>b</p><p class='c'>c</p><p class='d'>d</p><p class='e'>e</p><p class='f'>f</p><div class='g'><p class='g'>g</p></div><p class='h'>h</p><h4>4</h4><h5>5</h5><h6>6</h6>",
+  "css": ".a { font-size: x-large } .b { font-size: 120% } .c { font-size: smaller } .d { font-size: 1.5rem } .e { font-size: 9pt } .f { font-size: 0 } .g { font-size: 1.2em } .h { font: italic bold 14px/1.5 'Some Font', serif }"
+ },
+ {
+  "name": "line heights",
+  "body": "<p class='a'>a</p><p class='b'>b</p><p class='c'>c</p><p class='d'>d</p><p class='e'>e</p><div class='c'><p style='font-size: 2em'>f</p></div>",
+  "css": ".a { line-height: 1.5 } .b { line-height: 150% } .c { line-height: 20px } .d { line-height: normal } .e { line-height: 0.5 }"
+ },
+ {
+  "name": "who wins",
+  "body": "<p id='x' class='a b' style='color: green'>1</p><p class='a b'>2</p><p class='b a'>3</p><div class='d'><p>4</p><p>5</p><span>s</span></div><p hidden='hidden'>6</p><p class='imp' style='font-weight: 400'>7</p>",
+  "css": "p { color: red } .a { color: blue } .b { color: #010203 } p.a { font-style: italic } #x { font-weight: bold } .d > p { text-align: right } .d p + p { text-align: center } .d p:first-child { text-indent: 3em } .imp { font-weight: bold !important } p:last-child { margin-bottom: 8px }"
+ },
+ {
+  "name": "selectors",
+  "body": "<div class='k' lang='en'><p title='One two'>1</p><p class='z y'>2</p><h2>3</h2><p>4</p><p>5</p></div><section epub:type='chapter'><p>6</p></section>",
+  "css": "[title] { margin-left: 1px } [title~=two] { margin-right: 2px } [class|=z] { margin-left: 9px } p[class^='z'] { text-indent: 4px } [class$='y'] { margin-top: 5px } [class*=' '] { margin-bottom: 6px } h2 ~ p { font-style: italic } h2 + p { font-weight: bold } p:nth-child(2) { margin-right: 7px } p:not(.z) { letter-spacing: 1px } .k p:last-of-type { color: teal } section[epub|type='chapter'] p { color: navy } p::first-letter { font-size: 3em } a:hover, p:nope { color: red } * { text-decoration: none }"
+ },
+ {
+  "name": "at rules",
+  "body": "<p class='a'>a</p><p class='b'>b</p><p class='c'>c</p>",
+  "css": "@charset 'utf-8'; @import url(x.css); @media print { .a { color: red } } @media screen { .b { color: blue } } @media (min-width: 9999px) { .c { color: red } } @page { margin: 1in } @font-face { font-family: 'F'; src: url(f.ttf) } /* .c { color: red } */ .c { font-family: F, \"G H\", sans-serif }"
+ },
+ {
+  "name": "colors",
+  "body": "<p class='a'>a</p><p class='b'>b</p><p class='c'>c</p><p class='d'>d</p><p class='e'>e</p><p class='f'>f</p>",
+  "css": ".a { color: #abc } .b { color: #AABBCC } .c { color: rgb(1, 2, 3) } .d { color: rgba(10%, 20%, 30%, .5) } .e { color: transparent } .f { color: nonsense }"
+ },
+ {
+  "name": "links",
+  "body": "<p><a href='http://example.com/a?b=c&amp;d'>web</a> <a href='d.xhtml#p%201'>near</a> <a href='../Text/e.xhtml'>up</a> <a href='#here' id='here'>here</a> <a href='MAILTO:x'>mail</a> <a>none</a> <a href='f.xhtml'><b>bold</b></a></p>"
+ },
+ {
+  "name": "anchors",
+  "body": "<div id='a'><p id='b'>One</p></div><p id='c'><span id='d'></span>Two<a id='e'/></p><p id='b'>Again</p><p class='hide' id='f'>hid</p><div id='g'/><p id='h'>End</p>",
+  "css": ".hide { display: none }"
+ },
+ {
+  "name": "entities",
+  "body": "<p>caf&eacute; &amp; &mdash; &nbsp;x &bogus; &#8212; &#x1F600; &lt;b&gt; &quot;q&quot; &apos;</p>"
+ },
+ {
+  "name": "outside the plane",
+  "body": "<p>\ud83d\ude00 a\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 e\u0301 \ud55c\uae00 \u05e9\u05dc\u05d5\u05dd</p><p class='u'>\ud83d\ude00\u00df\ufb01</p>",
+  "css": ".u { text-transform: uppercase; font-variant: small-caps }"
+ },
+ {
+  "name": "nested inline and block",
+  "body": "<p>Before <span><div>Block</div> in span</span> after</p><div>Loose <p>para</p> tail</div><section>Only text</section>"
+ },
+ {
+  "name": "empty things",
+  "body": "<p></p><p> </p><div><div></div></div><h1></h1><p>Left</p><h2> Real </h2>"
+ },
+ {
+  "name": "no body text",
+  "body": "<div></div>"
+ },
+ {
+  "name": "heights",
+  "body": "<div class='h'></div><p>a</p><div class='m'><p>b</p></div><div class='p'></div><p>c</p>",
+  "css": ".h { height: 40px } .m { min-height: 100px; padding: 5px } .p { height: 50%; margin: 12px 0 }"
+ },
+ {
+  "name": "table in a list in a quote",
+  "body": "<blockquote><ul><li><table><tr><td>1</td><td>2</td></tr></table></li></ul></blockquote>"
+ },
+ {
+  "name": "generated at block edges",
+  "body": "<div class='w'><p>One</p><p>Two</p></div><ul class='w'><li class='w'>x</li></ul>",
+  "css": ".w:before { content: '>' } .w:after { content: '<' }"
+ },
+ {
+  "name": "inherit",
+  "body": "<div class='o'><p class='i'>a</p><p>b</p></div>",
+  "css": ".o { text-align: center; margin-left: 11px; color: #123456; text-indent: 6px; line-height: 2; font-family: X } .i { margin-left: inherit; color: inherit; text-align: inherit }"
+ },
+ {
+  "name": "aurora headings",
+  "body": "<h1>One</h1><p>First</p><p>Second</p><h2 class='c'>Two</h2><p class='c'>Center</p><p>Third</p><ul><li>item</li></ul><pre>code</pre><p>Fourth</p>",
+  "css": ".c { text-align: center }"
+ },
+ {
+  "name": "big spaces",
+  "body": "<p class='a'>a</p><p class='b'>b</p><p>c</p>",
+  "css": ".a { margin: 900px 0 } .b { margin: 10em 0 3em }"
+ },
+ {
+  "name": "html habits",
+  "body": "<p>a<br>b<hr>c &copy d & e</p><img src='x.png'><p class='x' CLASS2='y'>f</P>"
+ },
+ {
+  "name": "repaired",
+  "body": "<p>a<br>b</p><hr><p>c & d &amp; e &nbsp;f</p><img src='x.png'><p>g</br>h</p>"
+ },
+ {
+  "name": "comments and data",
+  "body": "<p>a<!-- <b>no</b> -->b<![CDATA[ <c> & d ]]>e<?pi x?>f</p><script>var a = 1;</script><style>p { color: red }</style><p>g</p>"
+ },
+ {
+  "name": "lines in attributes",
+  "body": "<p title='a\n b\tc' class='one\n two'>x</p><p>\r\nr\rn\r\n</p>",
+  "css": ".two { font-style: italic } [title='a  b c'] { font-weight: bold }"
+ },
+ {
+  "name": "capital tags",
+  "html": "<HTML><HEAD><TITLE>Big  title</TITLE></HEAD><BODY CLASS='b'><P ID='A'>x</P></BODY></HTML>"
+ },
+ {
+  "name": "prefixed tags",
+  "html": "<?xml version='1.0'?><h:html xmlns:h='http://www.w3.org/1999/xhtml'><h:head><h:title>Pre</h:title></h:head><h:body><h:p epub:type='noteref'>x <h:b>y</h:b></h:p></h:body></h:html>"
+ },
+ {
+  "name": "doctype and entities",
+  "html": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd\">\n<html><head><title/></head><body>\n<p>&ldquo;Hi&rdquo;</p>\n</body></html>\n<!-- end -->\n"
+ },
+ {
+  "name": "own entities",
+  "html": "<!DOCTYPE html [<!ENTITY me \"Author\"><!ENTITY eacute \"E\">]><html><body><p>&me; &eacute; &amp;</p></body></html>"
+ },
+ {
+  "name": "no html",
+  "html": "<body><p>x</p></body>"
+ },
+ {
+  "name": "body styles",
+  "html": "<html class='h'><body class='b' id='start'>loose<p>x</p></body></html>",
+  "css": ".h { font-size: 20px; color: #333 } .b { margin: 5%; padding: 0 10px; text-align: justify; font-family: serif }"
+ },
+ {
+  "name": "not XML",
+  "html": "<html><body><p>a</body></html>"
+ },
+ {
+  "name": "nothing",
+  "html": ""
+ },
+ {
+  "name": "text after the end",
+  "html": "<html><body><p>a</p></body></html>tail"
+ },
+ {
+  "name": "namespace nobody declared",
+  "html": "<html><body><p foo:bar='1'>a</p><mbp:pagebreak/><p>b</p></body></html>"
+ }
+]
