@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import java.time.LocalDateTime
@@ -27,6 +28,7 @@ import live.bookworms.app.shell.ClubKey
 import live.bookworms.app.shell.MainScreen
 import live.bookworms.app.shell.Places
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.ReadWhen
 import live.bookworms.rules.SharedBook
 import live.bookworms.rules.SpaceBook
 import org.junit.Test
@@ -90,6 +92,26 @@ class ClubBookPictures {
     }
 
     private fun ComposeUiTest.press(says: String) = onAllNodes(hasClickAction() and (hasText(says) or hasContentDescription(says))).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+
+    /** With when it read each, as far as anyone remembers. */
+    private fun remembered() {
+        service.clubPages = service.clubPages.mapValues { (_, club) ->
+            club.copy(finished = club.finished.mapIndexed { i, it -> it.copy(favorite = i == 0, read = listOf(ReadWhen(2024, 3), ReadWhen(1998)).getOrElse(i) { ReadWhen() }) })
+        }
+    }
+
+    @Test fun `what it has read, and when`() {
+        remembered()
+        books("club-books-past") { onNode(hasText("Share how we rated", substring = true)).performScrollTo() }
+    }
+
+    @Test fun `what there is to say of one of them`() {
+        remembered()
+        books("club-shelf-book") {
+            press("Change Persuasion")
+            comes("Take off the shelf")
+        }
+    }
 
     /** From the club's own page. */
     private fun past(name: String, then: ComposeUiTest.() -> Unit = {}) {

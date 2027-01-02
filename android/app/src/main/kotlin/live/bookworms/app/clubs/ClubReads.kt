@@ -74,6 +74,23 @@ class ClubReads(
         page.saved(clubs, NOT_ADDED, { NOT_YOUR_SHELF }, { club -> books.all { (book) -> club.place(book.found) != null } }, { it }) { backend.addPastBooks(clubId, books.map { (book, read) -> PastBook(book.id, read) }) }
     }
 
+    /** When it [read] one of its finished books, and whether that's its [favorite], of which there is one. Only what's new is sent. */
+    suspend fun setShelfBook(book: ClubBook, read: ReadWhen, favorite: Boolean): Outcome = one(book.id) {
+        shelf("Couldn't save that. Try again.", book, { club -> club.finished.any { it.id == book.id && it.read == read && it.favorite == favorite } }) {
+            if (read != book.read) backend.setReadWhen(clubId, book.id, read)
+            if (favorite != book.favorite) backend.setFavorite(book.id, favorite)
+        }
+    }
+
+    /** Its discussion goes with it. */
+    suspend fun takeOff(book: ClubBook): Outcome = one(book.id) {
+        shelf("Couldn't take that book off. Try again.", book, { club -> club.finished.none { it.id == book.id } }) { backend.removeFinished(clubId, book.id) }
+    }
+
+    /** The club is asked again after it, which has all of it in order. */
+    private suspend fun shelf(failed: String, book: ClubBook, done: (Club) -> Boolean, save: suspend () -> Unit): Outcome =
+        page.saved(clubs, failed, { club -> if (club.finished.none { it.id == book.id }) "That book isn't on the club's shelf anymore." else NOT_YOUR_SHELF }, done, { it }, save)
+
     private suspend fun one(id: String, work: suspend () -> Outcome): Outcome {
         if (!going.compareAndSet(null, id)) return Outcome.Busy
         return viewModelScope.outlasting(notes) {
