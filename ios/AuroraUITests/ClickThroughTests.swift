@@ -1057,7 +1057,7 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(name.exists && name.isHittable, "the club's name went away with the keyboard up")
         XCTAssertLessThanOrEqual(newest.frame.maxY, box.frame.minY, "the box covers the newest message above the keyboard")
         name.tap()
-        XCTAssertTrue(text("Books in common").waitForExistence(timeout: 20), "its name didn't open the club")
+        XCTAssertTrue(clubTab("Shelf").waitForExistence(timeout: 20), "its name didn't open the club")
     }
 
     /// A reply under a friend's review goes up and shows, and can be taken back.
@@ -1261,6 +1261,17 @@ final class ClickThroughTests: XCTestCase {
 
     // MARK: Clubs
 
+    /// One of a club page's three tabs. Reading can have a count after its name.
+    private func clubTab(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name), ")).firstMatch
+    }
+
+    private func openShelf() {
+        let shelf = clubTab("Shelf")
+        XCTAssertTrue(shelf.waitForExistence(timeout: 40), "the club page has no tabs")
+        shelf.tap()
+    }
+
     /// Home's card for the book you're reading has the club that is on it: who is where, and when it meets.
     func testOpenTheClubFromTheBookOnHome() {
         open("home")
@@ -1269,7 +1280,7 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(club.label.contains("You 42%"), "the line doesn't say where you are: \(club.label)")
         keepPicture("home-book-club")
         club.tap()
-        XCTAssertTrue(text("Books in common").waitForExistence(timeout: 20), "the faces didn't open the club")
+        XCTAssertTrue(clubTab("Shelf").waitForExistence(timeout: 20), "the faces didn't open the club")
     }
 
     func testCommentInAClubDiscussion() {
@@ -1498,6 +1509,7 @@ final class ClickThroughTests: XCTestCase {
     /// The room's shelf: another board, saved, and still there when settings open again.
     func testDecorateTheClubRoom() {
         open("club", ["-showcaseHome", "clubadmin"])
+        openShelf()
         let decorate = app.buttons["Decorate the club room"].firstMatch
         reach(decorate)
         decorate.tap()
@@ -1519,6 +1531,7 @@ final class ClickThroughTests: XCTestCase {
     /// The club's color, picked apart from its emblem: saved, and still there when settings open again.
     func testPickAColorForTheClub() {
         open("club", ["-showcaseHome", "clubadmin"])
+        openShelf()
         let decorate = app.buttons["Decorate the club room"].firstMatch
         reach(decorate)
         decorate.tap()
@@ -1544,6 +1557,11 @@ final class ClickThroughTests: XCTestCase {
     /// Books in common open up on the page itself, and one leads to its own page.
     func testBooksTheClubHasInCommon() {
         open("club")
+        openShelf()
+        // The tabs say which one is open, and Reading comes back to the club's book.
+        XCTAssertTrue(clubTab("Shelf").isSelected)
+        XCTAssertFalse(app.buttons["Log progress"].exists, "two tabs are showing at once")
+        keepPicture("club-shelf")
         let all = app.buttons["All 6"].firstMatch
         reach(all)
         all.tap()

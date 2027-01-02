@@ -1,10 +1,10 @@
 import Foundation
 
 /// What makes a club's page one to be proud of (Connor's picks, 2026-12-27 and 2026-12-29). It
-/// opens with the book the club is reading and where everyone is, then its numbers. The club's
-/// room is a card further down: a lit shelf with the book it finished last and a keepsake at each
-/// end, and under it the club's seals and its members' portraits. The whole page wears the club's
-/// color (ClubLook.pageColor).
+/// has three tabs (ClubTabs.swift). Reading is the book and where everyone is; Shelf is the club's
+/// room, a lit shelf with the books it read together and a keepsake at each end, and its numbers;
+/// Members is who is in it and what they won. The whole page wears the club's color
+/// (ClubLook.pageColor).
 ///
 /// This is what club_room() answers, which decides who may see whose books, with the words and
 /// the choices that go with it. Mirrors src/domain/club-room.ts; ClubRoomTests repeats its cases.
@@ -33,33 +33,29 @@ struct ClubRoom: Equatable {
 
     // MARK: What it has read
 
-    /// "3 club books done", "124 books read", "21 in common", "17 days together". A number that is still 0 waits.
-    func stats(clubBooks: Int = 0, now: Date = .now, zone: TimeZone = .current) -> [BigNumber] {
+    /// "3 club books done", "124 books read", "21 in common", "17 days together". A number that is still
+    /// 0 waits. `together`, for a club that read together before it came here (ClubTabs.sinceStat),
+    /// takes the days' place.
+    func stats(clubBooks: Int = 0, together: BigNumber? = nil, now: Date = .now, zone: TimeZone = .current) -> [BigNumber] {
         let made = Timestamp.date(since) ?? now
         let days = max(1, BuddySchedule.daysBetween(DateFormatting.text(made, "yyyy-MM-dd", zone: zone), DateFormatting.text(now, "yyyy-MM-dd", zone: zone)) ?? 1)
         return [
             BigNumber(value: clubBooks, label: clubBooks == 1 ? "club book done" : "club books done"),
             BigNumber(value: booksRead, label: booksRead == 1 ? "book read" : "books read"),
             BigNumber(value: sharedCount, label: "in common"),
-            BigNumber(value: days, label: days == 1 ? "day together" : "days together"),
+            together ?? BigNumber(value: days, label: days == 1 ? "day together" : "days together"),
         ].filter { $0.value > 0 }
     }
 
-    // MARK: The shelves
+    // MARK: The shelf
 
-    /// Books on the room's top shelf.
-    static let shelfBooks = 3
-
-    /// The books on the room's top shelf: `last` first and largest, then the others.
-    struct Shelf: Equatable {
-        var last: SpaceBook?
-        var others: [SpaceBook] = []
-    }
+    /// Books on the room's shelf: two boards on a phone, one on a wide screen.
+    static let shelfBooks = 6
 
     /// Only books the club read together: the one it finished last first (`finished` is latest
     /// first), then the ones before it. The club's favorite always has a place: when it's further
-    /// back, it takes the last one. The one it is reading now is at the top of the page, so not here.
-    static func shelf(current: SpaceBook?, finished: [SpaceBook], favorite: UUID? = nil) -> Shelf {
+    /// back, it takes the last one. The one it is reading now is on Reading, so not here.
+    static func shelf(current: SpaceBook?, finished: [SpaceBook], favorite: UUID? = nil) -> [SpaceBook] {
         var ids = Set(current.map { [$0.id] } ?? [])
         var titles = Set(current.map { [titleKey($0.title)] } ?? [])
         // Another edition of a book already there is the same book to look at.
@@ -71,7 +67,7 @@ struct ClubRoom: Equatable {
         }
         var shown = Array(own.prefix(shelfBooks))
         if let loved = own.firstIndex(where: { $0.id == favorite }), loved >= shelfBooks { shown[shelfBooks - 1] = own[loved] }
-        return Shelf(last: shown.first, others: Array(shown.dropFirst()))
+        return shown
     }
 
     private static let fractions = ["½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8"]
@@ -83,19 +79,6 @@ struct ClubRoom: Equatable {
         // Any script's letters and digits stay.
         let plain = spelled.decomposedStringWithCompatibilityMapping.replacingOccurrences(of: #"[\u0300-\u036F]"#, with: "", options: .regularExpression)
         return plain.lowercased().replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
-    }
-
-    /// The second shelf holds this many things: seals first, then portraits.
-    static let places = 6
-    static let seals = 2
-
-    /// Which seals and portraits stand on the second shelf, and how many members are left over ("+3").
-    static func portraits<S, M>(seals all: [S], members: [M]) -> (seals: [S], members: [M], more: Int) {
-        let shown = Array(all.prefix(seals))
-        let places = places - shown.count
-        // The "+3" stands in a place of its own.
-        let people = members.count > places ? Array(members.prefix(places - 1)) : members
-        return (shown, people, members.count - people.count)
     }
 
     // MARK: Books in common
@@ -126,8 +109,8 @@ struct ClubRoom: Equatable {
 
     // MARK: Members
 
-    /// Members listed on the page; the rest are on People.
-    static let memberRows = 6
+    /// Members listed on the Members tab; the rest are on People.
+    static let memberRows = 12
 
     /// The line under a member's name: where they are in the club's book, else what they have
     /// read, else since when they're here (also for someone who keeps their reading to themselves).
@@ -255,11 +238,9 @@ enum RoomWords {
     static let shelf = "Shelf"
     static let keepsakes = "Keepsakes"
     static let notEarned = "You can only set out keepsakes you've earned."
-    static let decorateIntro = "The club's shelf, with the book it finished last and a keepsake at each end. The page's color is picked below it."
+    static let decorateIntro = "The club's shelf, with the books it read together and a keepsake at each end. The page's color is picked below it."
     static let keepsakesHint = "Up to two. Every room has the candle and the plant; the rest are ones you've earned for your own shelves."
-    /// Before the title of the book it finished last, under the shelf.
-    static let finished = "The club finished"
-    /// The same line until there is one.
+    /// Under the shelf until there is one.
     static let firstBook = "The first book the club finishes goes here."
     static let save = "Save room"
     static let notSaved = "Couldn't save. Only the owner and admins can decorate the club's room."

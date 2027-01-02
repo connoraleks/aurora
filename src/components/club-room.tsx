@@ -1,40 +1,31 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { AchievementStamp } from "@/components/achievement-stamp";
 import { BookMenu } from "@/components/book-menu";
 import { ClubEmblem, ClubMotto } from "@/components/club-look";
 import { MorphCover } from "@/components/cover-morph";
-import { PersonLink } from "@/components/person-link";
+import { HeaderPicture, ThemedHeader } from "@/components/profile-space";
 import { GearIcon } from "@/components/settings-link";
 import { KeepsakeMark, shelfProps } from "@/components/shelf-look";
 import { Star } from "@/components/star-rating";
-import { Avatar } from "@/components/ui/avatar";
 import { LitBook } from "@/components/ui/book-cover";
 import { Card, CardBody } from "@/components/ui/card";
 import { type ClubLook } from "@/domain/club-look";
 import { PAST_WORDS } from "@/domain/club-past-books";
-import { roomPortraits, type RoomLook, type RoomStat } from "@/domain/club-room";
-import { sealGlyph, sealLabel, type QuestRow } from "@/domain/competition";
+import type { RoomLook, RoomStat } from "@/domain/club-room";
 import type { SpaceBook } from "@/domain/profile-space";
 import { KEEPSAKE_INFO, type Keepsake } from "@/domain/shelf-look";
-import { formatCount } from "@/domain/words";
 import { cn } from "@/lib/cn";
 
-/** A lit shelf from one edge of its card to the other, with whatever stands on it. */
-export function RoomShelf({ look, label, children }: { look: RoomLook; label?: string; children: ReactNode }) {
-  return (
-    <div className="room-shelf" role={label ? "group" : undefined} aria-label={label}>
-      <div className="room-things">{children}</div>
-      <div aria-hidden className="room-board" {...shelfProps({ shelf: look.shelf, back: "none", edge: "thin" })} />
-    </div>
-  );
+/** A club book on its shelf, with the month the club read it under it. */
+export interface ShelfBook extends SpaceBook {
+  /** "Mar 2024"; null when nobody remembers. */
+  when: string | null;
 }
 
-function RoomBook({ book, large = false, favorite = false }: { book: SpaceBook; large?: boolean; favorite?: boolean }) {
+function RoomBook({ book, favorite }: { book: ShelfBook; favorite: boolean }) {
   return (
-    <BookMenu bookId={book.id} title={book.title} compact className="flex-none">
-      <Link href={`/books/${book.id}`} title={book.title} className="block rounded-[6px]">
-        <span className="room-book" data-lit={large || undefined}>
+    <li className="room-place">
+      <BookMenu bookId={book.id} title={book.title} compact>
+        <Link href={`/books/${book.id}`} title={book.title} className="relative block rounded-[6px]">
           <LitBook>
             <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
           </LitBook>
@@ -44,50 +35,52 @@ function RoomBook({ book, large = false, favorite = false }: { book: SpaceBook; 
               <span className="sr-only">, {PAST_WORDS.favorite.toLowerCase()}</span>
             </span>
           )}
-        </span>
-      </Link>
-    </BookMenu>
+        </Link>
+      </BookMenu>
+      {book.when && <span className="room-when">{book.when}</span>}
+    </li>
   );
 }
 
-function RoomKeepsake({ keepsake }: { keepsake: Keepsake | undefined }) {
-  // An empty end still takes its room, so the books stay in the middle.
-  return keepsake ? <KeepsakeMark keepsake={keepsake} title={KEEPSAKE_INFO[keepsake].name} className="room-keepsake" /> : <span aria-hidden className="room-keepsake" />;
+/** An end of a board. With nothing there it still takes its room, so the books of both boards stand under each other. */
+function RoomEnd({ keepsake, inner }: { keepsake: Keepsake | undefined; inner: boolean }) {
+  return keepsake && !inner ? (
+    <li className="room-keepsake">
+      <KeepsakeMark keepsake={keepsake} title={KEEPSAKE_INFO[keepsake].name} className="w-full" />
+    </li>
+  ) : (
+    <li aria-hidden className="room-keepsake" data-inner={inner || undefined} />
+  );
 }
 
-/** The club's emblem, name and motto over its page, with the gear beside them. */
-export function RoomHeading({ name, look, settingsPath }: { name: string; look: ClubLook; settingsPath: string }) {
+/**
+ * The club's shelf: the books it read together, latest first, three to a board on a phone and all
+ * six on one where there's room, with a keepsake at each end and a star on its favorite.
+ */
+export function BookShelf({ look, books, favorite = null }: { look: RoomLook; books: ShelfBook[]; favorite?: string | null }) {
+  const boards = books.length > 3 ? [books.slice(0, 3), books.slice(3)] : [books];
   return (
-    <header className="flex items-center gap-3.5">
-      <ClubEmblem look={look} clubName={name} size={68} className="shrink-0 drop-shadow-lg" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <h1 className="font-display text-[1.75rem] leading-tight font-semibold tracking-tight text-balance break-words">{name}</h1>
-        <ClubMotto look={look} />
+    <div className="room-shelf">
+      <div className="room-rows">
+        {boards.map((board, i) => (
+          <div key={i} className="room-row">
+            <div aria-hidden className="room-board" {...shelfProps({ shelf: look.shelf, back: "none", edge: "thin" })} />
+            <ul className="room-things">
+              <RoomEnd keepsake={look.keepsakes[0]} inner={i > 0} />
+              {board.map((book) => (
+                <RoomBook key={book.id} book={book} favorite={book.id === favorite} />
+              ))}
+              {books.length === 0 && (
+                <li aria-hidden className="room-place">
+                  <span className="room-empty" />
+                </li>
+              )}
+              <RoomEnd keepsake={look.keepsakes[1]} inner={i < boards.length - 1} />
+            </ul>
+          </div>
+        ))}
       </div>
-      <Link
-        href={settingsPath}
-        aria-label="Club settings"
-        title="Club settings"
-        className="tap-target grid size-9 shrink-0 place-items-center self-start rounded-full border border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
-      >
-        <GearIcon size={18} />
-      </Link>
-    </header>
-  );
-}
-
-/** The top shelf: the book the club finished last, large, others it read beside it and a keepsake at each end. Its favorite has a star. */
-export function BookShelf({ look, last, others, favorite = null }: { look: RoomLook; last: SpaceBook | null; others: SpaceBook[]; favorite?: string | null }) {
-  return (
-    <RoomShelf look={look}>
-      <RoomKeepsake keepsake={look.keepsakes[0]} />
-      {last && <RoomBook book={last} large favorite={last.id === favorite} />}
-      {others.map((book) => (
-        <RoomBook key={book.id} book={book} favorite={book.id === favorite} />
-      ))}
-      {!last && others.length === 0 && <span aria-hidden className="room-book room-empty" />}
-      <RoomKeepsake keepsake={look.keepsakes[1]} />
-    </RoomShelf>
+    </div>
   );
 }
 
@@ -98,27 +91,33 @@ export interface RoomMember {
   avatar_url: string | null;
 }
 
-/** The second shelf: the seals the club has earned, and its members' portraits in gold frames. */
-export function PortraitShelf({ look, seals, members, peoplePath }: { look: RoomLook; seals: QuestRow[]; members: RoomMember[]; peoplePath: string }) {
-  const shown = roomPortraits(seals, members);
+/**
+ * The top of a club's page, the same on every tab: its books across it as a profile has its
+ * reader's, and its emblem hanging up into them beside its name and motto.
+ */
+export function ClubHeader({ name, look, banner, settingsPath }: { name: string; look: ClubLook; banner: SpaceBook[]; settingsPath: string }) {
   return (
-    <RoomShelf look={look} label="Seals and members">
-      {shown.seals.map((q) => (
-        <span key={q.id} title={sealLabel(q)} className="grid flex-none place-items-end">
-          <AchievementStamp glyph={sealGlyph(q.kind)} tone="gold" size={54} label={sealLabel(q)} className="room-seal" />
-        </span>
-      ))}
-      {shown.members.map((m) => (
-        <PersonLink key={m.id} username={m.username} className="room-frame">
-          <Avatar name={m.name} src={m.avatar_url} />
-        </PersonLink>
-      ))}
-      {shown.more > 0 && (
-        <Link href={peoplePath} aria-label={`${formatCount(shown.more)} more members`} className="room-frame">
-          <span className="grid place-items-center bg-surface-raised text-sm font-semibold text-ink">+{formatCount(shown.more)}</span>
-        </Link>
-      )}
-    </RoomShelf>
+    <ThemedHeader banner={banner} className="club-header">
+      <div className="flex items-center gap-3.5 group-data-banner/header:items-end group-data-banner/header:pt-1.5 md:min-h-13.5 md:pr-96 md:group-data-banner/header:pr-84">
+        {look.emblem && (
+          <HeaderPicture>
+            <ClubEmblem look={look} clubName={name} size={68} className="shrink-0 drop-shadow-lg" />
+          </HeaderPicture>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <h1 className="pr-10 font-display text-[1.75rem] leading-tight font-semibold tracking-tight text-balance break-words group-data-banner/header:pr-0">{name}</h1>
+          <ClubMotto look={look} />
+        </div>
+      </div>
+      <Link
+        href={settingsPath}
+        aria-label="Club settings"
+        title="Club settings"
+        className="tap-target absolute top-3.5 right-3.5 md:group-not-data-banner/header:top-7.5 md:group-not-data-banner/header:right-90 grid size-9 place-items-center rounded-full border border-line bg-surface-raised text-ink-muted hover:border-line-strong hover:text-ink"
+      >
+        <GearIcon size={18} />
+      </Link>
+    </ThemedHeader>
   );
 }
 

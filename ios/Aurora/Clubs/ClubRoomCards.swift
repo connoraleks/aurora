@@ -1,100 +1,115 @@
 import SwiftUI
 
-// The cards under a club's room: the ways into the club, then what it's proud of. The website's are
-// src/components/club-room-cards.tsx and shared-books.tsx.
+// The cards on a club's three tabs: the ways into the club, then what it's proud of. The website's
+// are src/components/club-room-cards.tsx and shared-books.tsx.
 
 // MARK: - Ways into the club
 
-/// One of the six tiles: a page of the club, with where it stands.
-struct ClubTile: Identifiable {
+/// A line of a card that leads somewhere, across the card's whole width: a page of the club, with
+/// where it stands and what waits for you there.
+struct ClubRow: View, Identifiable {
     /// The page it opens: one of the club's, or its chat.
     enum Place {
         case club(ClubRoute)
         case chat(ChatRoute)
     }
 
+    enum Badge {
+        /// What VoiceOver says for it ("3 new"); nil where the status already does.
+        case count(Int, spoken: String? = nil)
+        case words(String)
+    }
+
     let place: Place
     let title: String
-    let symbol: String
     let status: String
-    /// A count in the corner.
-    var badge: Int?
-    /// What VoiceOver says for it ("3 new"); nil where the status already does.
-    var badgeLabel: String?
+    var symbol: String?
+    var badge: Badge?
     var id: String { title }
-}
-
-/// Three across, two at the largest text sizes.
-struct ClubTiles: View {
-    let tiles: [ClubTile]
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Wide enough for every symbol, so the titles line up.
+    @ScaledMetric(relativeTo: .title3) private var iconWidth: CGFloat = 28
 
     var body: some View {
-        let columns = typeSize.isAccessibilitySize ? 2 : 3
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
-            ForEach(tiles) { tile in
-                Group {
-                    switch tile.place {
-                    case .club(let route): NavigationLink(value: route) { face(tile) }
-                    case .chat(let route): NavigationLink(value: route) { face(tile) }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel([tile.title, tile.status, tile.badgeLabel].compactMap { $0 }.joined(separator: ", "))
-                .accessibilityInputLabels([tile.title])
+        Group {
+            switch place {
+            case .club(let route): NavigationLink(value: route) { line }
+            case .chat(let route): NavigationLink(value: route) { line }
             }
-        }
-    }
-
-    private func face(_ tile: ClubTile) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: tile.symbol)
-                .font(.title3)
-                .foregroundStyle(.pageAccent)
-                .frame(height: 26)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            Spacer(minLength: 6)
-            Text(tile.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                .lineLimit(1).minimumScaleFactor(0.7)
-            Text(tile.status).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .overlay(alignment: .topTrailing) {
-            if let badge = tile.badge { CountBadge(count: badge).padding(10) }
-        }
-        .glassPanel(cornerRadius: 18, padding: 0)
-        .contentShape(Rectangle())
-    }
-}
-
-/// A line of a card that leads somewhere, across the card's whole width.
-struct ClubRow: View {
-    let route: ClubRoute
-    let title: String
-    let status: String
-    var badge: Int?
-
-    var body: some View {
-        NavigationLink(value: route) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                    Text(status).font(.caption).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                if let badge { CountBadge(count: badge) }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .combine)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel([title, status, spokenBadge].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityInputLabels([title])
+    }
+
+    private var spokenBadge: String? {
+        switch badge {
+        case .count(_, let spoken): spoken
+        case .words(let words): words
+        case nil: nil
+        }
+    }
+
+    private var line: some View {
+        let large = typeSize.isAccessibilitySize
+        return HStack(spacing: 14) {
+            if let symbol {
+                Image(systemName: symbol).font(.title3).foregroundStyle(.pageAccent).frame(width: min(iconWidth, 40))
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                Text(status).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(large ? 3 : 1)
+                if large { mark }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 8)
+            if !large { mark.fixedSize() }
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 11)
+        .frame(minHeight: 56)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var mark: some View {
+        switch badge {
+        case .count(let count, _): CountBadge(count: count)
+        case .words(let words): WordBadge(words)
+        case nil: EmptyView()
+        }
+    }
+}
+
+/// "Your turn", as loud as a count.
+private struct WordBadge: View {
+    let words: String
+    init(_ words: String) { self.words = words }
+
+    var body: some View {
+        Text(words)
+            .font(.caption2.weight(.bold)).lineLimit(1)
+            .foregroundStyle(Theme.accentInk)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 20)
+            .background(Capsule().fill(Theme.accent))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+}
+
+/// Pages of the club in one card.
+struct ClubRows: View {
+    let rows: [ClubRow]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                if row.id != rows.first?.id { RowDivider().padding(.leading, row.symbol == nil ? 20 : 62) }
+                row
+            }
+        }
+        .glassPanel(padding: 0)
     }
 }
 
@@ -176,7 +191,8 @@ struct SharedBooksCard: View {
 
 // MARK: - Members
 
-/// Everyone's face and name with where they are in the club's book, or what they've read.
+/// Who is in the club and where they are in its book (or what they've read), under what the club
+/// says about itself.
 struct ClubMembersCard: View {
     struct Row: Identifiable {
         let member: ClubMember
@@ -186,6 +202,8 @@ struct ClubMembersCard: View {
     }
 
     let clubId: UUID
+    /// What the club says about itself.
+    let about: String?
     let rows: [Row]
     /// Nil for a member, who can't invite.
     let onInvite: (() -> Void)?
@@ -196,7 +214,7 @@ struct ClubMembersCard: View {
             SectionHeaderRow(alignment: .center) {
                 NavigationLink(value: ClubRoute.people(clubId)) {
                     HStack(spacing: 6) {
-                        Text("Members").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                        Text(Words.counted(rows.count, "member")).font(Theme.display(22)).foregroundStyle(Theme.ink)
                             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
                             .accessibilityHidden(true)
@@ -209,6 +227,9 @@ struct ClubMembersCard: View {
                 .accessibilityAddTraits(.isHeader)
             } trailing: {
                 if let onInvite { Button("Invite", action: onInvite).buttonStyle(.smallPill) }
+            }
+            if let about, !about.isEmpty {
+                Text(about).font(.subheadline).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(rows.prefix(ClubRoom.memberRows)) { row($0) }
             if rows.count > ClubRoom.memberRows {
@@ -282,7 +303,7 @@ struct ClubTrophiesCard: View {
             .padding(20)
             if let goal = Self.shown(goal) {
                 RowDivider()
-                ClubRow(route: .goal(clubId), title: "\(String(goal.year)) club goal", status: goal.goal.map(ClubGoal.progressText) ?? "Set one")
+                ClubRow(place: .club(.goal(clubId)), title: "\(String(goal.year)) club goal", status: goal.goal.map(ClubGoal.progressText) ?? "Set one")
             }
         }
         .glassPanel(padding: 0)

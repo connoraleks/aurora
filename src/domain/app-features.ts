@@ -229,6 +229,7 @@ export const APP_FEATURES: readonly AppFeature[] = [
     { id: "club-quests", name: "Read toward the club's monthly quest", android: true },
     { id: "club-members", name: "See who's in a club, how far they are and its leaderboard", screens: ["Club members"], android: true },
     { id: "club-room", name: "Decorate your club's room: its shelf, keepsakes, color, emblem and motto", android: true },
+    { id: "club-tabs", name: "Move between a club's book, its shelf and its members with tabs, under a banner of its covers" },
     { id: "club-past-books", name: "Add books your club read before Book Worms, and pick its favorite" },
     { id: "club-card", name: "Share your club card as a picture", android: true },
     { id: "club-settings", name: "Run a club: its details, cover art, admins, owner and reports", screens: ["Club settings"], android: true },
