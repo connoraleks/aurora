@@ -112,6 +112,18 @@ class SendShelfTest : OnShelf() {
         assertEquals(listOf<String?>(words), said("chat-ana").filter { it == words })
     }
 
+    @Test fun `it's still the same message after the shelf was closed in between`() {
+        loses("send ")
+        val shelf = model("rainy")
+        runBlocking { shelf.load() }
+        for (at in 1..2) {
+            val sending = SendingShelf(shelf)
+            page.runOnIdle { sending.send(service.somebody("ana")) }
+            until { asked("send ").size >= 2 * at - 1 && sending.answer != null }
+        }
+        assertEquals(1, ids().toSet().size)
+    }
+
     @Test fun `each friend's is its own, and once it's there it can be sent again`() {
         sending()
         appears("Ana Reyes")

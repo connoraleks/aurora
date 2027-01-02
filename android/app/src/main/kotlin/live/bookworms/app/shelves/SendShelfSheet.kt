@@ -44,15 +44,12 @@ internal class SendingShelf(private val model: ShelfPageModel) : Saving() {
     var sent by mutableStateOf(emptyMap<String, String>())
         private set
 
-    /** What each friend's message is called until it's there: with the same id for every try it can't arrive twice. */
-    private val ids = HashMap<String, String>()
-
     fun send(friend: Person) {
         if (busy) return
         to = friend.id
         run {
-            model.sendTo(friend, ids.getOrPut(friend.id) { "${UUID.randomUUID()}" }) { chat ->
-                ids -= friend.id
+            model.sendTo(friend, model.sending.getOrPut(friend.id) { "${UUID.randomUUID()}" }) { chat ->
+                model.sending -= friend.id
                 sent = sent + (friend.id to chat)
             }
         }

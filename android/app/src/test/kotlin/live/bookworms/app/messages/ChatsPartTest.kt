@@ -76,6 +76,18 @@ class ChatsPartTest : OnPeople() {
 
     // The list
 
+    @Test fun `what whoever you blocked said last in a club isn't there, and doesn't read as nothing said`() {
+        show()
+        appears("Leo Park: I will, like last time")
+        val held = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("chats")) held.await() }
+        later { store.block(service.somebody("leo")) }
+        goes("Leo Park: I will, like last time")
+        assertTrue(has(hasText("Tidewater")))
+        assertFalse(has(hasText("No messages yet")))
+        held.complete(Unit)
+    }
+
     private fun theButtonIsOneLine() {
         show()
         appears("New message")

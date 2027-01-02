@@ -17,6 +17,7 @@ import live.bookworms.app.library.Old
 import live.bookworms.app.library.Outcome
 import live.bookworms.rules.ChatMessage
 import live.bookworms.rules.ChatReaction
+import live.bookworms.rules.ChatReply
 import live.bookworms.rules.ChatState
 import live.bookworms.rules.ChatWriting
 import live.bookworms.rules.ReportReason
@@ -103,6 +104,21 @@ class ChatModelTest {
         model.load()
         assertNull(model.now.said)
         assertEquals(Old.Failed, model.now.trouble)
+    }
+
+    @Test fun `while nobody can say whom you blocked it says it couldn't load, and not that it's loading`() = runBlocking {
+        fails("friendships", broken)
+        val model = model()
+        model.load()
+        assertNull("nobody's words show", model.now.said)
+        assertEquals(Old.Failed, model.now.trouble)
+        fails("friendships", offline)
+        model.load()
+        assertEquals(Old.Offline, model.now.trouble)
+        service.before = {}
+        model.load()
+        assertEquals(4, model.words.size)
+        assertNull(model.now.trouble)
     }
 
     @Test fun `what was taken back since isn't in the chat again`() = runBlocking {
@@ -195,6 +211,40 @@ class ChatModelTest {
         assertEquals(listOf("t-2", "t-3"), copies.read(ME, ChatModel.copyOf("chat-tide"), ChatCopy.serializer())!!.said.messages.map { it.id })
     }
 
+    @Test fun `what others quote of whoever you block goes too, and so does your answer to them`() = opened("chat-tide") { model ->
+        val leo = service.somebody("leo")
+        chats.put("chat-tide", ChatMessage("t-5", before(20), author = service.somebody("ana"), body = "Thanks!", reply = ChatReply("t-4", ChatState.Open, leo.displayName, "I will, like last time")))
+        chats.put("chat-tide", ChatMessage("t-6", before(10), author = service.somebody("ana"), body = "You said so", reply = ChatReply("long-ago", ChatState.Open, leo.displayName, "Always me")))
+        chats.put("chat-tide", ChatMessage("t-7", before(5), author = service.somebody("ana"), body = "I have some", reply = ChatReply("t-2", ChatState.Open, "Sam Okafor", "Who is bringing the biscuits?")))
+        model.load()
+        val last = model.now.said!!.messages.single { it.id == "t-4" }
+        fails("send", broken)
+        model.replyTo = last
+        model.says("Great")
+        assertEquals("t-4", model.now.going.single().replyTo?.id)
+        model.replyTo = last
+        friends.block(leo)
+        assertNull(model.now.going.single().replyTo)
+        val quotes = listOf(null, null, "Who is bringing the biscuits?")
+        assertEquals(quotes, model.now.said!!.messages.takeLast(3).map { it.reply?.body })
+        assertEquals(quotes, copies.read(ME, ChatModel.copyOf("chat-tide"), ChatCopy.serializer())!!.said.messages.takeLast(3).map { it.reply?.body })
+        assertNull(model.replyTo)
+    }
+
+    @Test fun `an answer that was on its way when you blocked them doesn't open the chat again`() = opened { model ->
+        val held = CompletableDeferred<Unit>()
+        service.after = { if (it.startsWith("messages")) held.await() }
+        main.launch { model.heard("chat-ana") }
+        assertEquals(1, asked("messages").size)
+        assertEquals(Outcome.Saved, model.block())
+        val seen = mutableListOf<Boolean>()
+        main.launch { model.state.collect { seen += it.gone } }
+        held.complete(Unit)
+        assertEquals("closed, and never anything else", setOf(true), seen.toSet())
+        assertNull(model.now.said)
+        assertNull(copies.read(ME, ChatModel.copyOf("chat-ana"), ChatCopy.serializer()))
+    }
+
     @Test fun `a chat with whoever you block closes, and nothing more goes out`() = opened { model ->
         val held = CompletableDeferred<Unit>()
         service.before = { if (it.startsWith("send")) held.await() }
@@ -272,6 +322,17 @@ class ChatModelTest {
         assertEquals(listOf("send chat-ana ${going.clientId} [At ten?] a-4 $SALT_ID"), asked("send"))
         assertEquals(emptyList<Outgoing>(), model.now.going)
         assertEquals("its row stays the same one", going.clientId, model.now.said!!.messages.last().key)
+    }
+
+    @Test fun `what another page of this chat remembers doesn't come back once it's sent`() = opened { model ->
+        model.draft.setTextAndPlaceCursorAtEnd("Half a thought")
+        val left = model.kept()
+        assertTrue(model.says("Half a thought, and the rest"))
+        model.back(left)
+        assertEquals("", model.draft.text.toString())
+        val fresh = model()
+        fresh.back(left)
+        assertEquals("after Android closed the app it does", "Half a thought", fresh.draft.text.toString())
     }
 
     @Test fun `nothing, and too much, isn't sent`() = opened { model ->

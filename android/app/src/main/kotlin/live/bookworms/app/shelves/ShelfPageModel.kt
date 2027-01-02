@@ -122,6 +122,9 @@ class ShelfPageModel(
     /** Puts it in friends' Activity, once. */
     suspend fun share(): Outcome = change(SharedShelves.shareError(null), { it.sharedAt != null }, { it.copy(sharedAt = it.sharedAt ?: "${Instant.now()}") }) { backend.shareShelf(id) }
 
+    /** What each friend's message with its link is called until it's there: with the same id for every try it can't arrive twice. */
+    internal val sending = HashMap<String, String>()
+
     /** Its link to one friend, as a message from you called [clientId]. [sent] gets the chat it's in. */
     suspend fun sendTo(friend: Person, clientId: String, sent: (chat: String) -> Unit): Outcome = viewModelScope.outlasting(notes) {
         val shelf = page.value.shelf?.takeIf { it.viewer == ShelfViewer.Owner && it.audience != ShelfAudience.Private } ?: return@outlasting Outcome.Failed("A shelf only you can see can't be sent.")

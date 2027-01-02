@@ -32,6 +32,7 @@ import live.bookworms.app.data.BackendError
 import live.bookworms.app.data.ChatBackend
 import live.bookworms.app.data.ClubCareBackend
 import live.bookworms.app.data.SavedCopies
+import live.bookworms.app.friends.FriendLists
 import live.bookworms.app.friends.FriendStore
 import live.bookworms.app.friends.Tapped
 import live.bookworms.app.friends.Taps
@@ -102,9 +103,11 @@ class ChatModel(
 
     private val known = MutableStateFlow(Known())
     private val laid = MutableStateFlow(emptyMap<Mark, Tapped<Boolean>>())
-    private val blocked = friends.lists.map { lists -> lists?.blocked?.mapTo(HashSet<String>()) { it.id } }.distinctUntilChanged()
 
-    val state: StateFlow<ChatShown> = combine(known, laid, blocked) { known, laid, blocked -> draw(known, laid, blocked) }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatShown())
+    /** Whom you blocked, each with the name they go by. Null until that's known. */
+    private val blocked = friends.lists.map { it.blocked() }.distinctUntilChanged()
+
+    val state: StateFlow<ChatShown> = combine(known, laid, blocked, friends.trouble, ::draw).stateIn(viewModelScope, SharingStarted.Eagerly, ChatShown())
 
     // What you're writing. It stays while you look at something else.
     val draft = TextFieldState()
@@ -116,12 +119,17 @@ class ChatModel(
     @Serializable
     private data class Written(val words: String, val about: ChatPlace? = null, val replyTo: ChatMessage? = null)
 
-    /** What you're writing, for when Android closes the app. */
-    internal fun kept(): String = Json.encodeToString(Written(draft.text.toString(), about, replyTo))
+    /** A page has shown it since the app was opened, so what you're writing is here. */
+    private var opened = false
 
-    internal fun back(kept: String) {
-        if (draft.text.isNotEmpty() || about != null || replyTo != null) return
-        val was = Json.decodeFromString<Written>(kept)
+    /** What you're writing, for when Android closes the app. */
+    internal fun kept(): String = Json.encodeToString(Written(draft.text.toString(), about, replyTo)).also { opened = true }
+
+    /** A page of it is there, with what it [kept] from before. That may be old: another page can have sent it since. */
+    internal fun back(kept: String?) {
+        if (opened) return
+        opened = true
+        val was = Json.decodeFromString<Written>(kept ?: return)
         draft.setTextAndPlaceCursorAtEnd(was.words)
         about = was.about
         replyTo = was.replyTo
@@ -151,21 +159,32 @@ class ChatModel(
                     before = null
                     again()
                 }
+                // What you answered them goes without their words.
+                if (replyTo?.author?.id in all) replyTo = null
+                if (all.isNotEmpty()) known.update { now -> now.copy(shown = now.shown.copy(going = now.shown.going.map { if (it.replyTo?.authorName in all.values) it.copy(replyTo = null) else it })) }
                 if (known.value.shown.conversation != null) keep()
             }
         }
     }
 
-    private fun draw(known: Known, laid: Map<Mark, Tapped<Boolean>>, blocked: Set<String>?): ChatShown {
+    private fun draw(known: Known, laid: Map<Mark, Tapped<Boolean>>, blocked: Map<String, String>?, unknown: Old?): ChatShown {
         // Until it's known whom you blocked nobody's words show.
-        if (blocked == null) return ChatShown(trouble = known.shown.trouble, gone = known.shown.gone)
+        if (blocked == null) return ChatShown(trouble = known.shown.trouble ?: unknown, gone = known.shown.gone)
         val newer = laid.filterValues { it.isNewerThan(known.at) }.entries.groupBy({ it.key.messageId }, { it.key.kind to it.value.on })
         return known.shown.copy(said = known.shown.said?.without(blocked)?.let { said ->
             if (newer.isEmpty()) said else said.copy(messages = said.messages.map { one -> newer[one.id]?.let { one.reacted(it) } ?: one })
         })
     }
 
-    private fun LoadedChat.without(blocked: Set<String>) = if (blocked.isEmpty()) this else copy(messages = messages.filter { it.author?.id !in blocked })
+    private fun FriendLists?.blocked() = this?.blocked?.associate { it.id to it.displayName }
+
+    /** Without what they wrote, and without what others quote of it. A quote only says whose it is by the name. */
+    private fun LoadedChat.without(blocked: Map<String, String>): LoadedChat {
+        if (blocked.isEmpty()) return this
+        val (theirs, others) = messages.partition { it.author?.id in blocked }
+        val ids = theirs.mapTo(HashSet()) { it.id }
+        return copy(messages = others.map { one -> if (one.reply?.let { it.id in ids || it.authorName in blocked.values } == true) one.copy(reply = null) else one })
+    }
 
     // Reading
 
@@ -192,7 +211,6 @@ class ChatModel(
     suspend fun load() = viewModelScope.launch {
         fromLastTime.join()
         friends.load()
-        if (friends.lists.value == null) known.update { it.copy(shown = it.shown.copy(trouble = friends.trouble.value ?: Old.Failed)) }
         ask(all = true)
     }.join()
 
@@ -222,6 +240,7 @@ class ChatModel(
     private suspend fun fetch(all: Boolean) = coroutineScope {
         val at = Ticks.next()
         val before = known.value.shown.going.filter { it.sent }.mapTo(HashSet()) { it.clientId }
+        val friend = known.value.shown.conversation?.friend?.id
         var trouble: Old? = null
         fun failed(e: BackendError) {
             trouble = trouble ?: if (e.isOffline) Old.Offline else Old.Failed
@@ -249,7 +268,8 @@ class ChatModel(
         headerOld = all && conversation == null
         // Before the messages show, so a card doesn't push the chat about when it comes in.
         val cards = page?.messages.orEmpty().let { books(it) }
-        if (known.value.shown.conversation?.friend?.id.isBlocked()) return@coroutineScope close()
+        // They may have been blocked while it was being asked.
+        if (friend.isBlocked() || conversation?.single()?.friend?.id.isBlocked()) return@coroutineScope close()
         known.update { was ->
             val said = if (page == null) was.shown.said else was.shown.said.takeIf { !was.copied }?.latest(page) ?: LoadedChat.of(page)
             val here = said?.messages.orEmpty().mapNotNullTo(HashSet()) { it.clientId }
@@ -286,7 +306,7 @@ class ChatModel(
 
     private suspend fun keep() {
         val now = known.value.shown
-        val said = now.said?.without(friends.lists.value?.blocked?.mapTo(HashSet()) { it.id } ?: return) ?: return
+        val said = now.said?.without(friends.lists.value.blocked() ?: return) ?: return
         val newest = said.messages.takeLast(Chat.PAGE)
         val next = if (newest.size == said.messages.size) said.next else newest.first().let { ChatFrom(it.at, it.id) }
         copies.write(userId, copyOf(id), ChatCopy.serializer(), ChatCopy(now.conversation ?: return, LoadedChat(newest, next), now.going))

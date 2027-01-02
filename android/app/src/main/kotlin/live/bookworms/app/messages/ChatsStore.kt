@@ -39,7 +39,10 @@ import live.bookworms.rules.MeetingTimes
  * [chats] is null until that's known. [trouble] when they couldn't be asked the last time. There are [more] than
  * these, and [adding] says that those are on their way.
  */
-data class ChatsShown(val chats: List<Conversation>? = null, val words: String = "", val trouble: Old? = null, val more: Boolean = false, val adding: Boolean = false)
+data class ChatsShown(
+    val chats: List<Conversation>? = null, val words: String = "", val trouble: Old? = null, val more: Boolean = false, val adding: Boolean = false,
+    /** The clubs where somebody you blocked said the last that's known, by the chat's id. */ val hushed: Set<String> = emptySet(),
+)
 
 /**
  * Every chat you're in, the newest first. It never gets shorter while you look: as many as show are asked for
@@ -210,7 +213,8 @@ class ChatsStore(
         val rows = visible(last.rows)
         // Without your friends' lists nobody knows whom you blocked.
         val trouble = last.trouble ?: if (friends.lists.value == null) friends.trouble.value else null
-        drawn.value = ChatsShown(rows, last.words, trouble, last.more && rows != null, last.adding)
+        val blocked = friends.lists.value?.blocked.orEmpty().mapTo(HashSet()) { it.id }
+        drawn.value = ChatsShown(rows, last.words, trouble, last.more && rows != null, last.adding, rows.orEmpty().filter { it.last?.author?.id in blocked }.mapTo(HashSet()) { it.id })
     }
 
     private fun keep() {

@@ -95,7 +95,7 @@ fun ChatPage(model: ChatModel, me: String, shelf: ShelfModel, doors: ChatDoors, 
     val books by shelf.books.collectAsStateWithLifecycle()
     val life = LocalLifecycleOwner.current
     // What you typed comes back after Android closed the app.
-    rememberSaveable(model.id, saver = Saver({ it.kept() }, { kept -> model.also { it.back(kept) } })) { model }
+    rememberSaveable(model.id, saver = Saver({ it.kept() }, { kept -> model.also { it.back(kept) } })) { model.also { it.back(null) } }
     LaunchedEffect(model, life) {
         life.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             launch { model.newest.collect { if (it != null) model.read() } }

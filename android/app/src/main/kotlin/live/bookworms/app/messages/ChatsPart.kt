@@ -79,7 +79,7 @@ internal fun LazyListScope.chatsPart(store: ChatsStore, me: String, shown: Chats
             when {
                 chats.isNotEmpty() -> item("chats") {
                     GlassPanel(COLUMN, padding = 0.dp) {
-                        Box(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { Lines(chats, { it.id }) { ChatRow(it, me, covers, now) { open(it.id) } } }
+                        Box(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { Lines(chats, { it.id }) { ChatRow(it, me, covers, now, hushed = it.id in shown.hushed) { open(it.id) } } }
                     }
                 }
                 looking -> item("nobody") { Box(COLUMN) { EmptyNote("Nobody by that name", "You haven't written with them yet.") { PillButton("New message", begin) } } }
@@ -114,16 +114,16 @@ private fun LookFor(store: ChatsStore) {
     )
 }
 
-/** Who it's with, what was said last and when, and how much of it is new. */
+/** Who it's with, what was said last and when, and how much of it is new. [hushed]: what was said last isn't for you. */
 @Composable
-private fun ChatRow(one: Conversation, me: String, covers: Boolean, now: Instant, open: () -> Unit) = TouchRow(open) {
+private fun ChatRow(one: Conversation, me: String, covers: Boolean, now: Instant, hushed: Boolean, open: () -> Unit) = TouchRow(open) {
     val large = Theme.largeText
     Picture(one)
     val name = @Composable { room: Modifier ->
         Text(one.name, room, color = Theme.colors.ink, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis, style = Theme.callout.copy(fontWeight = if (one.waits > 0) FontWeight.Bold else FontWeight.SemiBold))
     }
     val last = @Composable { room: Modifier ->
-        Text(Chat.preview(one, me, covers, ZoneId.systemDefault()), room, color = if (one.waits > 0) Theme.colors.ink else Theme.colors.inkMuted, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
+        Text(if (hushed) "" else Chat.preview(one, me, covers, ZoneId.systemDefault()), room, color = if (one.waits > 0) Theme.colors.ink else Theme.colors.inkMuted, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis, style = Theme.footnote)
     }
     val age = @Composable { one.last?.let { Small(Ages.short(it.at, now), Ages.spoken(it.at, now)) } ?: Unit }
     val waits = @Composable {
