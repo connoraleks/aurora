@@ -88,10 +88,14 @@ Being built, and public only when it can do everything the iPhone app does: `src
 lists that and says how far it is. The design is
 `docs/superpowers/specs/2026-12-28-android-base-design.md`, and for books and reading
 `docs/superpowers/specs/2026-12-29-android-books-design.md`, and for people and clubs
-`docs/superpowers/specs/2026-12-30-android-people-design.md`; building and testing it is `android/README.md`.
+`docs/superpowers/specs/2026-12-30-android-people-design.md`, and for the reader
+`docs/superpowers/specs/2027-01-02-android-reader-design.md`; building and testing it is `android/README.md`.
 
 - **Its own app** in Kotlin and Compose (`android/`), talking to Supabase with the reader's token like
   the iPhone app. `rules` is plain Kotlin: what the website and iPhone also work out. `app` is the screens.
+- **The reading engine** (`reader`) is ReaderKit's twin. A place in a book is a chapter's file and a count of
+  UTF-16 units into its text (`{"href":…,"index":1,"offset":42,"v":2}`), so both have to make exactly the same
+  text of a chapter: they're held to one set of recorded answers (`ReaderKitTests/Answers`).
 - **One door to the service:** screens know the `Backend` interface (`data/Backend.kt`), and only
   `SupabaseBackend` knows Supabase. Everything that goes wrong there is a `BackendError`, worded by
   `SignInWords` in the rules or as offline.

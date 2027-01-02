@@ -34,6 +34,7 @@ jobs:
             src/domain/app-features.ts \
             ios/Aurora/Auth/SignInErrors.swift \
             ios/Aurora/Auth/WelcomeView.swift \
+            ios/Packages/ReaderKit/Tests/ReaderKitTests/Answers \
             .github/workflows/android.yml \
             scripts/android-verdict.mjs \
             || echo "android=true" >>"$GITHUB_OUTPUT"
@@ -62,7 +63,7 @@ jobs:
         # Less than the job's, so a build that hangs is decided on too.
         timeout-minutes: 18
         working-directory: android
-        run: ./gradlew :rules:test :app:verifyRoborazziDebug :app:assembleDebug --continue
+        run: ./gradlew :rules:test :reader:testDebugUnitTest :app:verifyRoborazziDebug :app:assembleDebug --continue
       - uses: actions/upload-artifact@v4
         if: steps.checks.outcome == 'success'
         continue-on-error: true
