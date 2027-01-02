@@ -633,10 +633,13 @@ private fun Everything(backend: Backend, copies: SavedCopies, account: Account, 
                                 SearchPlace.Discover -> places.discover()
                                 SearchPlace.Awards -> places.open(AwardsKey)
                                 SearchPlace.Import -> places.open(ImportKey)
+                                SearchPlace.Messages -> places.messages()
+                                SearchPlace.Notifications -> places.open(NotificationsKey)
                                 SearchPlace.News -> places.open(NewsKey)
                                 SearchPlace.StartClub -> starting = true
                                 SearchPlace.Stats -> places.open(StatsKey)
                                 SearchPlace.Goals -> places.open(GoalsKey)
+                                SearchPlace.ClubGoals -> places.open(ClubGoalsKey)
                                 SearchPlace.Numbers -> places.open(NumbersKey())
                             }
                         }, club = { places.open(ClubKey(it)) }),
