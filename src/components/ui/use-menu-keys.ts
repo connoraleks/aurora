@@ -41,6 +41,8 @@ export function useMenuKeys(menu: RefObject<HTMLElement | null>, open: boolean) 
     if (!el.contains(document.activeElement)) menuItems(el)[0]?.focus();
     function onKey(event: KeyboardEvent) {
       if (!el || event.altKey || event.ctrlKey || event.metaKey) return;
+      // In a search box over the items, Home and End move the cursor.
+      if (event.target instanceof HTMLInputElement && (event.key === "Home" || event.key === "End")) return;
       const items = menuItems(el);
       const next = nextMenuIndex(event.key, items.indexOf(document.activeElement as HTMLElement), items.length);
       if (next === null) return;

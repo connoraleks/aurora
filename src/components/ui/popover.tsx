@@ -62,11 +62,15 @@ export function Popover({
         button.current?.focus();
       }
     }
+    // A phone's keyboard moves and resizes the page as it comes up for a search box in the panel.
+    const typing = () => document.activeElement instanceof HTMLInputElement && !!panel.current?.contains(document.activeElement);
     // The page scrolling carries the button away; the panel scrolling its own rows does not.
     function onScroll(event: Event) {
-      if (!panel.current?.contains(event.target as Node)) setOpen(false);
+      if (!panel.current?.contains(event.target as Node) && !typing()) setOpen(false);
     }
-    const close = () => setOpen(false);
+    const close = () => {
+      if (!typing()) setOpen(false);
+    };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
     if (floating) {
@@ -109,9 +113,12 @@ export function Popover({
     const h = el.offsetHeight;
     const wanted = align === "right" ? r.right - w : r.left;
     const left = Math.max(8, Math.min(wanted, window.innerWidth - w - 8));
-    const top = r.bottom + 8 + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 8) : r.bottom + 8;
     el.style.left = `${left}px`;
-    el.style.top = `${top}px`;
+    const below = r.bottom + 8 + h + 8 <= window.innerHeight;
+    // Above its button it's held at its foot, so a list a search makes shorter stays beside it.
+    const above = !below && r.top - h - 8 >= 8;
+    el.style.top = below ? `${r.bottom + 8}px` : above ? "auto" : "8px";
+    el.style.bottom = above ? `${window.innerHeight - r.top + 8}px` : "auto";
   }, [open, floating, align]);
 
   const panelProps = {

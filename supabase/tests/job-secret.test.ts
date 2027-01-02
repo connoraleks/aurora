@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
@@ -60,6 +61,25 @@ describe("the background jobs' secret", () => {
       await expect(db.as(who, (q) => q("select public.is_job_secret($1)", [value]))).rejects.toThrow();
       await expect(db.as(who, (q) => q("select value from app.config"))).rejects.toThrow();
       await expect(db.as(who, (q) => q("select app.call_site_job('deliver_url', '{}'::jsonb)"))).rejects.toThrow();
+    }
+  });
+
+  it("has nowhere to call in a copy made on a computer, and a database in use keeps its addresses", async () => {
+    const seed = readFileSync("supabase/seed.sql", "utf8");
+    const addresses = async (of: TestDb) => (await of.admin("select key from app.config where value like 'http%'")).length;
+    const copy = await createTestDb();
+    try {
+      const before = await addresses(copy);
+      expect(before).toBeGreaterThan(5);
+      await copy.createUser("already-here@example.com");
+      await copy.admin(seed);
+      expect(await addresses(copy)).toBe(before);
+      await copy.admin("delete from auth.users");
+      await copy.admin(seed);
+      expect(await addresses(copy)).toBe(0);
+      expect(await copy.admin("select 1 from app.config where key = 'job_secret'")).toHaveLength(1);
+    } finally {
+      await copy.close();
     }
   });
 

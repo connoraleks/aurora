@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
-import { PAST_WORDS, pastBookIdeas } from "@/domain/club-past-books";
+import { PAST_WORDS, pastBookIdeas, pastBookKey } from "@/domain/club-past-books";
 import { dayKey } from "@/domain/stats";
 import { getClubRoom } from "@/lib/club-room";
 import { getClub, getFinishedClubBooks } from "@/lib/data";
@@ -25,8 +25,8 @@ export default async function PastBooksPage({ params }: PageProps<"/clubs/[clubI
       <PageHeader back={{ href: `/clubs/${club.id}/books`, label: "Books" }} title={PAST_WORDS.title} description={PAST_WORDS.intro} />
       <PastBooks
         clubId={club.id}
-        shelf={shelf.map((b) => b.title)}
-        current={current?.title ?? null}
+        shelf={shelf.map(pastBookKey)}
+        current={current && pastBookKey(current)}
         ideas={pastBookIdeas(room?.shared ?? [], current ? [...shelf, current] : shelf)}
         today={dayKey(new Date(), timeZone)}
       />

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { themeClasses, themeStyle } from "@/components/profile-space";
 import { buttonClasses } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
-import { PRESETS, customBackdropCss, normalizeHex, presetFor, washStops } from "@/domain/app-theme";
+import { PRESETS, customBackdropCss, halfTypedColor, normalizeHex, presetFor, washStops } from "@/domain/app-theme";
 import type { PageTheme } from "@/domain/profile-space";
 import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
@@ -12,35 +13,55 @@ import { Choice } from "./editor-parts";
 
 /** The parts of the Theme step that the Make it yours walkthrough shows too. */
 
-/** A color well plus its hex, for a custom accent or backdrop. */
-export function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
-  const [text, setText] = useState(value);
-  const [shown, setShown] = useState(value);
-  if (value !== shown) {
-    setShown(value);
-    setText(value);
+/**
+ * A color well plus its hex, for a custom accent or backdrop. Null is no color yet: the code is
+ * empty, and the well opens on `start`.
+ */
+export function ColorField({ label, value, start, onChange }: { label: string; onChange: (hex: string) => void } & ({ value: string; start?: undefined } | { value: string | null; start: string })) {
+  const code = value ?? "";
+  const noteId = useId();
+  const [text, setText] = useState(code);
+  const [shown, setShown] = useState(code);
+  // What was typed when it wasn't a whole code: the color stays as it was, and the field says so.
+  const [halfTyped, setHalfTyped] = useState<string | null>(null);
+  if (code !== shown) {
+    setShown(code);
+    setText(code);
+    setHalfTyped(null);
   }
   return (
-    <div className="flex items-center gap-2">
-      <input
-        type="color"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={label}
-        className="size-11 shrink-0 cursor-pointer rounded-xl border border-line bg-transparent p-1"
-      />
-      <Input
-        value={text}
-        maxLength={7}
-        onChange={(e) => {
-          setText(e.target.value);
-          const hex = normalizeHex(e.target.value);
-          if (hex) onChange(hex);
-        }}
-        aria-label={`${label}, as a hex code`}
-        className="w-28 font-mono"
-        spellCheck={false}
-      />
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={value ?? start}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label={label}
+          className={cn("size-11 shrink-0 cursor-pointer rounded-xl border border-line bg-transparent p-1", value == null && "opacity-40")}
+        />
+        <Input
+          value={text}
+          maxLength={7}
+          placeholder={value == null ? start : undefined}
+          onChange={(e) => {
+            setText(e.target.value);
+            setHalfTyped(null);
+            const hex = normalizeHex(e.target.value);
+            if (hex) onChange(hex);
+          }}
+          onBlur={() => {
+            const typed = text.trim();
+            if (normalizeHex(typed) || typed === code) return;
+            setText(code);
+            if (typed) setHalfTyped(typed);
+          }}
+          aria-label={`${label}, as a hex code`}
+          aria-describedby={halfTyped ? noteId : undefined}
+          className="w-28 font-mono"
+          spellCheck={false}
+        />
+      </div>
+      {halfTyped && <ErrorText id={noteId}>{halfTypedColor(halfTyped)}</ErrorText>}
     </div>
   );
 }

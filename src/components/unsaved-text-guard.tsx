@@ -15,7 +15,9 @@ import { opensElsewhere } from "@/lib/scroll-to-top";
  * - a Close button that puts a form away names it (`data-closes="log-form"`, the id of what it
  *   closes), and asks when there are words in that form;
  * - a link to another page of the site asks "Discard what you wrote?"; closing or reloading
- *   the tab, or leaving the site, gets the browser's own question.
+ *   the tab, or leaving the site, gets the browser's own question;
+ * - something else that would be lost (books picked and not added yet) asks the same way once the
+ *   page says so, with its own question: `data-unsaved="Leave without adding these books?"`.
  * The browser's Back button isn't asked about (a page can't hold it reliably).
  * On the iPhone, a sheet with typed text asks the same before it closes.
  */
@@ -32,6 +34,10 @@ export function UnsavedTextGuard() {
         const start = starts.get(box);
         return start !== undefined && textChanged(box.value, start) && !(sent.has(box) && !box.value.trim());
       });
+
+    // One whose question was answered "leave" isn't asked about again.
+    let letGo: Element | null = null;
+    const marked = () => Array.from(document.querySelectorAll("[data-unsaved]")).find((el) => el !== letGo) ?? null;
 
     const onFocus = (e: FocusEvent) => {
       const box = e.target;
@@ -67,10 +73,14 @@ export function UnsavedTextGuard() {
       if (opensElsewhere(e)) return;
       const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
-      if (!linkLeavesPage(link.href, window.location.href) || !unsaved()) return;
-      if (window.confirm(`${UNSAVED_TEXT.question} ${UNSAVED_TEXT.detail}`)) {
+      if (!linkLeavesPage(link.href, window.location.href)) return;
+      const kept = marked();
+      const question = unsaved() ? `${UNSAVED_TEXT.question} ${UNSAVED_TEXT.detail}` : kept?.getAttribute("data-unsaved");
+      if (!question) return;
+      if (window.confirm(question)) {
         // Going: nothing left to ask about, here or as the page unloads.
         starts = new WeakMap();
+        letGo = kept;
       } else {
         e.preventDefault();
         e.stopPropagation();
@@ -78,7 +88,7 @@ export function UnsavedTextGuard() {
     };
 
     const onUnload = (e: BeforeUnloadEvent) => {
-      if (!unsaved()) return;
+      if (!unsaved() && !marked()) return;
       e.preventDefault();
       // Older browsers ask only when this is set.
       e.returnValue = "";

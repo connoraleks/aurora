@@ -234,7 +234,7 @@ export function Chat({
         )}
       </span>
       <span className="glass floating-pane flex min-h-11 min-w-0 flex-col justify-center rounded-full px-4 py-1 transition-colors group-hover:border-line-strong">
-        <span className="truncate text-[15px] leading-tight font-semibold text-ink">{name}</span>
+        <span data-page-name className="truncate text-[15px] leading-tight font-semibold text-ink">{name}</span>
         {detail && <span className="truncate text-xs text-ink-muted">{detail}</span>}
       </span>
     </>

@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { Popover } from "@/components/ui/popover";
-import { Textarea } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/field";
 import { menuHeading, menuItem } from "@/components/ui/menu";
 import { Cross } from "@/components/ui/menu-icons";
 import { coverHint, MESSAGE_LIMIT, type ChatMessage, type ChatPlace } from "@/domain/chat";
 import { wholePercent } from "@/domain/progress";
+import { bestMatches, matchScore } from "@/domain/search";
 import { cn } from "@/lib/cn";
 
 /**
@@ -101,13 +102,17 @@ export function ChatComposer({
   );
 }
 
+/** More books than fit the menu at a glance: a search box goes over them. */
+const SEARCH_FROM = 8;
+
 function BookButton({ books, picked, onPick }: { books: ChatPlace[]; picked: ChatPlace | null; onPick: (id: string | null) => void }) {
+  const long = books.length >= SEARCH_FROM;
   return (
     <Popover
       ariaLabel={picked ? `About ${picked.title}. Change the book` : "Say which book this is about"}
       align="left"
       floating
-      menu
+      menu={!long}
       panelClassName="w-72"
       buttonClassName={cn(
         "grid size-11 shrink-0 place-items-center rounded-full border transition-colors",
@@ -120,6 +125,40 @@ function BookButton({ books, picked, onPick }: { books: ChatPlace[]; picked: Cha
       }
     >
       <p className={menuHeading}>Which book is this about?</p>
+      {long ? <SearchedBooks books={books} picked={picked} onPick={onPick} /> : <BookRows books={books} picked={picked} onPick={onPick} />}
+    </Popover>
+  );
+}
+
+/** A box, then the books that fit it. Mounted as the menu opens, so each opening starts with them all. */
+function SearchedBooks({ books, picked, onPick }: { books: ChatPlace[]; picked: ChatPlace | null; onPick: (id: string | null) => void }) {
+  const [query, setQuery] = useState("");
+  const shown = query.trim() ? bestMatches(query, books, (b) => matchScore(query, b.title, b.authors), books.length) : books;
+  return (
+    <>
+      <Input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search these books"
+        aria-label="Search these books"
+        autoComplete="off"
+        className="mb-1 shrink-0"
+      />
+      {shown.length > 0 ? (
+        <div role="menu" aria-label="Which book is this about?" className="flex shrink-0 flex-col gap-0.5">
+          <BookRows books={shown} picked={picked} onPick={onPick} />
+        </div>
+      ) : (
+        <p className="px-3 py-2 text-sm text-ink-muted">None of these books match that.</p>
+      )}
+    </>
+  );
+}
+
+function BookRows({ books, picked, onPick }: { books: ChatPlace[]; picked: ChatPlace | null; onPick: (id: string | null) => void }) {
+  return (
+    <>
       {books.map((b) => (
         <button key={b.id} type="button" role="menuitemradio" aria-checked={picked?.id === b.id} data-menu-close onClick={() => onPick(b.id)} className={menuItem}>
           <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-8" />
@@ -135,7 +174,7 @@ function BookButton({ books, picked, onPick }: { books: ChatPlace[]; picked: Cha
           Not about a book
         </button>
       )}
-    </Popover>
+    </>
   );
 }
 

@@ -50,6 +50,14 @@ test("a club's page opens on this week's book, a shelf of what the club read tog
   const idea = robin.getByRole("listitem").filter({ hasText: "Two of you have read it" });
   await expect(idea).toContainText("The Salt Road");
   await idea.getByRole("button", { name: /^Pick/ }).click();
+  // Leaving now would lose it, so it's asked about; staying keeps it.
+  const asked = robin.waitForEvent("dialog").then(async (dialog) => {
+    const question = dialog.message();
+    await dialog.dismiss();
+    return question;
+  });
+  await robin.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).filter({ visible: true }).click();
+  expect(await asked).toBe("Leave without adding this book?");
   await robin.getByRole("combobox", { name: "Year, The Salt Road" }).selectOption("2024");
   await robin.getByRole("combobox", { name: "Month, The Salt Road" }).selectOption("March");
   await robin.getByRole("button", { name: "Add 1 book" }).click();
@@ -79,7 +87,17 @@ test("a club's page opens on this week's book, a shelf of what the club read tog
   await expect(robin.getByText("Saved.")).toBeVisible();
 
   // And picks a color for the page, with no emblem to take one from.
-  await robin.getByRole("group", { name: "Club color" }).getByRole("button", { name: "Navy", exact: true }).click();
+  const color = robin.getByRole("group", { name: "Club color" });
+  // Half a code isn't a color: it says so, and nothing looks picked.
+  const code = color.getByRole("textbox", { name: "Any color, as a hex code" });
+  await expect(code).toHaveValue("");
+  await code.fill("#7a1");
+  await code.press("Tab");
+  await expect(color.getByRole("alert")).toContainText("isn't a whole color code");
+  await expect(code).toHaveValue("");
+  await color.getByRole("button", { name: "Navy", exact: true }).click();
+  await expect(color.getByRole("alert")).toHaveCount(0);
+  await expect(code).toHaveValue("#1f3a68");
   await robin.getByRole("button", { name: "Save look" }).click();
   await expect(robin.getByText("Saved.")).toHaveCount(2);
 

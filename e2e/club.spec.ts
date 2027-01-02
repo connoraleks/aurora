@@ -500,6 +500,10 @@ test("the club chat says when a meeting is now, and that it was canceled", async
   const chat = page.url();
   const line = page.getByRole("link", { name: /scheduled Part one/ });
   await expect(line).toContainText("Mar 12, 7:30 PM");
+  // The way back from it is called by the club's name alone, not by all that's over the chat.
+  await line.click();
+  await page.waitForURL(`**${meeting}`);
+  await expect(page.getByRole("link", { name: "Back to Early Birds", exact: true })).toHaveAttribute("href", /^\/messages\//);
 
   await page.goto(`${meeting}/edit`);
   await page.getByLabel("Starts").fill(`${new Date().getFullYear() + 1}-03-19T18:00`);

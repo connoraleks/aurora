@@ -1051,8 +1051,10 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 .chat-pulled { translate: calc(var(--pull, 0) * -3.5rem); transition: translate 240ms var(--ease-arrive); }
 .chat-sent { translate: 0 -50%; opacity: var(--pull, 0); transition: opacity 240ms var(--ease-arrive); }
 [data-pulling] :is(.chat-pulled, .chat-sent) { transition: none; }
-/* The tab bar floats over the page's text, so its pane is nearly solid. */
-.true-color [data-tab-bar] .glass { --surface: color-mix(in srgb, var(--surface-raised) 88%, transparent); }
+/* The tab bar floats over the page's text, so its pane is nearly solid. It stands outside a page
+   that brings its own color into your app (a club's, a friend's), and so do the tabs at the top. */
+.true-color [data-tab-bar] .glass,
+html:has(.page-themed.true-color) :is([data-tab-bar], header[data-scrolled="false"]) .glass { --surface: color-mix(in srgb, var(--surface-raised) 88%, transparent); }
 /* Text that names no color of its own; a class that does still wins (it's in a later layer). */
 @layer base {
   .true-color, .true-color :is(.glass, .bg-surface, .bg-surface-raised), .page-themed { color: var(--ink); }

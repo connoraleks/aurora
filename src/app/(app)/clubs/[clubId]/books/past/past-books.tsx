@@ -11,9 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { candidateKey, type BookCandidate } from "@/domain/book-search";
-import { PAST_AT_ONCE, PAST_WORDS, readByLine, type ReadWhen } from "@/domain/club-past-books";
+import { PAST_AT_ONCE, PAST_WORDS, pastBookKey, readByLine, type ReadWhen } from "@/domain/club-past-books";
 import type { SharedBook } from "@/domain/club-shared-books";
-import { titleKey } from "@/domain/covers";
 import { DIDNT_SAVE } from "@/domain/shelve";
 
 interface Picked {
@@ -28,7 +27,8 @@ interface Picked {
 /**
  * Find a book and pick it, as often as the club has books to remember: each waits under the box
  * with the year the club read it, and one button puts them all on the shelf. Below, the books
- * several members have read, one tap each.
+ * several members have read, one tap each. Leaving with books picked asks first (UnsavedTextGuard).
+ * `shelf` and `current` are what the club has already, as their pastBookKey.
  */
 export function PastBooks({ clubId, shelf, current, ideas, today }: { clubId: string; shelf: string[]; current: string | null; ideas: SharedBook[]; today: string }) {
   const router = useRouter();
@@ -39,19 +39,19 @@ export function PastBooks({ clubId, shelf, current, ideas, today }: { clubId: st
   const [adding, start] = useTransition();
   const search = useBookSearch(text);
 
-  const same = (title: string) => (p: { title: string }) => titleKey(p.title) === titleKey(title);
-  const onShelf = new Set(shelf.map(titleKey));
-  const has = (title: string) => (current && titleKey(current) === titleKey(title) ? PAST_WORDS.reading : onShelf.has(titleKey(title)) ? PAST_WORDS.onShelf : null);
+  type Named = Pick<Picked, "title" | "authors">;
+  const same = (book: Named) => (p: Named) => pastBookKey(p) === pastBookKey(book);
+  const has = (book: Named) => (current === pastBookKey(book) ? PAST_WORDS.reading : shelf.includes(pastBookKey(book)) ? PAST_WORDS.onShelf : null);
   const full = picked.length >= PAST_AT_ONCE;
 
   const pick = (book: Omit<Picked, "when">) => {
     setProblem(full ? PAST_WORDS.tooMany : null);
-    if (full || picked.some(same(book.title))) return;
+    if (full || picked.some(same(book))) return;
     setPicked([...picked, { ...book, when: { year: null, month: null } }]);
   };
-  const leaveOut = (title: string) => {
+  const leaveOut = (book: Named) => {
     setProblem(null);
-    setPicked(picked.filter((p) => !same(title)(p)));
+    setPicked(picked.filter((p) => !same(book)(p)));
   };
   const add = () =>
     start(async () => {
@@ -65,9 +65,9 @@ export function PastBooks({ clubId, shelf, current, ideas, today }: { clubId: st
       else router.replace(`/clubs/${clubId}/books#finished`);
     });
 
-  const left = ideas.filter((idea) => !picked.some(same(idea.title)));
+  const left = ideas.filter((idea) => !picked.some(same(idea)));
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" data-unsaved={picked.length > 0 ? PAST_WORDS.leave(picked.length) : undefined}>
       <Field label="Find a book">{(props) => <BookBox {...props} ref={box} value={text} onChange={(e) => setText(e.target.value)} />}</Field>
 
       {(search.typed || search.books.length > 0) && (
@@ -75,8 +75,8 @@ export function PastBooks({ clubId, shelf, current, ideas, today }: { clubId: st
           <CardBody className="flex flex-col gap-1">
             <PickList>
               {search.books.map((book) => {
-                const there = has(book.title);
-                const on = picked.some(same(book.title));
+                const there = has(book);
+                const on = picked.some(same(book));
                 return (
                   <PickRow
                     key={candidateKey(book)}
@@ -87,7 +87,7 @@ export function PastBooks({ clubId, shelf, current, ideas, today }: { clubId: st
                       there
                         ? undefined
                         : on
-                          ? () => leaveOut(book.title)
+                          ? () => leaveOut(book)
                           : () => {
                               pick({ title: book.title, authors: book.authors, cover: book.coverUrl, book });
                               // Ready for the next one.
@@ -114,7 +114,7 @@ export function PastBooks({ clubId, shelf, current, ideas, today }: { clubId: st
             <p className="text-sm text-ink-muted">{PAST_WORDS.pickedHint}</p>
             <ul className="flex flex-col divide-y divide-line">
               {picked.map((p, i) => (
-                <li key={titleKey(p.title)} className="flex animate-settle-in items-start gap-3 py-3 first:pt-0">
+                <li key={pastBookKey(p)} className="flex animate-settle-in items-start gap-3 py-3 first:pt-0">
                   <BookCover title={p.title} authors={p.authors} src={p.cover} className="w-11" />
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <div className="flex items-start justify-between gap-3">
@@ -122,7 +122,7 @@ export function PastBooks({ clubId, shelf, current, ideas, today }: { clubId: st
                         <span className="font-medium break-words">{p.title}</span>
                         <span className="truncate text-sm text-ink-muted">{p.authors.join(", ")}</span>
                       </span>
-                      <Button size="sm" variant="ghost" edge="end" aria-label={`${PAST_WORDS.unpick} ${p.title}`} onClick={() => leaveOut(p.title)}>
+                      <Button size="sm" variant="ghost" edge="end" aria-label={`${PAST_WORDS.unpick} ${p.title}`} onClick={() => leaveOut(p)}>
                         {PAST_WORDS.unpick}
                       </Button>
                     </div>
