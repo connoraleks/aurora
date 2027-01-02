@@ -44,6 +44,7 @@ import live.bookworms.app.search.addingChoices
 import live.bookworms.rules.Bookcase
 import live.bookworms.rules.BuddyRead
 import live.bookworms.rules.FoundBook
+import live.bookworms.rules.FriendBook
 import live.bookworms.rules.Lending
 import live.bookworms.rules.LoanWaiting
 import live.bookworms.rules.Person
@@ -140,6 +141,9 @@ internal fun ForYou(rows: List<Waits>, now: Instant, moves: PeopleMoves, sent: S
 
 /** As the catalogs would have it, to put it in your library. */
 internal val SpaceBook.found get() = FoundBook(title, authors = authors, coverUrl = coverUrl, bookId = id)
+
+/** As it stands where the page has all its authors. */
+internal fun FriendBook.asSpaceBook() = SpaceBook(id, title, listOfNotNull(author), coverUrl)
 
 /** Leads to the book, and held it offers what your copy of it does, or how to get one. */
 @Composable

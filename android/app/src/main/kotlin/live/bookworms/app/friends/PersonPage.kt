@@ -58,7 +58,6 @@ import live.bookworms.app.library.LocalTheirs
 import live.bookworms.app.library.Old
 import live.bookworms.app.library.OutOfDate
 import live.bookworms.app.library.Outcome
-import live.bookworms.app.library.Theirs
 import live.bookworms.app.library.WhenSlow
 import live.bookworms.app.library.line
 import live.bookworms.app.library.shelfRoom
@@ -102,7 +101,7 @@ private enum class Asking { Unfriend, Block, Report, Match, Portrait, OthersSee,
 /**
  * Somebody's page (PersonView on the iPhone): who they are, where you stand, and what they put on it in
  * the order they chose, their bookcase among it; and in the menu what's seldom done. A book there that's also
- * your [own] can be held for the menu of your copy. The page is in their colors, and what opens over it in yours.
+ * your [own] can be held for the menu of your copy, and a friend's can be given to them. The page is in their colors, and what opens over it in yours.
  * [mine] is there on the You tab, where it's your own page: others see it so too, but nothing on it is
  * for a friend, and there's no way back from it. [covers]: swear words are covered. Once they're blocked there's no page, and [leave] closes all that's open of theirs. It opens at the panel [land], once what's above it is there, and has [landed] then or when they don't show it. A friend can be challenged to a [duel].
  */
@@ -144,7 +143,7 @@ fun PersonPage(model: PersonModel, store: FriendStore, photos: AuthorPhotos, quo
     BackHandler(shelf) { model.openShelf(null) }
     val spines = view?.layout == Layout.Spines
     LaunchedEffect(spines, reading) { if (spines) model.findColors() }
-    CompositionLocalProvider(LocalShelfLook provides (reading?.bookcase?.look ?: ShelfLook()), LocalTheirs provides remember(own) { Theirs(own) }) {
+    CompositionLocalProvider(LocalShelfLook provides (reading?.bookcase?.look ?: ShelfLook()), LocalTheirs provides giveable(model, known.met.takeIf { friend }, own)) {
         val room = shelfRoom(palettes)
         val books = remember(who?.space, reading?.books) { who?.space?.behind(reading?.books.orEmpty()) }
         val panels = if (who == null || books == null) null else PersonPanels(

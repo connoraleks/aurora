@@ -80,6 +80,12 @@ export function referralIdsFrom(env: Record<string, string | undefined>): Referr
 const ISBN13 = /^97[89]\d{10}$/;
 
 /**
+ * One edition's own page at Bookshop.org. It documents no address for links without a code; this one
+ * opens exactly that edition (tried 2027-01-02). `/p/books/-/<isbn>` opens another book.
+ */
+export const bookshopPage = (isbn13: string) => `https://bookshop.org/book/${isbn13}`;
+
+/**
  * The referral version of one store link, or null to keep the plain link. `query` is the
  * already-encoded title and author the store searches use; `isbn13` is the catalog's.
  */

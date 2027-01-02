@@ -297,9 +297,9 @@ private fun UpNext(club: Club, starting: String?, moves: ClubBookMoves, share: (
         }
     }
 
-/** A book in a list. It has the menu of your own copy, when it's held. */
+/** A book in a list. Held it has the menu of your own copy, or what gets you one. */
 @Composable
-private fun BookRow(book: ClubBook, open: (String) -> Unit, modifier: Modifier = Modifier) = Held(book.book.id, modifier) { hold ->
+private fun BookRow(book: ClubBook, open: (String) -> Unit, modifier: Modifier = Modifier) = Held(book.book, modifier) { hold ->
     OpenRow(book.book.title, listOf(book.book.authors.joinToString()), { open(book.book.id) }, chevron = false, hold = hold) { BookCover(book.book.title, book.book.authors.firstOrNull(), book.book.coverUrl, Modifier.width(36.dp), small = true) }
 }
 

@@ -30,7 +30,7 @@ internal data class LabeledBook(val book: SpaceBook, val label: ShelfLabel, val 
 
 /**
  * Covers on a shelf of the same look as your own bookcase (LabeledCover on the iPhone). [shelf] tells
- * them from the same book on another one. Holding one you have too offers what your own copy does.
+ * them from the same book on another one. Holding one offers what your own copy does, or how to get it.
  */
 internal fun LazyGridScope.labeledCovers(shelf: String, books: List<LabeledBook>, room: ShelfRoom, open: (LabeledBook) -> Unit) {
     val rows = books.map { Thing(glow = if (it.glows) CoverOf(it.book.title, it.book.coverUrl) else null) }.chunked(room.columns)
@@ -39,7 +39,7 @@ internal fun LazyGridScope.labeledCovers(shelf: String, books: List<LabeledBook>
     itemsIndexed(books, { _, it -> "$shelf ${it.key}" }, contentType = { _, _ -> "labeled" }) { i, it ->
         OnShelf(rows, i, room, under) {
             val book = it.book
-            Held(book.id) { hold ->
+            Held(book) { hold ->
                 CoverTap(it.says, { open(it) }, hold = hold) {
                     BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, if (it.away) Modifier.alpha(if (Theme.colors.mode == Mode.Night) 0.5f else 0.7f) else Modifier, lit = true)
                     val words = @Composable { modifier: Modifier -> if (it.copy != null) LoanWords(it.label.words, modifier) else Second(it.label.second, modifier) }

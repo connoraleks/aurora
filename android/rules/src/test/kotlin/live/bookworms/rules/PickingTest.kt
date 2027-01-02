@@ -5,7 +5,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Help me pick, Discover, awards and where to get a copy. */
@@ -103,6 +105,44 @@ class PickingTest {
         assertEquals(listOf("free", "library", "ebook", "audiobook", "apps"), classic.groups.map { it.key })
         assertEquals(listOf("kindle", "audible"), classic.groups.last().links.map { it.id })
         assertEquals(6, classic.shopCount)
+    }
+
+    private val printed = cases("print-book").map { (_, card) -> json.decodeFromJsonElement<GetACopy>(card) }
+
+    @Test
+    fun `where shops don't show, the print book alone does, and only when it's asked for`() {
+        val (classic, piranesi, none) = printed.map { it.shown(shops = false, print = true)!! }
+        assertEquals(listOf("free", "library", "print"), classic.groups.map { it.key })
+        assertEquals("It never waits behind a line.", false, classic.foldPurchases)
+        assertEquals(1, classic.shopCount)
+        assertEquals("Free to read.", classic.note?.lead)
+        val group = classic.groups.last()
+        assertEquals("Print book", group.title)
+        assertEquals("Book Worms doesn't sell books; you buy from the store.", group.footnote)
+        assertEquals("https://bookshop.org/book/9780141439518", group.links.single().url)
+        assertEquals("Buy", group.links.single().tagLabel)
+
+        assertEquals("https://bookshop.org/a/1234/9781635577808", piranesi.groups.last().links.single().url)
+        assertTrue(piranesi.groups.last().footnote!!.endsWith("The price is the same for you."))
+        assertEquals(listOf("library"), none.groups.map { it.key })
+        assertEquals(listOf("free", "library"), printed[0].shown(shops = false)!!.groups.map { it.key })
+    }
+
+    @Test
+    fun `a print book that isn't one edition's own page doesn't show`() {
+        val group = printed[0].groups.single { it.key == "print" }
+        fun at(url: String) = GetACopy(groups = listOf(group.copy(purchase = false, links = listOf(group.links.single().copy(url = url))))).shown(shops = false, print = true)
+        assertEquals(1, at("https://bookshop.org/book/9780141439518")?.groups?.size)
+        for (url in listOf(
+            "https://bookshop.org/search?keywords=Emma", "http://bookshop.org/book/9780141439518", "https://bookshop.org.example/book/9780141439518", "https://bookshop.org/p/books/-/9780141439518",
+            "https://bookshop.org/book/978014143951", "https://bookshop.org/book/9780141439518?next=https://a.example", "https://bookshop.org/a/x/9780141439518", "https://bookshop.org/ebooks/9780141439518",
+        )) assertNull(url, at(url))
+    }
+
+    @Test
+    fun `the print book is sold in the US`() {
+        assertTrue(PrintShop.sellsIn("US"))
+        for (country in listOf("", "GB", "CA", "us ", "DE")) assertFalse(country, PrintShop.sellsIn(country))
     }
 
     @Test

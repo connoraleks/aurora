@@ -1,6 +1,7 @@
 package live.bookworms.app.shelves
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import live.bookworms.app.design.TitledCard
 import live.bookworms.app.design.rememberSaving
 import live.bookworms.app.friends.Count
 import live.bookworms.app.friends.PeopleDoors
+import live.bookworms.app.library.Held
 import live.bookworms.app.library.Outcome
 import live.bookworms.rules.SharedShelf
 import live.bookworms.rules.WordFilter
@@ -62,7 +64,7 @@ internal fun ShelfSuggestions(shelf: SharedShelf, model: ShelfPageModel, covers:
 private fun Suggested(its: SharedShelf.Suggested, covers: Boolean, free: Boolean, adding: Boolean, open: () -> Unit, decide: (add: Boolean) -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     val book = its.book
     // The words beside it lead to the same page.
-    Box(Modifier.clearAndSetSemantics {}.clickable(onClick = open)) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(40.dp), small = true) }
+    Held(book, Modifier.clearAndSetSemantics {}) { hold -> Box(Modifier.combinedClickable(onLongClick = hold?.act, onClick = open)) { BookCover(book.title, book.authors.firstOrNull(), book.coverUrl, Modifier.width(40.dp), small = true) } }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             buildAnnotatedString {

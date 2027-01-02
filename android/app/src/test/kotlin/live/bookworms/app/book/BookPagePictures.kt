@@ -161,9 +161,13 @@ class BookPagePictures {
             listOf(
                 GetACopy.Group("free", "Free", purchase = false, links = listOf(link("a", "Standard Ebooks", "SE", "Ebook · nicer edition", "Free", "good"), link("b", "LibriVox", "LV", "Audiobook · read by volunteers", "Free", "good"))),
                 GetACopy.Group("library", "Borrow from your library", purchase = false, GetACopy.Note("plain", null, "Read or listen in the library's app and log your progress here.", purchase = false), listOf(link("c", "Libby", "Li", "Searches OverDrive's site", "Library card", "plain"), link("d", "hoopla", "h", "If your library offers hoopla", "Library card", "plain"))),
+                GetACopy.Group(
+                    "print", "Print book", links = listOf(GetACopy.Link("bookshop", "Bookshop.org", "B", "Supports local bookshops", "https://bookshop.org/a/1234/9781635577808", "Buy", "plain")),
+                    footnote = "Book Worms doesn't sell books; you buy from the store. Book Worms may earn a small commission if you buy or sign up through these links. The price is the same for you.",
+                ),
             ),
         )
-        draw("book-copies", "Get a copy") { onNode(hasText("hoopla") or hasContentDescription("hoopla", substring = true)).performScrollTo() }
+        draw("book-copies", "Get a copy") { onNode(hasText("Book Worms doesn't sell books", substring = true)).performScrollTo() }
     }
 
     @Test fun `one you read before you added it`() {

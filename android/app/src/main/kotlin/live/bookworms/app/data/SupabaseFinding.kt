@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import live.bookworms.rules.Author
+import live.bookworms.rules.BookGift
 import live.bookworms.rules.BookSeries
 import live.bookworms.rules.ComicIssue
 import live.bookworms.rules.ComicSeries
@@ -191,8 +192,13 @@ internal class SupabaseFinding(private val door: SupabaseDoor, private val websi
 
     // Where to get a copy
 
-    override suspend fun copies(bookId: String): GetACopy? = door.asked {
-        website.get("books/$bookId/copies").jsonObject["card"]?.takeIf { it != JsonNull }?.let { json.decodeFromJsonElement<GetACopy>(it) }
+    override suspend fun copies(bookId: String, print: Boolean): GetACopy? = door.asked {
+        // The US store's answer may carry our code, and says so under the row.
+        website.get("books/$bookId/copies", *if (print) arrayOf("print" to "1", "storefront" to "USA") else emptyArray()).jsonObject["card"]?.takeIf { it != JsonNull }?.let { json.decodeFromJsonElement<GetACopy>(it) }
+    }
+
+    override suspend fun gift(bookId: String, username: String): BookGift? = door.asked {
+        website.find("books/$bookId/gift", "to" to username, "print" to "1", "storefront" to "USA")?.let { json.decodeFromJsonElement<BookGift>(it.jsonObject.getValue("gift")) }
     }
 
     // Help me pick

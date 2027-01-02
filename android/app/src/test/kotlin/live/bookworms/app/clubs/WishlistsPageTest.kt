@@ -154,12 +154,18 @@ class WishlistsPageTest : OnTide() {
         assertFalse(has(says("the top")) || has(says("Nominate ")))
     }
 
-    @Test fun `a book of yours has its menu when held, another none`() {
+    @Test fun `a book of yours has its menu when held, another a short one`() {
         all()
         until { wish("Piranesi").fetchSemanticsNode().config.contains(SemanticsActions.OnLongClick) }
-        assertFalse(wish("Hild").fetchSemanticsNode().config.contains(SemanticsActions.OnLongClick))
         wish("Piranesi").performTouchInput { longClick() }
         appears("Remove from library")
+        pick("Share")
+        opened.clear()
+        wish("Hild").performTouchInput { longClick() }
+        appears("Reading")
+        assertFalse(has(hasText("Remove from library")))
+        pick("Want to read")
+        assertEquals(listOf("add Hild to want_to_read"), opened)
     }
 
     @Test fun `bringing one comes first until you have, and last from then on`() {

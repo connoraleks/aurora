@@ -20,6 +20,14 @@ const SERIES = ["Tidewater", "The Low Bridge", "Lamplight"].map((title, i) => ({
 
 const LANTERN_COMIC = { id: 9001, series: "Lantern Watch (2018)", year_began: 2018, volume: 1, issue_count: 12, publisher: { name: "Test Comics" }, series_type: { name: "Ongoing Series" } };
 
+// Every edition of one book, for the printed one a shop in the US sells. The ebook's number comes first and is newer.
+const EDITIONS = {
+  "/works/OL900004W/editions.json": [
+    { title: "The Kite Maker", isbn_13: ["9781636180014"], physical_format: "ebook", publish_date: "2024" },
+    { title: "The Kite Maker", isbn_13: ["9781636180007"], physical_format: "Paperback", publishers: ["Test Press"], publish_places: ["New York"], publish_date: "2022" },
+  ].map((edition) => ({ ...edition, languages: [{ key: "/languages/eng" }] })),
+};
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 function answer(url) {
@@ -33,6 +41,7 @@ function answer(url) {
     const docs = CATALOG.filter((b) => words.some((w) => w.length > 3 && `${b.title} ${b.author_name}`.toLowerCase().includes(w)));
     return json({ numFound: docs.length, start: 0, docs });
   }
+  if (url.host === "openlibrary.org" && EDITIONS[url.pathname]) return json({ size: EDITIONS[url.pathname].length, entries: EDITIONS[url.pathname] });
   if (url.host === "metron.cloud" && url.pathname === "/api/series/") {
     const fits = /^lantern/i.test(url.searchParams.get("name") ?? "");
     return json({ count: fits ? 1 : 0, results: fits ? [LANTERN_COMIC] : [] });

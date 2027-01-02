@@ -1,0 +1,7 @@
+{"from": "src/domain/give-a-book.ts", "cases": [
+  {"in":{"status":"want_to_read","comicKind":null},"out":true},
+  {"in":{"status":"want_to_read","comicKind":"manga"},"out":false},
+  {"in":{"status":"reading","comicKind":null},"out":false},
+  {"in":{"status":"finished","comicKind":null},"out":false},
+  {"in":{"status":"did_not_finish","comicKind":null},"out":false}
+]}

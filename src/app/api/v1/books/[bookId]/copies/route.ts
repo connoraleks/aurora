@@ -12,7 +12,8 @@ import { authenticateRequest } from "@/lib/supabase/request";
  * `?storefront=USA` on the US store; store links carry referral codes only then, because
  * elsewhere the app hides the note that says so. An app that downloads a free ebook through
  * Project Gutenberg's catalog sends `?downloads=gutenberg`; the rest (1.3 and older, which would
- * fetch the file without it) get a link to the book's page.
+ * fetch the file without it) get a link to the book's page. The Android app sends `?print=1` on a
+ * phone set to the US: a `print` group leads to one printed edition, the only shop it shows.
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/v1/books/[bookId]/copies">) {
   const auth = await authenticateRequest(request);
@@ -23,11 +24,12 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/books/[bo
   const params = new URL(request.url).searchParams;
   const result = await loadGetACopy(auth.supabase, bookId, params.get("storefront") === "USA" ? "app_us" : "app", {
     catalogDownloads: params.get("downloads") === "gutenberg",
+    print: params.get("print") === "1",
   });
   if (!result) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json(
     { card: result.card },
-    // Until Open Library has answered, the next visit should ask again.
+    // Until every catalog has answered, the next visit should ask again.
     { headers: { "Cache-Control": result.settled ? "private, max-age=3600" : "no-store" } },
   );
 }
