@@ -103,7 +103,6 @@ private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: 
     Box(
         modifier.selectable(open, touches, null, role = Role.Tab) { select(tab) }
             .semantics { if (fresh > 0) contentDescription = "${tab.name}, ${Words.fresh(fresh)}" },
-        contentAlignment = Alignment.Center,
     ) {
         // Only the ground is cut to a round end: the count reaches past it.
         Box(
@@ -112,7 +111,7 @@ private fun TabButton(tab: Tab, open: Boolean, select: (Tab) -> Unit, modifier: 
                 .then(if (focused) Modifier.border(3.dp, colors.focus, CircleShape) else Modifier)
                 .indication(touches, ripple(color = ink)),
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.matchParentSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Box {
                 Icon(painterResource(if (open) look.open else look.icon), if (tab == Tab.Search) "Search" else null, Modifier.size(LocalIconMetrics.current.tab), tint = ink)
                 NoLarger { CountDot(fresh, Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-4).dp)) }

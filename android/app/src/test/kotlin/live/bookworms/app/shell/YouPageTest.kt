@@ -351,7 +351,8 @@ class YouPageTest : OnPeople() {
         show()
         to("This is what people who can see your library see.")
         assertFalse(has(says("without when you read each book")))
-        to("Change who can see it").performClick()
+        // The tabs float over it.
+        to("Change who can see it").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf(PrivacyKey), opened())
         until { page.onAllNodes(heading("Privacy")).fetchSemanticsNodes().isNotEmpty() }
         until { runCatching { page.onNode(heading("Privacy")).assertIsDisplayed() }.isSuccess }
