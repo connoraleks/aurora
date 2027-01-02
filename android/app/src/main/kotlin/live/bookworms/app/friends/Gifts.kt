@@ -31,20 +31,21 @@ internal class Gifts(private val scope: CoroutineScope, private val ask: suspend
     /** By the book's id. */
     val ways: StateFlow<Map<String, GiftWays>> = known.asStateFlow()
 
-    /** Once for a book, unless that came to nothing that lasts. */
-    fun find(bookId: String) {
-        when (known.value[bookId]) {
-            GiftWays.Asking, GiftWays.None, is GiftWays.Ready -> return
-            GiftWays.Gone, GiftWays.Failed, null -> {}
-        }
-        known.update { it + (bookId to GiftWays.Asking) }
+    private val asking = mutableSetOf<String>()
+
+    /** Once for a book, unless that came to nothing that lasts. Just before it's given it's asked [again]: they may have bought it since. */
+    fun find(bookId: String, again: Boolean = false) {
+        val before = known.value[bookId]
+        if (before == GiftWays.None || before is GiftWays.Ready && !again || !asking.add(bookId)) return
+        if (before !is GiftWays.Ready) known.update { it + (bookId to GiftWays.Asking) }
         scope.launch {
             val found = try {
                 val gift = ask(bookId)
                 if (gift == null) GiftWays.Gone else gift.shown()?.let(GiftWays::Ready) ?: GiftWays.None
             } catch (_: BackendError) {
-                GiftWays.Failed
+                before as? GiftWays.Ready ?: GiftWays.Failed
             }
+            asking -= bookId
             known.update { it + (bookId to found) }
         }
     }

@@ -56,18 +56,45 @@ describe("which print edition a shop is asked for", () => {
   it("is rather one that's said to be American", () => {
     expect(pick([entry(HARD, { publish_places: ["New York, USA"] }), entry(SOFT, { publish_date: "2023" })])).toBe(HARD);
     expect(pick([entry(HARD, { publish_country: "nyu" }), entry(SOFT, { publish_date: "2023" })])).toBe(HARD);
-    expect(pick([entry(HARD, { publish_country: "enk" }), entry(SOFT, { publish_date: "2023" })])).toBe(SOFT);
+  });
+
+  it("is never one that any record of it says is from abroad, as another leaves it out", () => {
+    // Both America and Britain have a "Doubleday".
+    const doubleday = entry(HARD, { publishers: ["Doubleday"] });
+    expect(pick([doubleday])).toBe(HARD);
+    expect(pick([doubleday, entry(HARD, { physical_format: undefined, publishers: ["Transworld Publishers Limited"] })])).toBeNull();
+    for (const country of ["enk", "stk", "xxk", "onc", "xxc", "at ", "ie"]) expect(pick([entry(HARD, { publish_country: country })])).toBeNull();
+    expect(pick([entry(HARD, { publish_country: "xxu" })])).toBe(HARD);
+    expect(pick([entry(HARD, { publish_country: "enk", publish_places: ["London", "New York"] })])).toBe(HARD);
+    // Transworld in London, and Knopf Canada, which sells Tomorrow, and Tomorrow, and Tomorrow there.
+    expect(pick([entry("9780857528124", { publishers: ["Doubleday"] })])).toBeNull();
+    expect(pick([entry("9780735243347", { publishers: ["Knopf"] })])).toBeNull();
+    expect(pick([entry("9780735211292", { publishers: ["Avery"] })])).toBe("9780735211292");
+  });
+
+  it("is rather one that a bookseller and a library have than one that only Amazon lists", () => {
+    const reprint = entry(HARD, { publishers: ["Decameron Books"], publish_date: "2024", source_records: ["amazon:0593135202"] });
+    const lent = entry(SOFT, { source_records: ["ia:x"] });
+    const both = entry("9780743273565", { publish_date: "2004", source_records: ["marc:x", "ia:x", "bwb:9780743273565"] });
+    expect(pick([reprint, lent])).toBe(SOFT);
+    expect(pick([reprint, lent, both])).toBe("9780743273565");
+    expect(pick([reprint])).toBe(HARD);
+    // Nobody saying how it's bound is less of a worry than nobody having it.
+    expect(pick([reprint, entry(SOFT, { physical_format: undefined, source_records: ["bwb:x", "promise:bwb_x"] })])).toBe(SOFT);
   });
 
   it("is rather one that says how it's bound, as large print often doesn't", () => {
     const unsaid = entry(HARD, { physical_format: undefined, publish_country: "nyu", publish_date: "2024", source_records: ["promise:bwb_x"] });
-    expect(pick([unsaid, entry(SOFT)])).toBe(SOFT);
+    expect(pick([unsaid, entry(SOFT, { source_records: ["bwb:9780593135228"] })])).toBe(SOFT);
     expect(pick([unsaid])).toBe(HARD);
   });
 
   it("is never one that somebody printed through Amazon, which only Amazon sells", () => {
     expect(pick([entry(HARD, { publishers: ["Independently Published"] })])).toBeNull();
     expect(pick([entry(HARD, { publishers: ["CreateSpace Independent Publishing Platform"] })])).toBeNull();
+    expect(pick([entry(HARD, { publishers: ["[publisher not identified]"] })])).toBeNull();
+    expect(pick([entry("9798557128193", { publishers: ["Easy Read Press"] })])).toBeNull();
+    expect(pick([entry("9798212645027", { publishers: ["Blackstone Publishing"] })])).toBe("9798212645027");
   });
 
   it("is never one in another language, of another book, too old, or without a number that's right", () => {
@@ -78,6 +105,15 @@ describe("which print edition a shop is asked for", () => {
     expect(pick([entry(SOFT, { publish_date: "1987" }), entry(HARD, { publish_date: undefined })])).toBeNull();
     expect(pick([entry("9780593135229"), entry("no number"), { ...entry(SOFT), isbn_13: undefined }])).toBeNull();
     expect(pick([entry(SOFT, { languages: [{ key: "/languages/eng" }, { key: "/languages/spa" }] })])).toBe(SOFT);
+  });
+
+  it("is one that was shortened for children only when there's nothing else", () => {
+    const young = entry(HARD, { publishers: ["Delacorte Books for Young Readers"], publish_date: "2026" });
+    expect(pick([young, entry(SOFT)])).toBe(SOFT);
+    expect(pick([young])).toBe(HARD);
+    // Every edition of a children's book says that, and it's still not wanted in large print.
+    expect(pick([entry(SOFT, { publishers: ["Random House Children's Books"] }), { ...young, physical_format: "Paperback Large Print" }])).toBe(SOFT);
+    expect(pick([entry(HARD, { physical_format: "Paperback (Unabridged)", publish_date: "2026" }), entry(SOFT)])).toBe(HARD);
   });
 
   it("is in large print, signed or a library's binding only when there's nothing else", () => {

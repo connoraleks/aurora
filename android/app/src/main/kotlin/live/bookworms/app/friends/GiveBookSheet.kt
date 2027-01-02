@@ -70,7 +70,7 @@ internal fun giveable(model: PersonModel, friend: Person?, own: (bookId: String)
                 val now = ways.value[row.bookId] ?: GiftWays.Asking
                 // Always with a note, so what's under it stays where it is.
                 Choice("Give to $first", R.drawable.gift, note = now.note, enabled = now is GiftWays.Ready || now == GiftWays.Failed) {
-                    gifts.find(row.bookId)
+                    gifts.find(row.bookId, again = true)
                     giving = Giving(SpaceBook(row.bookId, row.book.title, row.book.authors, row.coverUrl), first)
                 }
             }

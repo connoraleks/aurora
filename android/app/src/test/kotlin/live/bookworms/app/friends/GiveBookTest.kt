@@ -100,7 +100,8 @@ class GiveBookTest : OnPeople() {
         assertEquals("https://bookshop.org/book/9781635577808", shadowOf(page.activity).nextStartedActivity.dataString)
         assertEquals(listOf("Store.opened · bookshop"), counted.signals)
         assertTrue(counted.screens.toString(), Screen.GiveABook in counted.screens)
-        assertEquals(listOf("gift book-$TITLE to ana_reads"), gifts)
+        // Once for the menu, and once more as it's picked.
+        assertEquals(List(2) { "gift book-$TITLE to ana_reads" }, gifts)
     }
 
     @Test fun `it's in the menu of your own copy too, before Share`() {
@@ -179,6 +180,33 @@ class GiveBookTest : OnPeople() {
         noted("Print book · Bookshop.org")
     }
 
+    @Test fun `one they took off their list since the menu was opened isn't sold`() {
+        wants()
+        show()
+        hold(TITLE)
+        noted("Print book · Bookshop.org")
+        service.gift = null
+        page.onNode(choice).performClick()
+        appears("Not on their list anymore.")
+        assertFalse(has(hasContentDescription(ROW)))
+    }
+
+    @Test fun `what's known stays while it's asked again, and when nobody can say`() {
+        wants()
+        show()
+        hold(TITLE)
+        noted("Print book · Bookshop.org")
+        val answer = CompletableDeferred<Unit>()
+        service.before = { if (it.startsWith("gift")) { answer.await(); throw lost } }
+        page.onNode(choice).performClick()
+        appears("Pick how to give it")
+        assertTrue(has(hasContentDescription(ROW)))
+        answer.complete(Unit)
+        page.waitForIdle()
+        assertTrue(has(hasContentDescription(ROW)))
+        assertFalse(has(hasText(FAILED)))
+    }
+
     @Test fun `when nobody could say, it can be tried again`() {
         wants()
         service.before = { if (it.startsWith("gift")) throw lost }
@@ -214,12 +242,12 @@ class GiveBookTest : OnPeople() {
         appears("Pick how to give it")
         turn.emulateSavedInstanceStateRestore()
         until { has(hasContentDescription(ROW)) }
-        assertEquals(1, gifts.size)
+        assertEquals(2, gifts.size)
         models.clear()
         turn.emulateSavedInstanceStateRestore()
         until { has(hasContentDescription(ROW)) }
         appears("Susanna Clarke · Ana wants to read this")
-        assertEquals(2, gifts.size)
+        assertEquals(3, gifts.size)
     }
 
     private fun hasNone(title: String) {
